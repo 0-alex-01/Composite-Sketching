@@ -1,0 +1,7 @@
+[dependency-groups]
+dev = [
+    "pyfacer",
+]
+
+[tool.uv.sources]
+pyfacer = { git = "https://github.com/FacePerceiver/facer.git", rev = "main" }
