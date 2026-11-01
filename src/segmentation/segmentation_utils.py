@@ -4,6 +4,82 @@ from pathlib import Path
 
 import facer
 import torch
+import numpy as np
+from PIL import Image, ImageOps
+
+
+FEATURE_NAMES_DE = {
+    'background': 'Hintergrund', 'bg': 'Hintergrund', 'face': 'Gesicht',
+    'skin': 'Haut', 'nose': 'Nase', 'rr': 'Rechtes Ohr', 'lr': 'Linkes Ohr',
+    'rb': 'Rechte Augenbraue', 'lb': 'Linke Augenbraue',
+    're': 'Rechtes Auge', 'le': 'Linkes Auge', 'imouth': 'Mundinnenraum',
+    'llip': 'Unterlippe', 'ulip': 'Oberlippe', 'hair': 'Haare',
+    'eyeg': 'Brille', 'earr': 'Ohrringe', 'neck_l': 'Halskette',
+    'neck': 'Hals', 'cloth': 'Kleidung', 'hat': 'Hut',
+}
+
+
+def get_feature_names(parser):
+    """Return class IDs and German display names without changing model IDs."""
+    return {i: FEATURE_NAMES_DE.get(name, name)
+            for i, name in enumerate(parser.label_names)}
+
+
+def _image_tensor(image):
+    """Normalize a path, PIL image or HWC uint8 array to RGB BCHW."""
+    if isinstance(image, (str, Path)):
+        with Image.open(image) as opened:
+            return _image_tensor(opened)
+    if isinstance(image, Image.Image):
+        image = np.array(ImageOps.exif_transpose(image).convert('RGB'))
+    if not isinstance(image, np.ndarray):
+        raise TypeError('Erwartet: Bildpfad, PIL-Bild oder NumPy-Array (RGB).')
+    if image.dtype != np.uint8 or image.ndim != 3 or image.shape[2] != 3:
+        raise ValueError('NumPy-Bilder müssen uint8 im Format H x W x 3 (RGB) sein.')
+    if not image.shape[0] or not image.shape[1]:
+        raise ValueError('Das Bild darf nicht leer sein.')
+    return torch.from_numpy(image.copy()).permute(2, 0, 1).unsqueeze(0)
+
+
+class FaceSegmenter:
+    """Reusable GUI/service entry point. Models load once per instance.
+
+    Construction may download model weights. Run construction and inference in
+    a GUI worker. Methods do not open windows, print or save files.
+    """
+
+    def __init__(self, device=None):
+        self.detector, self.parser = load_segmentation_models(device)
+
+    @property
+    def feature_names(self):
+        return get_feature_names(self.parser)
+
+    def segment(self, image):
+        return get_segmentation_mask(image, self.detector, self.parser)
+
+    def feature_mask(self, image, features):
+        return get_feature_mask(self.segment(image), self.parser, features)
+
+
+def get_feature_mask(labels, parser, features):
+    """Select one or several German names or model keys; return CPU uint8 0/1.
+
+    Accepts an existing label map to avoid repeated inference on GUI selections.
+    """
+    if isinstance(features, str):
+        features = [features]
+    lookup = {name.casefold(): i for i, name in enumerate(parser.label_names)}
+    lookup.update({name.casefold(): i for i, name in get_feature_names(parser).items()})
+    ids = []
+    for feature in features:
+        if not isinstance(feature, str) or feature.casefold() not in lookup:
+            raise ValueError(f'Unbekanntes Merkmal: {feature!r}')
+        ids.append(lookup[feature.casefold()])
+    if not ids:
+        raise ValueError('Mindestens ein Merkmal auswählen.')
+    labels = labels.detach().cpu()
+    return torch.isin(labels, torch.tensor(ids)).to(torch.uint8)
 
 
 def load_segmentation_models(device=None):
@@ -24,11 +100,8 @@ def get_segmentation_mask(image_path, detector, parser):
     regions of multiple faces are combined; later faces win where they overlap.
     Class IDs follow the order of ``parser.label_names``.
     """
-    image_path = Path(image_path)
-    if not image_path.is_file():
-        raise FileNotFoundError(f'Image not found: {image_path}')
     device = next(detector.parameters()).device
-    image = facer.hwc2bchw(facer.read_hwc(str(image_path))).to(device=device)
+    image = _image_tensor(image_path).to(device=device)
     mask = torch.zeros(image.shape[-2:], dtype=torch.long, device=device)
     faces = detector(image)
     if len(faces['rects']) > 0:

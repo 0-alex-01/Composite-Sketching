@@ -196,12 +196,18 @@ name = "composite-sketching"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
+    { name = "matplotlib" },
+    { name = "numpy" },
+    { name = "pillow" },
     { name = "pyfacer" },
     { name = "torch" },
 ]
 
 [package.metadata]
 requires-dist = [
+    { name = "matplotlib" },
+    { name = "numpy" },
+    { name = "pillow" },
     { name = "pyfacer", git = "https://github.com/FacePerceiver/facer.git?rev=main" },
     { name = "torch", specifier = ">=2.14.1" },
 ]

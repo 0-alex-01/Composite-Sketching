@@ -3,15 +3,13 @@
 import argparse
 from pathlib import Path
 
-import torch
-
 if __package__:
     from .segmentation_utils import (
-        get_segmentation_mask, load_segmentation_models, save_segmentation_mask,
+        get_segmentation_mask, get_feature_mask, load_segmentation_models, save_segmentation_mask,
     )
 else:
     from segmentation_utils import (
-        get_segmentation_mask, load_segmentation_models, save_segmentation_mask,
+        get_segmentation_mask, get_feature_mask, load_segmentation_models, save_segmentation_mask,
     )
 
 
@@ -35,10 +33,8 @@ def main(argv=None):
         image_path = images[0]
 
     detector, parser = load_segmentation_models()
-    # Resolve the nose class from the model instead of hardcoding its ID.
-    nose_id = list(parser.label_names).index('nose')
     labels = get_segmentation_mask(image_path, detector, parser)
-    mask = (labels == nose_id).to(dtype=torch.uint8)
+    mask = get_feature_mask(labels, parser, 'Nase')
     if args.output is not None:
         save_segmentation_mask(mask, args.output)
     return mask
