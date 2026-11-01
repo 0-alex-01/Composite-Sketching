@@ -36,3 +36,11 @@ def get_segmentation_mask(image_path, detector, parser):
         for face_mask in faces['seg']['logits'].argmax(dim=1):
             mask = torch.where(face_mask != 0, face_mask, mask)
     return mask.cpu()
+
+
+def save_segmentation_mask(mask, output_path):
+    """Save the tensor to a .pt file without printing it; return the path."""
+    output_path = Path(output_path)
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    torch.save(mask, output_path)
+    return output_path

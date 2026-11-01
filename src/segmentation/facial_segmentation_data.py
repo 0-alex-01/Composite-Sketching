@@ -1,22 +1,27 @@
-"""Extract and save the segmentation-mask tensor for one test image."""
+"""Extract the segmentation-mask tensor for one test image; optionally save it."""
 
 import argparse
 from pathlib import Path
 
-import torch
-
 if __package__:
-    from .segmentation_utils import get_segmentation_mask, load_segmentation_models
+    from .segmentation_utils import (
+        get_segmentation_mask, load_segmentation_models,
+        save_segmentation_mask,
+    )
 else:
-    from segmentation_utils import get_segmentation_mask, load_segmentation_models
+    from segmentation_utils import (
+        get_segmentation_mask, load_segmentation_models,
+        save_segmentation_mask,
+    )
 
 
-def main():
+def main(argv=None):
+    """Return the mask tensor; save it only when --output is provided."""
     root = Path(__file__).resolve().parents[2]
     arguments = argparse.ArgumentParser(description=__doc__)
     arguments.add_argument('--image', type=Path, help='Image to segment; defaults to the first test image.')
-    arguments.add_argument('--output', type=Path, help='Destination .pt file for the mask tensor.')
-    args = arguments.parse_args()
+    arguments.add_argument('--output', type=Path, help='Save the mask to this .pt file; omitted by default.')
+    args = arguments.parse_args(argv)
 
     image_path = args.image
     if image_path is None:
@@ -30,17 +35,11 @@ def main():
 
     detector, parser = load_segmentation_models()
     mask = get_segmentation_mask(image_path, detector, parser)
-    output = args.output or root / 'data' / 'segmentation_masks' / f'{image_path.stem}.pt'
-    output.parent.mkdir(parents=True, exist_ok=True)
-    torch.save(mask, output)
-    print(f'Image: {image_path}')
-    print(f'Mask: shape={tuple(mask.shape)}, dtype={mask.dtype}')
-    print(mask)
-    print(f'Class IDs present: {mask.unique().tolist()}')
-    print(f'Class names (ID order): {parser.label_names}')
-    print(f'Saved tensor: {output}')
+    if args.output is not None:
+        save_segmentation_mask(mask, args.output)
+    # Continue working with the tensor here, independently of saving it.
     return mask
 
 
 if __name__ == '__main__':
-    main()
+    mask = main()
