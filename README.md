@@ -1,6 +1,34 @@
 # Composite-Sketching
 
-Gesichtssegmentierung mit Facer/FaRL. Dieser Branch enthält kein Inpainting.
+## Prompt-Ergebnisse vergleichen
+
+Zwei erzeugte Bilder lassen sich ohne Modell-Downloads vergleichen:
+
+```sh
+uv run python -m src.compare_images bild_prompt_a.png bild_prompt_b.png --diff data/differenz.png
+# Kleine Abweichungen bis einschließlich 3 pro Kanal tolerieren:
+uv run python -m src.compare_images bild_prompt_a.png bild_prompt_b.png --threshold 3 --json
+# Optional nur einen bearbeiteten Bereich messen (binäre PNG-Maske):
+uv run python -m src.compare_images bild_prompt_a.png bild_prompt_b.png --mask nasenmaske.png
+```
+
+Die Ausgabe enthält Pixelidentität, den Anteil geänderter Pixel, mittlere und
+maximale absolute Abweichung, RMSE und PSNR (höher bedeutet ähnlicher;
+bei identischen Bildern unendlich, in JSON `null`). Die Identitätsprüfung bleibt
+auch mit Toleranz exakt. Eine Maske wählt alle Graustufenwerte größer null aus.
+Die Bilder werden nach EXIF ausgerichtet und müssen gleich groß sein;
+Transparenzunterschiede werden ebenfalls berücksichtigt. Das Differenzbild ist
+zur Sichtbarkeit automatisch kontrastverstärkt, seine Helligkeit ist deshalb
+nicht zwischen verschiedenen Vergleichen vergleichbar.
+
+Das Skript misst Pixeländerungen, keine semantische Ähnlichkeit oder
+Prompt-Erfüllung. Für einen aussagekräftigen Prompt-Vergleich dasselbe
+Ausgangsbild, dieselbe Maske, denselben Seed und dieselben Modellparameter
+verwenden. Verlustfrei als PNG speichern, damit JPEG-Kompression das Ergebnis
+nicht verfälscht. Bei kleinen Inpainting-Bereichen empfiehlt sich die Maske,
+da der unveränderte Hintergrund sonst den Gesamtwert dominiert.
+
+Gesichtssegmentierung mit Facer/FaRL und Inpainting mit vortrainiertem FLUX Fill.
 
 Installation: `uv sync` (Python >= 3.12). Beim ersten Laden der Modelle werden
 Gewichte heruntergeladen; danach können die lokal gespeicherten Gewichte genutzt werden.
@@ -35,8 +63,7 @@ bleiben verfügbar.
 
 Die deutschen Merkmalsnamen sind eine Zuordnung zu den unveränderten Facer-Klassen,
 keine Übersetzung freier Prompts. Segmentierung benötigt keine Textprompts.
-Eine spätere FLUX-Anbindung muss die Unterstützung deutscher Prompts für die konkret
-gewählte Modellversion prüfen; die deutsche Oberfläche bleibt davon unabhängig.
+Für FLUX werden englische Prompts empfohlen; deutsche Prompts wurden nicht geprüft.
 
 Beispiele aus dem Projektverzeichnis:
 
@@ -50,3 +77,225 @@ uv run python -m unittest discover -s tests -v
 Die Tests verwenden kleine simulierte Detektor-/Parser-Ausgaben und benötigen keine
 Modell-Downloads. Sie prüfen die Verarbeitung und Schnittstellen, nicht die
 Erkennungsqualität des vortrainierten Modells.
+
+## Nasenform bearbeiten: Maske und Prompt
+
+FLUX verändert die Bearbeitungsmaske nicht anhand des Prompts. Die Maske bestimmt,
+wo Pixel ersetzt werden dürfen; der Prompt beschreibt den gewünschten Bildinhalt.
+In `src/inpainting/inpainting_utils.py` setzt `Image.composite` außerhalb der
+Maske ausdrücklich die Originalpixel wieder ein. Weiß bedeutet bearbeiten,
+Schwarz bedeutet Original erhalten.
+
+**Eine schmalere Nase benötigt deshalb keine schmalere Bearbeitungsmaske.**
+Beispiel: Liegen die bisherigen breiten Nasenflügel außerhalb der Maske, bleiben
+sie erhalten, auch wenn der Prompt eine schmale Nase verlangt. Für eine stupsigere
+Spitze müssen auch die ursprüngliche Spitze und ihre direkte Umgebung bearbeitbar
+sein. Eine verkleinerte Maske kann die gewünschte Formänderung daher verhindern.
+
+Die ursprüngliche binäre Nasenmaske erzeugt
+`src/segmentation/nose_binary_mask.py` über `get_feature_mask()` in
+`src/segmentation/segmentation_utils.py`. Das neue Skript
+`src/segmentation/nose_edit_mask.py` erweitert diese Maske durch Dilatation:
+Die gesamte ursprüngliche Nase bleibt enthalten, dazu kommt ein einstellbarer
+Rand für neue Haut und Übergänge. Es ersetzt den zuvor vorgeschlagenen Ansatz,
+die Maske zu verkleinern. Bildgröße und Ausrichtung bleiben erhalten.
+
+```sh
+# 1. Binäre Nasenmaske aus dem Originalbild erzeugen
+uv run python -m src.segmentation.nose_binary_mask --image data/segmentation_test/05204.png --output data/segmentation_masks/05204_nose.pt
+
+# 2. Bearbeitungsbereich erweitern und als Schwarz-Weiß-PNG kontrollieren
+uv run python -m src.segmentation.nose_edit_mask --mask data/segmentation_masks/05204_nose.pt --output data/segmentation_masks/05204_nose_edit.pt --horizontal 8 --vertical 6 --preview data/segmentation_masks/05204_nose_edit.png
+
+# 3. Erweiterte binäre Maske ohne --class-ids verwenden
+uv run python -m src.inpainting.test_inpainting --image data/segmentation_test/05204.png --mask data/segmentation_masks/05204_nose_edit.pt --seed 42 --steps 50 --prompt "A realistic portrait of the same person with a narrow nose, a smaller rounded nasal tip and a subtly upturned tip, natural skin texture, consistent lighting" --show
+```
+
+Die Standardränder von 8 Pixeln seitlich und 6 Pixeln oben/unten sind Startwerte,
+keine ermittelten Optimalwerte. Bei höherer Bildauflösung können größere Ränder
+nötig sein. Die Vorschau am Original prüfen: Nasenflügel, Nasenspitze und etwas
+angrenzende Haut müssen abgedeckt sein; Augen und Lippen möglichst aussparen.
+`--horizontal 0 --vertical 0` übernimmt die ursprüngliche Maske unverändert.
+Die Eingabe muss eine nichtleere binäre Nasenmaske (0/1 oder 0/255) sein,
+keine Klassenkarte. Das Skript lädt keine Modelle und überschreibt nicht den
+Eingabepfad. Die PNG-Vorschau zeigt die Maske, kein simuliertes FLUX-Ergebnis.
+
+### Wenn die gewünschte Änderung ausbleibt
+
+Die folgenden Ursachen sind Prüfansätze; welche beim bisherigen Ergebnis
+zutrifft, lässt sich ohne konkrete Eingaben und Ergebnisvergleich nicht bestimmen.
+
+| Möglicher Grund | Beispiel / Prüfung | Lösungsansatz |
+| --- | --- | --- |
+| Maske zu eng | Die alten Nasenflügel bleiben schwarz und damit unveränderbar. | Die vollständige Nasenmaske erweitern, statt sie zu verkleinern. |
+| Falsche Maske oder Klassenwahl | Die Vorschau markiert Haare oder das ganze Gesicht statt der Nase. | Eine neue binäre Maske mit `nose_binary_mask` erzeugen; für diese keine `--class-ids` angeben. |
+| Veralteter Colab-Upload | Lokal wurde die Maske geändert, im Notebook wird noch die alte ZIP-Datei verwendet. | Transferpaket mit der neuen Maske erstellen und erneut hochladen; Maskenvorschau im Notebook prüfen. |
+| Prompt zu allgemein oder widersprüchlich | „Beautiful face“ beschreibt keine Nasenform; „wider nose“ widerspricht „narrow nose“. | Gewünschte Form konkret beschreiben, etwa „narrow nose, smaller rounded nasal tip, subtly upturned tip“. |
+| Nasenbereich im Bild sehr klein | Die Spitze umfasst nur wenige Pixel. | Ein ausreichend aufgelöstes Ausgangsbild verwenden und die Segmentierung dafür neu erzeugen; Maske und Bild müssen zusammenpassen. |
+| Zu großer Bearbeitungsbereich | Lippen oder Augen verändern sich mit. | Ränder reduzieren und den Bereich erneut am Original kontrollieren. |
+| Modell setzt die Form nur schwach um | Trotz passender Maske entsteht lediglich eine andere Hauttextur. | Zuerst mit gleichem Seed konkrete Promptvarianten vergleichen, danach mehrere Seeds ausprobieren. Die gewünschte Geometrie ist durch einen Prompt nicht garantiert. |
+
+Für Colab die erweiterte Maske explizit einpacken:
+
+```sh
+uv run python -m src.inpainting.prepare_colab_bundle --image data/segmentation_test/05204.png --mask data/segmentation_masks/05204_nose_edit.pt
+```
+
+Im Notebook die Klassenwahl für die binäre Maske auf `None` setzen und die
+Maskenvorschau prüfen. Bei Vergleichen jeweils nur einen Faktor ändern:
+zunächst Originalmaske gegen erweiterte Maske bei gleichem Prompt, Seed und
+Inferenzparametern; anschließend Prompts bei gleicher Maske. Die erweiterte Maske
+schafft den benötigten Spielraum, garantiert aber noch keine bestimmte Nasenform.
+Die Maskenverarbeitung lässt sich lokal ohne Gewichte testen; die visuelle
+Qualität muss mit einem echten FLUX-Lauf geprüft werden.
+
+### Beobachtung am Button-Nose-Versuch und nächste Tests
+
+Beim visuellen Vergleich von `data/segmentation_test/05204.png` mit
+`data/inpainting_results/20261107T142531_097541_after.png` sind Änderungen an
+Nasenspitze und Nasenlochkonturen erkennbar. Eine deutlich schmalere Nase mit
+angehobener Spitze ist jedoch nicht überzeugend umgesetzt: Die Spitze wirkt
+weiter relativ breit; außerdem fallen unnatürliche Farb- und Texturübergänge auf.
+Das ist eine visuelle Einschätzung, keine quantitative Bewertung der Nasenform.
+Aus dem Bild allein lässt sich die Ursache nicht sicher bestimmen.
+
+**Weitere Beobachtung beim Vergleich der bisherigen Ergebnisse:** Nach Einschätzung
+des Nutzers wirkten die Nasenflügel bei den früheren Versuchen mit der kleineren,
+unveränderten binären Nasenmaske schmaler, obwohl die Prompts damals eine breitere
+Nase beschrieben. Mit der inzwischen erweiterten Bearbeitungsmaske und Prompts
+für eine schmalere Nase wirken die Nasenflügel dagegen breiter. Das gewünschte
+Verhältnis zwischen Prompt und Ergebnis erscheint damit in diesen Versuchen
+umgekehrt. Dieser Befund ist bislang ein subjektiver Vergleich mehrerer Läufe;
+ein kontrollierter Vergleich mit dokumentierten identischen Parametern steht aus.
+
+Eine größere Maske gibt dem Modell mehr Freiheit, legt aber keine schmalere
+Zielform fest. Sie kann auch zu einer breiteren oder anders rekonstruierten Nase
+führen. Eine engere Maske fixiert mehr umgebende Bildinformation und kann dadurch
+ein zurückhaltenderes Ergebnis begünstigen. Auch innerhalb der ursprünglichen
+binären Maske können Nasenflügel schmaler erscheinen, etwa durch neu erzeugte
+Haut, andere Schatten oder veränderte Nasenlochkonturen. Das widerspricht dem
+Maskenprinzip nicht: Nur außerhalb der Maske bleiben die Pixel unverändert.
+Die Erweiterung schafft also Spielraum für eine Konturänderung, ist aber keine
+Garantie für eine Verbesserung und sollte möglichst gezielt dosiert werden.
+
+Da sich in den bisherigen Versuchen sowohl Maske als auch Prompt geändert haben,
+lässt sich der Unterschied nicht eindeutig einem der beiden Faktoren zuordnen.
+Ein sinnvoller Gegenversuch ist eine Kombination aus zwei Masken und zwei Prompts:
+
+| Bearbeitungsmaske | Prompt für breite Nase | Prompt für schmale Stupsnase |
+| --- | --- | --- |
+| Ursprüngliche binäre Nasenmaske | Referenzlauf A | Vergleichslauf B |
+| Erweiterte Nasenmaske | Vergleichslauf C | Vergleichslauf D |
+
+Für alle vier Läufe dasselbe Originalbild, denselben Seed, dieselbe Auflösung,
+Schrittzahl und Guidance verwenden und die Einstellungen mit den Ergebnissen
+aufbewahren. A gegen B und C gegen D zeigen die Promptwirkung bei gleicher Maske;
+A gegen C und B gegen D zeigen die Maskenwirkung bei gleichem Prompt. Falls die
+enge Maske besser funktioniert, diese als Ausgangspunkt behalten und nur so weit
+erweitern, wie es die gewünschte Konturänderung erfordert. Für belastbarere
+Aussagen den Vergleich anschließend mit weiteren, jeweils gleichen Seeds
+wiederholen.
+
+Das Notebook war bei der Prüfung auf `MAX_SIDE = 512`, `STEPS = 20` und
+`GUIDANCE = 30.0` eingestellt. Das Originalbild hat 1024 × 1024 Pixel. Beim
+Verkleinern auf 512 × 512 erhält auch die Nase weniger Pixel; das kann feine
+Formänderungen erschweren. Die aktuellen Notebook-Einstellungen belegen nicht
+rückwirkend die tatsächlich verwendeten Parameter einer importierten PNG-Datei;
+dafür die zum jeweiligen Lauf exportierte Einstellungsdatei prüfen.
+
+Für die nächsten Vergleiche jeweils nur einen Faktor ändern:
+
+1. Bei gleichem Prompt, gleicher Maske, Auflösung und gleichem Seed
+   `STEPS = 50` statt 20 testen. Mehr Schritte garantieren keine andere Geometrie.
+2. Anschließend bei sonst gleichen Einstellungen einen anderen Seed testen.
+3. Falls der GPU-Speicher reicht, `MAX_SIDE = 768` testen. Dazu die
+   Masken-/Auflösungszelle erneut ausführen, damit Bild und Maske gemeinsam
+   neu skaliert werden, danach die Generierungszelle ausführen.
+4. Falls die Formänderung weiter zu schwach bleibt, als nächsten Ansatz einen
+   vergrößerten Gesichtsausschnitt bearbeiten: So erhält die Nase bei gleicher
+   Arbeitsauflösung mehr Pixel. Dieser Ausschnitt-Workflow ist im aktuellen
+   Notebook noch nicht implementiert; er benötigt passend zugeschnittene Masken
+   sowie das Rückübertragen des Ergebnisses an die ursprüngliche Bildposition.
+
+### Welche Notebook-Zellen müssen erneut ausgeführt werden?
+
+Solange derselbe Colab-Kernel läuft und Einrichtung, Bild sowie Maske noch im
+Speicher vorhanden sind, muss für einen neuen Prompt nicht das ganze Notebook
+erneut ausgeführt werden:
+
+1. In **Phase A** `PROMPT` ändern und die vollständige Zelle ausführen. Sie
+   berechnet und speichert die neue Textkodierung (Embeddings) und gibt die
+   Textencoder danach frei. Eine bereits geladene Bildpipeline wird entfernt.
+2. **Phase B** erneut ausführen, um das Bildmodell mit der neuen Textkodierung
+   bereitzustellen. Die getrennten Ladephasen begrenzen den Speicherbedarf.
+3. Die **Generierungszelle** und bei Bedarf anschließend den Export ausführen.
+
+Nur den Prompttext zu ändern und direkt zu generieren reicht nicht: Die
+Generierung verwendet die vorberechneten Embeddings. Das Notebook prüft auf
+eine Abweichung zwischen `PROMPT` und `ENCODED_PROMPT` und fordert in diesem
+Fall die Wiederholung von Phase A und B.
+
+Bei unverändertem Prompt reicht für Änderungen an `SEED`, `STEPS` oder
+`GUIDANCE` die Generierungszelle. Bei einer neuen Maske zuerst die aktualisierte
+ZIP-Datei hochladen und entpacken sowie die Masken-/Auflösungszelle ausführen.
+Phase A und B sind dafür nur nötig, wenn sich zusätzlich der Prompt geändert hat
+oder die benötigten Modelle beziehungsweise Embeddings nicht mehr geladen sind.
+Nach einem Kernel-Neustart oder einer neuen Colab-Sitzung die Einrichtung und
+Ladephasen wieder von oben ausführen; ein bloßes Wiederverbinden mit einem noch
+laufenden Kernel erfordert das nicht.
+
+## Inpainting
+
+Für einen interaktiven Colab-Test mit ca. 15 GB VRAM gibt es
+[`notebooks/flux_live_colab.ipynb`](notebooks/flux_live_colab.ipynb).
+Es kodiert den Prompt mit NF4-T5, gibt beide Textencoder frei und lädt danach
+den NF4-Transformer ohne CPU-Offloading. Der Start erfolgt bei 512 Pixeln.
+Entscheidungen, Diagnose und Ablauf: [Notebook-README](notebooks/README.md).
+Verständlicher Überblick zu Downloads, Cache, Ladephasen und Laufzeiten:
+[FLUX verstehen](notebooks/README_FLUX_VERSTEHEN.md).
+Das Notebook enthält Installation, verdeckte Token-Eingabe, Maskenvorschau,
+wiederholbare Prompt-Durchläufe sowie Ergebnisexport. Ein echter GPU-Lauf wurde
+in der lokalen CPU-Umgebung nicht geprüft; CPU-RAM und VRAM müssen ausreichen.
+
+Vor dem Start das Transferpaket mit dem aktuellen lokalen Code erzeugen:
+
+```sh
+python -m src.inpainting.prepare_colab_bundle
+```
+
+Notebook öffnen, Colab-GPU-Kernel verbinden und die Zellen von oben nach unten
+ausführen. Im Upload-Widget `notebooks/flux_colab_inputs.zip` auswählen. Dieses
+generierte ZIP enthält Utility-Code, Beispielbild und gespeicherte Maske und wird
+nicht eingecheckt. Eigene Eingaben können beim Packen über `--image` und `--mask`
+gewählt werden; die Klassen-IDs werden anschließend im Notebook eingestellt.
+
+`src/inpainting/inpainting_utils.py` lädt gespeicherte `.pt`-Masken und stellt
+`FluxInpainter` sowie `plot_comparison(before, after)` bereit. Eine Instanz lädt
+`black-forest-labs/FLUX.1-Fill-dev` einmal und kann mehrere Bilder bearbeiten.
+Verwendet wird die offizielle
+[Diffusers FluxFillPipeline](https://huggingface.co/docs/diffusers/api/pipelines/flux).
+Das Modell benötigt viel RAM/VRAM; CUDA wird automatisch gewählt, CPU ist möglich,
+aber sehr langsam. Beim ersten Laden sind ein Modelldownload und freigeschalteter
+Hugging-Face-Zugriff auf das Modell nötig. `--local-files-only` nutzt nur den Cache.
+
+Das ausführbare Ein-Bild-Beispiel verwendet standardmäßig `05204.png` und
+`data/segmentation_masks/05204.pt`. Klassenmasken benötigen `--class-ids` gemäß
+`segmenter.parser.label_names`; bei binären Masken (0/1 oder 0/255) entfällt diese
+Option. Die Bildgröße muss zur Maske passen. Weiß bezeichnet den zu ersetzenden
+Bereich. Außerhalb bleiben die Originalpixel erhalten.
+
+```sh
+# Nase: Klasse 10 im hier verwendeten farl/celebm/448-Parser
+uv run python -m src.inpainting.test_inpainting --class-ids 10 --prompt "A portrait of the same person with a wider nose, realistic photograph" --show
+
+# Alternativ mit einer zuvor gespeicherten binären Nasenmaske
+uv run python -m src.segmentation.nose_binary_mask --image data/segmentation_test/05204.png --output data/segmentation_masks/05204_nose.pt
+uv run python -m src.inpainting.test_inpainting --mask data/segmentation_masks/05204_nose.pt --prompt "A portrait of the same person with a wider nose, realistic photograph"
+```
+
+Das Beispiel speichert `05204_after.png` und `05204_comparison.png` in
+`data/inpainting_results` (mit `--output` änderbar). `--show` öffnet zusätzlich
+den Vorher-Nachher-Plot. Gleichnamige Ausgaben werden überschrieben.
+Die Tests in `tests/test_inpainting.py` prüfen Masken, Padding, Erhalt der
+Originalpixel und das Ein-Bild-Beispiel mit simulierter FLUX-Ausgabe; sie
+bewerten keine Modellqualität und benötigen keine Modellgewichte.
