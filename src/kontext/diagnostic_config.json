@@ -1,0 +1,18 @@
+{
+  "reference_notebook": "notebooks/flux_nose_diagnostics.ipynb",
+  "source_image": "data/segmentation_test/05555.png",
+  "prompts": {
+    "narrow": "Make the person's nose noticeably narrower. Reduce the width of the nasal bridge and nostrils. Keep the rest of the image unchanged.",
+    "broad": "Make the person's nose noticeably wider. Increase the width of the nasal bridge and nostrils. Keep the rest of the image unchanged.",
+    "clown": "A realistic portrait of the same person wearing a bright red, round foam clown nose over the nose. The clown nose is clearly visible and saturated red."
+  },
+  "prompt_variant": "edit_instructions_v2",
+  "seeds": [
+    42,
+    31415
+  ],
+  "steps": 50,
+  "guidance_scale": 2.5,
+  "max_sequence_length": 256,
+  "max_side": 512
+}
