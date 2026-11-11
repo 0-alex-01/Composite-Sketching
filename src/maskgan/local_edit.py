@@ -4,7 +4,8 @@ from PIL import Image, ImageFilter
 
 from .labels import validate_labels
 
-FEATURE_CLASSES = {'nose': 2, 'upper-lip': 11, 'lower-lip': 12}
+FEATURE_CLASSES = {'nose': 2, 'upper-lip': 11, 'lower-lip': 12,
+                   'left-eye': 4, 'right-eye': 5}
 
 
 def local_nose_mask(original, target, *, margin=6, feather=3):

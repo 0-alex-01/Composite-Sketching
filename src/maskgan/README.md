@@ -29,6 +29,63 @@ keine gezielten Stil- oder Nasenvarianten. Eventuelle GPU-Nichtdeterminismen wä
 ebenfalls kein gesteuerter Stileffekt. Der Runner setzt Python-, NumPy- und
 Torch-Seeds vor jeder Inferenz; ohne `--seeds` wird Seed 42 verwendet.
 
+## Ein Auge unabhängig verändern
+
+`--feature left-eye` wählt MaskGAN-Klasse 4, `--feature right-eye` Klasse 5.
+Nur das ausgewählte Auge und seine Hautumgebung werden übernommen. Lokales
+Compositing ist wie bei Lippen automatisch aktiv. Das andere Auge, Augenbrauen,
+Nase, Lippen und alle anderen Nicht-Haut-Klassen bleiben laut Segmentierung
+geschützt. Pro Lauf wird ein Merkmal gewählt; das unveränderte Auge dient als
+Vergleich für Größen- oder Höhenunterschiede.
+
+```powershell
+$bild = 'data/segmentation_test/05102.png'
+
+# Ein Auge kleiner (Breite und Höhe jeweils 80 %)
+.venv/Scripts/python.exe -m src.maskgan.run_experiment --image $bild --feature left-eye --eye-width 0.8 --eye-height 0.8 --seeds 42 123
+
+# Das andere Auge 4 Pixel nach oben verschieben
+.venv/Scripts/python.exe -m src.maskgan.run_experiment --image $bild --feature right-eye --eye-shift-y -4 --seeds 42 123
+
+# Größe und Verschiebung kombinieren
+.venv/Scripts/python.exe -m src.maskgan.run_experiment --image $bild --feature left-eye --eye-width 0.9 --eye-height 0.8 --eye-shift-y 3
+
+# Lokale Augen-Rekonstruktion ohne Änderung der Klassenkarte
+.venv/Scripts/python.exe -m src.maskgan.run_experiment --image $bild --feature left-eye
+```
+
+Breiten-/Höhenfaktoren: 0.5–1.5, Standard 1.0. Verkleinert/vergrößert wird um die
+Mitte des Rechtecks der ausgewählten Augenklasse. `--eye-shift-y` ist eine ganze
+Pixelzahl bei **512×512**: negativ nach oben, positiv nach unten, Standard 0,
+Bereich -32 bis 32. Die Augenbraue wird nicht mitverschoben.
+
+Links/rechts sind die Bezeichnungen der Facer-/MaskGAN-Klassen, keine neu
+berechnete Auswahl nach Bildschirmhälfte. Es wird nichts gespiegelt. Prüfe
+`eye_selection.png`: Gelb markiert/beschriftet die ursprünglichen Augenklassen,
+Cyan den Zielrahmen des gewählten Auges. Bei gedrehten Fotos oder abweichender
+Links-/Rechtsvorstellung diese Vorschau zur Zuordnung verwenden.
+
+Die alte Augenfläche wird in der Zielklassenkarte Haut. Die lokale Übernahme
+umfasst **alte und neue Augenfläche**, damit beide Positionen bearbeitet werden
+können. Eine reale Doppelkontur oder schlechte Augenrekonstruktion kann trotzdem
+vom Generator stammen; eine exakte Umsetzung der gewünschten Form ist nicht
+garantiert. Die Transformation verändert Klassenmasken, nicht direkt Bildpixel.
+
+Kollisionen mit Augenbraue, anderem Auge, Brille oder sonstigen Nicht-Haut-Klassen
+sowie Überschreiten des Bildrands führen zum Fehler mit Klassen-/Pixelangaben.
+Dann Verschiebung/Größe reduzieren oder Segmentierung prüfen. Kleine Änderungen
+werden auf ganze Maskenpixel gerundet. Fehlende Augenklassen werden nicht durch
+die andere Seite ersetzt. Reine Verkleinerung ohne Verschiebung bleibt auf die
+alte Augenfläche beschränkt und erhält Lücken in der Segmentierung.
+
+`run.json` protokolliert Augenbreite, Augenhöhe und `eye_shift_y_px`. Metriken und
+Bewertungsbogen unterscheiden beide Augen. Wie bisher gelten Pixelschutz und
+Metriken gegenüber `original_512.png`; `result_raw.png` enthält die unbeschränkte
+Generation. `--local-margin` und `--local-feather` gelten auch für Augen.
+Für `--target-mask` die gewünschte Augenklasse über `--feature` wählen und
+Größen-/Verschiebungsparameter weglassen. Nasen-, Lippen- und Augenparameter
+werden nicht in einem Aufruf kombiniert.
+
 ## Oberlippe und Unterlippe getrennt ändern
 
 MaskGAN unterscheidet `upper-lip` (Klasse 11), `lower-lip` (Klasse 12) und

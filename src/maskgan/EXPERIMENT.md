@@ -1,5 +1,37 @@
 # MaskGAN – Änderungen, Entscheidungen und Testprotokoll
 
+## Erweiterung: Augen unabhängig in Größe und Position ändern
+
+Neue Datei `edit_eye.py`: `left-eye` entspricht Klasse 4, `right-eye` Klasse 5.
+`--eye-width`/`--eye-height` skalieren die einzelne Augen-Klassenfläche um ihr
+Bounding-Box-Zentrum; Faktoren 0.5–1.5, Standard 1.0. `--eye-shift-y` verschiebt
+die Zielmaske um ganze Pixel bei 512×512, negativ nach oben, positiv nach unten
+(-32..32, Standard 0). Größe und Position dürfen kombiniert werden. Entfernte
+Augenpixel werden Haut. Bei reiner Verkleinerung ohne Verschiebung darf die
+Augenfläche ausschließlich schrumpfen, einschließlich Erhalt von Segmentierungslücken.
+
+Die neue Klasse darf nur Haut/eigene Augenklasse belegen. Andere Augen,
+Augenbrauen, Brille, Nase usw. bleiben geschützt. Tatsächliche Kollisionen,
+fehlendes Auge, Verschwinden der Klasse oder Bildrandüberschreitung führen zu
+einem Fehler. Eine Augenbraue wird nicht mitverschoben. Der Generator bleibt
+unverändert; die Klassenmaskenmanipulation garantiert keine gute Augenrekonstruktion.
+
+Der bestehende lokale Ablauf übernimmt die Vereinigung von alter/neuer Position
+mit Rand/Übergang und schützt andere Klassen in beiden Karten. Lokales Compositing
+ist für Augen automatisch aktiv; Nasen- und Lippenverhalten bleibt bestehen.
+Falsch zugeordnete CLI-Parameter werden abgewiesen. Modellgewichte unverändert.
+`eye_selection.png` zeigt beide ursprünglichen Augenlabels gelb und den gewählten
+Zielrahmen cyan, da Klassenbezeichnungen nicht mit einer Bildschirmhälfte
+verwechselt werden sollen. Metadaten speichern Augenfaktoren und Verschiebung;
+Pixelmetriken und Bewertungsbogen unterscheiden beide Augen.
+
+Synthetische Tests prüfen beide Seiten, Verkleinerung/Vergrößerung, Richtung und
+Flächenerhalt einer Verschiebung, alte/neue Übernahmeregion, Schutz von anderem
+Auge/Augenbrauen/Nase, Randfehler und Klassenkollisionen. Der simulierte manuelle
+CLI-Test prüft beide Augen mit zwei Seeds, lokale Ausgabe, Vorschau und Metadaten.
+Keine neuen Modellläufe auf Nutzerbildern gestartet; visuelle Prüfung bleibt manuell.
+Validierung: **15/15 MaskGAN-Codeprüfungen bestanden**; `git diff --check` ohne Fehler.
+
 ## Erweiterung: Oberlippe und Unterlippe einzeln bearbeiten
 
 `--feature upper-lip` wählt Klasse 11, `--feature lower-lip` Klasse 12.

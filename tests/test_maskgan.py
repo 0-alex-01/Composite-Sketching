@@ -14,6 +14,58 @@ from src.maskgan.edit_nose import edit_nose
 from src.maskgan.inference import MaskGAN
 from src.maskgan.local_edit import local_nose_mask, local_feature_mask, composite_local
 from src.maskgan.edit_lip import edit_lip
+from src.maskgan.edit_eye import edit_eye
+
+
+class EyeTests(unittest.TestCase):
+    def setUp(self):
+        self.labels = np.ones((100, 120), dtype=np.uint8)
+        self.labels[40:50, 20:40] = 4
+        self.labels[40:50, 75:95] = 5
+        self.labels[26:30, 20:40] = 6
+        self.labels[26:30, 75:95] = 7
+        self.labels[65:75, 55:65] = 2
+
+    def test_resize_one_eye_and_preserve_other_features(self):
+        for feature, class_id, other in [('left-eye', 4, 5), ('right-eye', 5, 4)]:
+            for factor in [0.7, 1.3]:
+                with self.subTest(feature=feature, factor=factor):
+                    result = edit_eye(self.labels, feature, width=factor, height=factor)
+                    self.assertNotEqual((result == class_id).sum(), (self.labels == class_id).sum())
+                    protected = np.isin(self.labels, [other, 6, 7, 2])
+                    np.testing.assert_array_equal(result[protected], self.labels[protected])
+                    alpha = local_feature_mask(self.labels, result, feature=feature, margin=16, feather=3)
+                    self.assertTrue(np.all(np.asarray(alpha)[protected] == 0))
+                    before = Image.new('RGB', (120, 100), (70, 90, 110))
+                    after = np.asarray(composite_local(before, Image.new('RGB', before.size, 'white'), alpha))
+                    np.testing.assert_array_equal(after[protected], np.asarray(before)[protected])
+
+    def test_vertical_shift_has_correct_sign_and_covers_old_and_new_eye(self):
+        for feature, class_id in [('left-eye', 4), ('right-eye', 5)]:
+            for offset in [-5, 5]:
+                result = edit_eye(self.labels, feature, shift_y=offset)
+                old_y = np.where(self.labels == class_id)[0].mean()
+                self.assertEqual(np.where(result == class_id)[0].mean(), old_y + offset)
+                self.assertEqual((result == class_id).sum(), (self.labels == class_id).sum())
+                self.assertTrue(np.all(result[(self.labels == class_id) & (result != class_id)] == 1))
+                alpha = np.asarray(local_feature_mask(self.labels, result, feature=feature, margin=0, feather=0))
+                self.assertTrue(np.all(alpha[(self.labels == class_id) | (result == class_id)] == 255))
+
+    def test_invalid_inputs_collisions_and_noop(self):
+        np.testing.assert_array_equal(edit_eye(self.labels, 'left-eye'), self.labels)
+        with self.assertRaises(ValueError):
+            edit_eye(self.labels, 'left-eye', shift_y=-12)  # Eyebrow collision.
+        edge = np.ones((20, 20), dtype=np.uint8)
+        edge[1:5, 3:10] = 4
+        with self.assertRaises(ValueError):
+            edit_eye(edge, 'left-eye', shift_y=-3)
+        for feature, width, offset in [('both', 1, 0), ('left-eye', float('nan'), 0),
+                                        ('left-eye', 2, 0), ('right-eye', 1, 33),
+                                        ('right-eye', 1, 0.5)]:
+            with self.assertRaises(ValueError):
+                edit_eye(self.labels, feature, width=width, shift_y=offset)
+        with self.assertRaises(ValueError):
+            edit_eye(np.ones((10, 10), dtype=np.uint8), 'left-eye')
 
 
 class LipTests(unittest.TestCase):
@@ -174,6 +226,10 @@ class ManualWorkflowTests(unittest.TestCase):
         labels[320:328, 220:290] = 11
         labels[328:334, 220:290] = 10
         labels[334:342, 220:290] = 12
+        labels[170:180, 180:210] = 4
+        labels[170:180, 300:330] = 5
+        labels[150:154, 180:210] = 6
+        labels[150:154, 300:330] = 7
 
         class FakeModel:
             def __init__(self, checkpoint, device):
@@ -191,12 +247,15 @@ class ManualWorkflowTests(unittest.TestCase):
             checkpoint.write_bytes(b'mock weights')
             for factor, local, feature in [(1.0, False, 'nose'), (0.8, False, 'nose'),
                                             (0.8, True, 'nose'), (0.8, False, 'upper-lip'),
-                                            (1.2, False, 'lower-lip')]:
+                                            (1.2, False, 'lower-lip'), (0.8, False, 'right-eye'),
+                                            (1.2, False, 'left-eye')]:
                 output = root / f'{factor}_{local}_{feature}'
                 model = FakeModel(checkpoint, 'cpu')
                 argv = ['run_experiment', '--image', str(image_path), '--checkpoint', str(checkpoint),
                         '--output', str(output), '--seeds', '42', '123', '--feature', feature,
-                        '--nose-width' if feature == 'nose' else '--lip-height', str(factor)]
+                        '--nose-width' if feature == 'nose' else '--eye-height' if feature.endswith('-eye') else '--lip-height', str(factor)]
+                if feature == 'left-eye':
+                    argv.extend(['--eye-shift-y', '-4'])
                 if local:
                     argv.append('--local')
                 with patch('sys.argv', argv), patch.object(run_experiment, 'MaskGAN', return_value=model), \
@@ -219,13 +278,19 @@ class ManualWorkflowTests(unittest.TestCase):
                     self.assertEqual(metadata['identical_masks'], factor == 1)
                     self.assertEqual(metadata['local_composite'], local or feature != 'nose')
                     self.assertEqual(metadata['feature'], feature)
+                    if feature.endswith('-eye'):
+                        self.assertEqual(metadata['eye_height'], factor)
+                        self.assertEqual(metadata['eye_shift_y_px'], -4 if feature == 'left-eye' else 0)
+                        self.assertTrue((case / f'seed_{seed}/eye_selection.png').is_file())
                     if local or feature != 'nose':
                         self.assertTrue(metadata['outside_edit_mask_identical'])
                         for filename in ['result_raw.png', 'edit_mask.png', 'local_comparison.png']:
                             self.assertTrue((case / f'seed_{seed}' / filename).is_file())
                         before = np.asarray(Image.open(case / f'seed_{seed}/original_512.png'))
                         after = np.asarray(Image.open(case / f'seed_{seed}/result.png'))
-                        protected = np.isin(labels, [10, 12] if feature == 'upper-lip' else [10, 11] if feature == 'lower-lip' else [10, 11, 12])
+                        selected_id = {'nose': 2, 'upper-lip': 11, 'lower-lip': 12,
+                                       'left-eye': 4, 'right-eye': 5}[feature]
+                        protected = ~np.isin(labels, [1, selected_id])
                         np.testing.assert_array_equal(after[protected], before[protected])
 
 
