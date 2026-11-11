@@ -224,3 +224,9 @@ notebooks/flux_colab_inputs.zip
 flux_live_inputs/
 flux_live_results/
 flux_live_results.zip
+
+# Generated Kontext transfer bundles and outputs
+notebooks/flux_kontext/*.zip
+flux_kontext_inputs/
+flux_kontext_results/
+data/flux_kontext_results/

@@ -1,5 +1,12 @@
 # Composite-Sketching
 
+## FLUX.1 Kontext ausprobieren
+
+Die neue Kontext-Anbindung liegt unter `src/kontext/`. Das
+[Diagnose-Notebook und die dokumentierten Vergleichsentscheidungen](notebooks/flux_kontext/README.md)
+verwenden dieselben Seeds wie der FLUX-Fill-Nasentest; die zweite Kontext-Reihe
+prüft direkte Editieranweisungen für die Nasenbreite.
+
 ## Prompt-Ergebnisse vergleichen
 
 Zwei erzeugte Bilder lassen sich ohne Modell-Downloads vergleichen:
