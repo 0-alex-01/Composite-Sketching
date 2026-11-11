@@ -29,6 +29,57 @@ keine gezielten Stil- oder Nasenvarianten. Eventuelle GPU-Nichtdeterminismen wä
 ebenfalls kein gesteuerter Stileffekt. Der Runner setzt Python-, NumPy- und
 Torch-Seeds vor jeder Inferenz; ohne `--seeds` wird Seed 42 verwendet.
 
+## Oberlippe und Unterlippe getrennt ändern
+
+MaskGAN unterscheidet `upper-lip` (Klasse 11), `lower-lip` (Klasse 12) und
+Mundinnenraum (Klasse 10). Pro Lauf wird **ein** Merkmal gewählt.
+Für Lippen ist lokales Compositing automatisch aktiv, auch ohne `--local`.
+Die andere Lippe, Mundinnenraum/Zähne und alle anderen Nicht-Haut-Klassen
+werden nach den Segmentierungsmasken ausgespart.
+
+```powershell
+$bild = 'data/segmentation_test/05102.png'
+
+# Nur Oberlippe dicker
+.venv/Scripts/python.exe -m src.maskgan.run_experiment --image $bild --feature upper-lip --lip-height 1.3 --seeds 42 123
+
+# Nur Unterlippe dünner
+.venv/Scripts/python.exe -m src.maskgan.run_experiment --image $bild --feature lower-lip --lip-height 0.8 --seeds 42 123
+
+# Nur Oberlippe breiter
+.venv/Scripts/python.exe -m src.maskgan.run_experiment --image $bild --feature upper-lip --lip-width 1.1
+
+# Lokale Oberlippen-Rekonstruktion ohne Änderung der Klassenkarte
+.venv/Scripts/python.exe -m src.maskgan.run_experiment --image $bild --feature upper-lip
+```
+
+`--lip-height` und `--lip-width` haben Standardwert 1.0 und Bereich 0.5–1.5.
+Die Breite wird um die horizontale Mitte der Lippen-Klassenfläche skaliert.
+Für die Dicke wird jede Bildspalte einzeln skaliert: Bei der Oberlippe bleibt
+jeweils der untere Lippenrand fest, bei der Unterlippe der obere. Die Verformung
+folgt damit der gekrümmten segmentierten Kontur und wächst vom Mund weg.
+Beim reinen Dünnermachen (`--lip-width 1`, `--lip-height <= 1`) können ausschließlich
+vorhandene Lippenpixel entfernt werden; Segmentierungslücken bleiben ausgespart.
+Entfernte Lippenpixel werden Haut. Dies bleibt eine einfache 2D-Verformung.
+Kollisionen mit Mundinnenraum, anderer Lippe oder anderen Klassen führen zum
+Fehler; dann Faktoren reduzieren. Eine fehlende Lippenklasse führt ebenfalls
+zum Fehler, statt automatisch beide Lippen auszuwählen.
+
+Rand und Übergang lassen sich auch für Lippen mit `--local-margin` und
+`--local-feather` einstellen. Nur Haut und die ausgewählte Lippe dürfen aus der
+Generierung übernommen werden, auch wenn der Rand bis an die andere Lippe reicht.
+Der Schutz setzt richtige Segmentierung voraus. Die Pixelgarantie gilt weiterhin
+gegenüber dem vorbereiteten 512×512-Original. `result_raw.png` enthält dagegen
+die vollständige Generation und kann beide Lippen verändert zeigen.
+
+`run.json` protokolliert `feature`, `feature_class_id`, Breite und Dicke.
+Die Metriken unterscheiden Oberlippe, Unterlippe und Mundinnenraum.
+`local_comparison.png` zeigt Original, rohe und lokale Ausgabe.
+`--target-mask` ist weiterhin möglich; auch dafür die gewünschte Lippe mit
+`--feature` wählen. Größenfaktoren und `--target-mask` nicht kombinieren.
+Nasen- und Lippenänderungen werden nicht im selben Aufruf kombiniert.
+Ohne `--feature` bleibt die bisherige Nasenauswahl bestehen.
+
 ## Danach die Nasenbreite ändern
 
 Für eine **lokale Änderung** `--local` ergänzen:

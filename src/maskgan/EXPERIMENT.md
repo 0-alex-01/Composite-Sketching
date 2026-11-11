@@ -1,5 +1,58 @@
 # MaskGAN – Änderungen, Entscheidungen und Testprotokoll
 
+## Erweiterung: Oberlippe und Unterlippe einzeln bearbeiten
+
+`--feature upper-lip` wählt Klasse 11, `--feature lower-lip` Klasse 12.
+Klasse 10 ist Mundinnenraum. Die vorhandene Facer-Übersetzung unterscheidet
+`ulip` und `llip` bereits. Es war keine Änderung der Modellgewichte nötig.
+Neue Datei `edit_lip.py`: `--lip-height` ändert die Dicke, `--lip-width` die Breite,
+jeweils Faktor 0.5–1.5 und Standard 1.0. Breite wird mittig skaliert. Die
+Oberlippe bleibt pro Bildspalte am unteren Lippenrand verankert, die Unterlippe
+am oberen; die Dickenänderung folgt der segmentierten Kontur und wächst vom
+Mund weg. Dies bleibt eine einfache 2D-Heuristik. Entfernte Pixel werden Haut.
+Kollisionen mit anderen Klassen und fehlende Lippen werden als Fehler gemeldet.
+
+`local_feature_mask` verallgemeinert das lokale Compositing. Es übernimmt nur
+Haut und die jeweils gewählte Klasse in beiden Masken; andere Lippe und
+Mundinnenraum bleiben selbst bei breitem Rand gesperrt. `local_nose_mask` bleibt
+als kompatible Nasenfunktion erhalten. Lippenläufe aktivieren Compositing immer,
+damit die Einschränkung auf eine Lippe nicht an einem vergessenen `--local` hängt.
+Die rohe Generation wird separat gespeichert; sie hat keine solche Einschränkung.
+Nase und Lippen lassen sich nicht versehentlich mit Größenfaktoren im selben
+Aufruf verändern. Die CLI wählt eine Klasse pro Lauf. Pixelgleichheit gilt
+gegenüber dem vorbereiteten 512×512-Original und hängt von korrekten Labels ab.
+
+Metadaten enthalten Merkmal, Klassen-ID und Lippenfaktoren; Metriken werden
+zusätzlich für Oberlippe, Unterlippe und Mundinnenraum getrennt ausgegeben.
+Tests mit synthetischen Daten prüfen beide Lippen, dünner/dicker, Verankerung,
+Breitenänderung, Klassenkollisionen, fehlende Klassen, Schutz der anderen Lippe
+und des Mundes sowie den CLI-Ablauf mit zwei Seeds. Keine neuen Modellläufe auf
+Nutzerbildern ausgeführt; die visuelle Modellqualität bewertet der Nutzer selbst.
+Aktueller Prüfstand: **11/11 MaskGAN-Tests bestanden**, `git diff --check` ohne Fehler.
+
+### Korrektur: falsche Kollision beim Dünnermachen
+
+Der Nutzer meldete einen `ValueError` beim Lauf für `05370.png`, Unterlippe mit
+Höhenfaktor 0.7. Die Meldung entsteht in `edit_lip`, vor der Modellinferenz.
+Die ursprüngliche Implementierung verankerte die ganze Lippe an einer einzigen
+horizontalen Bounding-Box-Kante. Bei gekrümmten Lippen verschob eine Skalierung
+dadurch Teile der Maske in den Mundinnenraum, sogar bei Verkleinerung. Dieser
+Fehler war mit mehreren bereits gespeicherten Klassenmasken reproduzierbar.
+
+Korrektur: horizontale Skalierung getrennt durchführen und die Dicke pro Spalte
+am jeweiligen inneren Lippenrand verankern. Reines Dünnermachen ohne Breitenänderung
+darf nur eine Teilmenge der alten Lippenklasse liefern; dies erhält auch kleine
+Lücken einer unvollkommenen Segmentierung. Tatsächliche Kollisionen bei Wachstum
+oder Breitenänderung werden weiterhin abgewiesen; die Fehlermeldung nennt jetzt
+betroffene Klassen-IDs und Pixelzahlen.
+
+Validierung: Ober- und Unterlippe mit Höhenfaktoren 0.7 und 0.9 auf sechs bereits
+gespeicherten Bildmasken geprüft: **24/24 erfolgreich**, keine neuen Modellläufe.
+Für `05370.png` lag keine gespeicherte Maske vor; der genaue Nutzerlauf wurde
+nicht erneut generiert. Ein zusätzlicher synthetischer Regressionstest deckt
+gekrümmte Lippen und ein Loch in der Segmentierung ab. Der Testsatz umfasst nun
+zwölf Tests. Die `timm`-/`torch.jit.load`-FutureWarnings waren nicht die Abbruchursache.
+
 ## Erweiterung: sichtbare Änderung auf die Nase begrenzen
 
 Auf Nutzerwunsch ist lokales Compositing über `--local` ergänzt. Der Generator
