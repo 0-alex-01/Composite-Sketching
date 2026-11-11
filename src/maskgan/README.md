@@ -1,0 +1,133 @@
+# MaskGAN mit eigenen Bildern manuell testen
+
+Alle Befehle im Projektordner `Composite-Sketching` ausführen. Die Modellläufe
+startest du selbst. Repository und Checkpoint sind bereits vorhanden.
+
+## Bild wählen und zwei Seeds vergleichen
+
+```powershell
+$bild = 'data/segmentation_test/05555.png'
+.venv/Scripts/python.exe -m src.maskgan.run_experiment --image $bild --seeds 42 123
+```
+
+Für ein anderes Bild nur `$bild` ändern. Alternativ den Pfad direkt übergeben.
+Ohne `--mask` wird das Bild auf 512×512 vorbereitet, mit Facer `farl/celebm/448`
+segmentiert und per Dictionary in MaskGAN-Klassen übersetzt. Diese Maske wird
+einmal pro Bild erzeugt und für alle Seeds wiederverwendet. Beim ersten Aufruf
+können Facer-Gewichte heruntergeladen werden. Ohne erkanntes Gesicht bricht der
+Lauf ab. Kein Training und kein vollständiger CelebAMask-HQ-Datensatz notwendig.
+
+Standard ist **Rekonstruktion**: Zielmaske = Originalmaske.
+Quadratische, ausgerichtete Porträts verwenden; der Ablauf führt kein automatisches
+Face-Alignment durch. Neue Fotos können von der Bildverteilung des Trainings
+abweichen. EXIF wird vor der Segmentierung berücksichtigt.
+
+**Seeds:** Dieser `GlobalGenerator` hat keinen Rauscheingang und kein aktives
+Dropout. Seine Zufallsinitialisierung wird vollständig vom Checkpoint ersetzt.
+Bei gleichen Eingaben sind daher gleiche Ausgaben zu erwarten. Der Seed erzeugt
+keine gezielten Stil- oder Nasenvarianten. Eventuelle GPU-Nichtdeterminismen wären
+ebenfalls kein gesteuerter Stileffekt. Der Runner setzt Python-, NumPy- und
+Torch-Seeds vor jeder Inferenz; ohne `--seeds` wird Seed 42 verwendet.
+
+## Danach die Nasenbreite ändern
+
+```powershell
+# Schmaler
+.venv/Scripts/python.exe -m src.maskgan.run_experiment --image $bild --nose-width 0.8 --seeds 42 123
+# Breiter
+.venv/Scripts/python.exe -m src.maskgan.run_experiment --image $bild --nose-width 1.2 --seeds 42 123
+```
+
+`1.0` lässt die Zielmaske unverändert. Andere Werte skalieren die Nasenklasse
+horizontal um ihr Zentrum. Entfernte Nasenpixel werden Haut; neue Nasenpixel
+dürfen nur Haut/Nase ersetzen. Konflikte mit anderen Klassen und Bildrändern
+führen zum Fehler. Zulässiger Bereich: 0.5–1.5. Die Änderung ist keine Garantie
+für eine anatomisch korrekte neue Nase. Erst die Rekonstruktion selbst bewerten.
+
+## Warum kann sich das ganze Gesicht ändern?
+
+Eine **semantische Klassenmaske** beschreibt, welcher Bestandteil wo liegt:
+Haut, Nase, Auge usw. Sie sperrt keine Pixel außerhalb einer Bearbeitungsregion.
+MaskGAN erzeugt ein vollständiges 512×512-RGB-Bild aus Zielklassenkarte,
+Originalklassenkarte und Stilinformationen des Originalbildes. Auch wenn du nur
+die Nasenklasse änderst, können Haut, Augen, Mund und Hintergrund anders ausfallen.
+
+Die binäre FLUX-Inpaintingmaske hat eine andere Funktion: Weiß erlaubt Bearbeitung;
+außerhalb setzt der vorhandene FLUX-Code ausdrücklich Originalpixel wieder ein.
+Der MaskGAN-Test hat diesen Kopierschritt nicht. Ein zusätzliches Compositing
+könnte Originalpixel außerhalb einer binären Region erhalten, müsste aber
+Übergänge und alte/neue Nasenkontur berücksichtigen. Das ist hier nicht implementiert.
+
+## Ergebnisse deiner Läufe
+
+```text
+data/maskgan/results/<Zeitstempel>/<Bildname>/
+  seed_42/
+    original_512.png       vorbereitetes Original
+    result.png             vollständige MaskGAN-Ausgabe
+    comparison.png         Original / Ausgabe / Differenz ×4
+    original_mask.png      Klassen-PNG, IDs 0–18
+    target_mask.png
+    difference_x4.png
+    run.json               Parameter, Hashes und Pixelmetriken
+    review.md              Vorlage für deine Bewertung
+  seed_123/                bei entsprechendem --seeds
+  seed_comparison.png      bei mindestens zwei Seeds
+  seed_comparison.json
+```
+
+`seed_comparison.json` prüft Pixelgleichheit der gespeicherten uint8-Ergebnisse;
+`identical: true` bedeutet Gleichheit. Keine bitweise Prüfung der Float-Tensoren.
+Haut, Identitätseindruck, Augen und Mund visuell prüfen. Pixelmetriken messen keine
+biometrische Identität. Einen Edit gegen Original **und** Rekonstruktion vergleichen.
+Jeder Aufruf erhält einen neuen Ordner; andere Ablage mit `--output data/meine_tests`.
+
+## Vorhandene Klassenmasken verwenden (optional)
+
+Ohne automatische Segmentierung eine vollständige Facer-Klassenkarte übersetzen,
+keine binäre Nasenmaske:
+
+```powershell
+.venv/Scripts/python.exe -m src.maskgan.labels data/segmentation_masks/05204.pt data/maskgan/inputs/05204_maskgan_512.png --size 512
+.venv/Scripts/python.exe -m src.maskgan.run_experiment --image data/segmentation_test/05204.png --mask data/maskgan/inputs/05204_maskgan_512.png --seeds 42 123
+```
+
+Die Maske muss wirklich zum gewählten Bild passen. Das Dictionary
+`FACER_TO_MASKGAN` in `labels.py` übersetzt Namen, nicht zufällig gleiche IDs.
+Facer-ID 10 bedeutet Nase, MaskGAN-ID 10 Mund. Bei anderen Parsern deren
+`parser.label_names` als JSON-Liste mit `--label-names datei.json` angeben.
+Unbekannte Klassen führen zum Fehler; die Umordnung korrigiert keine Erkennungsfehler.
+Eine eigene MaskGAN-Zielklassenkarte kann über `--target-mask` übergeben werden,
+alternativ zu `--nose-width`.
+
+## Einrichtung und Code
+
+`original/` enthält unveränderte Referenzdateien und die wiederverwendete
+Architektur. `inference.py` enthält den angepassten Inferenzpfad; Herkunft,
+Entscheidungen und Grenzen stehen in [EXPERIMENT.md](EXPERIMENT.md).
+CPU ist Standard. `--device cuda` benötigt eine passende CUDA-PyTorch-Installation.
+Torchvision muss zur Torch-Version passen; lokal ist eine CPU-Installation vorhanden.
+
+Falls Repository und Gewichte in einer frischen Arbeitskopie fehlen:
+
+```powershell
+git clone https://github.com/switchablenorms/CelebAMask-HQ.git external/CelebAMask-HQ
+git -C external/CelebAMask-HQ checkout 3f6c45df5e67130568f9459f24f8d6a5ff836d30
+New-Item -ItemType Directory -Force data/maskgan/checkpoints
+uv tool run --from gdown gdown 1AjhjO4tmIdTESQvFVX8Eaq06FkVEmxgo -O data/maskgan/checkpoints/maskgan_checkpoints.zip
+.venv/Scripts/python.exe -m src.maskgan.prepare_checkpoint data/maskgan/checkpoints/maskgan_checkpoints.zip
+```
+
+Der offizielle Download ist ein ZIP, keine einzelne `.pth`-Datei.
+Gewichte, eigene Eingaben und Ergebnisse sind gitignoriert. Der optionale
+Beispielmodus `--samples 0` bleibt verfügbar.
+
+Automatisierte Codeprüfungen (keine Modell- oder Bildqualitätstests):
+
+```powershell
+.venv/Scripts/python.exe -m unittest discover -s tests -p test_maskgan.py -v
+```
+
+Quellen: [Demo-Code](https://github.com/switchablenorms/CelebAMask-HQ/tree/master/MaskGAN_demo),
+[Klassenreihenfolge](https://github.com/switchablenorms/CelebAMask-HQ/blob/master/face_parsing/Data_preprocessing/g_mask.py).
+Ursprüngliche Lizenzhinweise bleiben in den Originaldateien erhalten.

@@ -1,0 +1,196 @@
+# MaskGAN – Änderungen, Entscheidungen und Testprotokoll
+
+Stand: 11. November 2026. Ziel: ohne Training prüfen, wie stark MaskGAN ein Gesicht
+bereits bei identischen Referenz- und Zielmasken verändert.
+
+## Aktueller manueller Ablauf nach Nutzerkorrektur
+
+Die eigenen Bilder aus `data/segmentation_test` sind der Hauptanwendungsfall.
+`--image` wählt das Bild dynamisch. Ohne `--mask` segmentiert Facer das vorbereitete
+512×512-RGB-Bild und die Labelnamen werden direkt nach MaskGAN übersetzt. Das
+vermeidet veraltete oder einem anderen Foto zugeordnete Maskendateien. Keine
+neuen Modellläufe werden durch Codex gestartet; die Tests führt der Nutzer aus.
+
+`--nose-width` verändert optional die Nasenklasse. `--seeds 42 123` wiederholt
+die Inferenz mit denselben einmal erzeugten Masken und protokolliert einen
+Pixelvergleich. Im tatsächlich verwendeten GlobalGenerator-Pfad gibt es keinen
+Noise-/Latent-Eingang oder aktiven Dropout; alle initialisierten Modellgewichte
+werden strikt ersetzt. Verschiedene Seeds sollten deshalb dieselbe Ausgabe
+liefern. Zufall im ungenutzten VAE-/Trainingscode ist dafür nicht relevant.
+GPU-Nichtdeterminismen sind möglich, aber keine kontrollierte Variation.
+
+Eine MaskGAN-Zielmaske ist eine semantische vollständige Klassenkarte, keine
+binäre Inpainting-Freigabe. Der Decoder erzeugt das gesamte RGB-Bild; es gibt
+keine Pixelsperre außerhalb der Nase. Der vorhandene FLUX-Code erhält solche
+Pixel dagegen durch explizites Compositing. Diese Funktionen nicht gleichsetzen.
+
+Auf Wunsch des Nutzers gelöscht: der von Codex erzeugte Ergebnislauf
+`20261111T124938_631877Z` sowie `05204_maskgan_512.png`, `0_narrow.png` und
+`0_wide.png` unter `data/maskgan/inputs`. Originalbilder und bestehende
+Segmentierungsmasken wurden erhalten. Die folgenden früheren Modellmessungen
+sind nur ein historisches Protokoll; die zugehörigen Ergebnisse liegen nicht
+mehr im Dateisystem. Gewichte und Code bleiben als Grundlage manueller Tests.
+
+Nach der Umstellung: **7/7 MaskGAN-Codeprüfungen bestanden**. Der neue Test
+verwendet ein temporäres synthetisches Bild und simulierte Segmentierung/Inferenz;
+er prüft einmalige Maskenerzeugung, beide Seeds, Rekonstruktion und Nasenänderung
+sowie gespeicherte Vergleichsmetadaten. Temporäre Dateien werden entfernt.
+Keine neue echte Segmentierung oder MaskGAN-Inferenz auf Nutzerbildern ausgeführt.
+
+## Herkunft und unveränderte Referenz
+
+- Repository: https://github.com/switchablenorms/CelebAMask-HQ
+- Heruntergeladener Commit: `3f6c45df5e67130568f9459f24f8d6a5ff836d30`.
+- Unveränderte Kopien: `original/demo.py`, `original/pix2pixHD_model.py`,
+  `original/base_model.py`, `original/networks.py`.
+- Der ursprüngliche Aufruf steht in `demo.py`, Methode `edit()`:
+  `model.inference(mask_m, mask, img)`; `mask_m` ist das Ziel.
+- Der neue Aufruf lautet weiterhin
+  `model.inference(target_mask, original_mask, original_image)`.
+- `original/networks.py` wird direkt wiederverwendet. Die Generatorarchitektur
+  wurde weder neu entworfen noch trainiert. Alte Trainings-, VAE- und GUI-Pfade
+  werden nicht verwendet und sind nicht für modernes PyTorch portiert.
+
+## Portierungsentscheidungen
+
+| Alter Pfad / Problem | Neuer Pfad / Begründung |
+| --- | --- |
+| `Variable(..., volatile=True)` und versionsabhängiges `no_grad` nur für 0.4 | `@torch.inference_mode()` für jeden Modellaufruf; kein Autograd-Graph |
+| `torch.cuda.FloatTensor` und `.cuda()` fest eingebaut | One-Hot- und Bildtensoren explizit auf CPU oder CUDA |
+| GUI, globale `model`-Variable, PyQt5/OpenCV | Eigenständiger Wrapper und CLI, Laden einmal für mehrere Bilder |
+| `TestOptions.parse()` und globale Prozessargumente | Explizite Parameter; Generatorwerte wie Original und mitgeliefertes `opt.txt` |
+| Mehrstufiges, teilweise stilles Laden kompatibler Parameter | `weights_only=True`, `map_location='cpu'`, `load_state_dict(strict=True)`; Fehler bricht ab |
+| Masken als 3 gleiche Kanäle, ToTensor und Rückskalieren ×255 | Integer-IDs direkt nach One-Hot `[1,19,512,512]`; gleiche Klasseninformation |
+| Bildnormalisierung mit Mittelwert/Std 0.5 | RGB `/127.5 - 1`, somit derselbe Wertebereich `[-1,1]` |
+| GUI-Ausgabe und auskommentiertes JPEG-Speichern | Verlustfreie PNGs, normiertes Original, fester Differenzfaktor und JSON-Metadaten |
+| Kein ausdrücklicher Evaluierungsmodus | `.eval()`; AdaIN-Zuweisung der Originalarchitektur bleibt erhalten |
+
+Die Generation erfolgt als float32 mit 19 Klassen, `ngf=64`, vier Downsampling-
+Stufen, vier ResNet-Blöcken und InstanceNorm. Diese Werte stimmen mit `opt.txt`
+aus dem Checkpoint-Archiv überein. Die Ausgabe wird wie in der Demo nach
+`(x+1)*127.5` in uint8 umgewandelt, zusätzlich explizit auf 0–255 begrenzt.
+Außerhalb der Nase werden keine Originalpixel nachträglich eingesetzt.
+
+## Downloadproblem und Lösung
+
+Der erste Git-Download war durch die Netzwerkbeschränkung blockiert. Der nach
+der erneuten Nutzeranweisung freigegebene Download war erfolgreich.
+
+Der offizielle Drive-Link liefert **ein ZIP-Archiv**, nicht direkt Generatorgewichte.
+Das anfängliche Ablegen unter `.pth` führte beim realen Laden zu:
+`RuntimeError: Expected hasRecord("version") to be true, but got false`.
+Die ZIP-Inhaltsliste zeigte Generator, Blender, Discriminator und `opt.txt`.
+Lösung: Archiv als `maskgan_checkpoints.zip` behalten und mit
+`prepare_checkpoint.py` nur den Generator und `opt.txt` entpacken. Der zweite
+Ladeversuch mit der tatsächlich entpackten Datei funktionierte strikt vollständig.
+`gdown` wurde über `uv tool run` separat verwendet, ohne die Projektabhängigkeiten
+oder die bestehende FLUX-Umgebung zu verändern.
+
+Nachvollziehbare SHA-256-Werte der hier bezogenen Dateien (keine unabhängige
+Signaturprüfung):
+
+```text
+ZIP: d0bfce8f32da9693e438057a38d8461caa5f62e45bdcf874ea756b28a50dac50
+G:   8e6483cf57e8440cf434696349eef293bee889ef853a0400d1e25cb2fd7d54d3
+```
+
+## Facer → MaskGAN
+
+Geprüft gegen die installierte Facer-Datei `face_parsing/farl.py` sowie die
+offizielle MaskGAN-Datei `face_parsing/Data_preprocessing/g_mask.py`.
+Die Übersetzung in `labels.py` erfolgt per Name und Lookup-Tabelle.
+
+| Facer-Name | Facer-ID (`celebm/448`) | MaskGAN-ID / Name |
+| --- | --- | --- |
+| background | 0 | 0 background |
+| neck | 1 | 17 neck |
+| face | 2 | 1 skin |
+| cloth | 3 | 18 cloth |
+| rr / lr | 4 / 5 | 9 r_ear / 8 l_ear |
+| rb / lb | 6 / 7 | 7 r_brow / 6 l_brow |
+| re / le | 8 / 9 | 5 r_eye / 4 l_eye |
+| nose | 10 | 2 nose |
+| imouth | 11 | 10 mouth |
+| llip / ulip | 12 / 13 | 12 l_lip / 11 u_lip |
+| hair | 14 | 13 hair |
+| eyeg | 15 | 3 eye_g |
+| hat | 16 | 14 hat |
+| earr | 17 | 15 ear_r |
+| neck_l | 18 | 16 neck_l |
+
+Keine geometrische Spiegelung. Die Namenszuordnung ist keine Prüfung der
+automatisch erkannten Grenzen; besonders kleine Augen-/Lippenregionen visuell
+kontrollieren. Die vorhandene vollständige `05204.pt` wurde erfolgreich nach
+`data/maskgan/inputs/05204_maskgan_512.png` übersetzt und mit Nearest verkleinert.
+Der binäre Nasenmasken-Workflow für FLUX ist hierfür nicht geeignet.
+
+## Tatsächlich ausgeführte Modelltests
+
+Umgebung: PyTorch `2.14.1+cpu`, Torchvision `0.29.1+cpu`, CUDA nicht verfügbar.
+Kein Bibliotheksupgrade. Alle vier offiziellen Paare wurden mit identischen
+Masken und dem echten Checkpoint durchgerechnet. Ergebnisse:
+`data/maskgan/results/20261111T124938_631877Z/sample_0` bis `sample_3`.
+
+| Beispiel | Inferenz ca. Sekunden | MAE gesamt | MAE Haut | MAE Augen | MAE Mund |
+| --- | --- | --- | --- | --- | --- |
+| 0 | 3.3 | 23.40 | 16.10 | 23.63 | 21.30 |
+| 1 | 3.9 | 16.88 | 22.25 | 39.99 | 18.45 |
+| 2 | 3.7 | 17.92 | 15.29 | 26.81 | 19.16 |
+| 3 | 3.9 | 23.00 | 15.16 | 30.57 | 17.25 |
+
+MAE: mittlere absolute RGB-Kanalabweichung auf 0–255; Regionen aus der Originalmaske.
+Gemessen am vorbereiteten 512-Pixel-Original. Die Laufzeiten enthalten den
+Modellaufruf und Ausgabeumwandlung, nicht Modellladen und Dateispeicherung.
+
+Die Vergleichsbilder von **0 und 1 wurden visuell geöffnet**:
+
+- Beispiel 0: Haut wirkt geglättet und anders schattiert; Haare verlieren feine
+  Strähnenstruktur. Augen-/Wimperndetails ändern sich. Lippenfarbe und Glanz
+  ändern sich deutlich, obwohl keine Formänderung angefordert wurde.
+- Beispiel 1: Haut- und Barttextur sowie Augen-/Blickdetails verändern sich.
+  Haarvolumen und Randdetails werden ebenfalls anders rekonstruiert.
+- Der Gesamteindruck bleibt jeweils als ähnliches Gesicht erkennbar; eine
+  verlässliche Aussage über Identitätserhaltung lässt sich daraus nicht ableiten.
+  Keine biometrische Identitätsmessung ausgeführt.
+- Beispiele 2 und 3 sind technisch geprüft und quantitativ erfasst; ihre
+  detaillierte visuelle Bewertung steht noch aus.
+
+**Entscheidung:** Der technische Rekonstruktionstest funktioniert. Die
+Rekonstruktion ist bereits ohne Maskenänderung sichtbar verändernd. Für ein
+Projekt mit möglichst unveränderter Haut, Augen und Mund ist das eine relevante
+Einschränkung. Deshalb noch keine Nasen-Edits als Qualitätsnachweis ausgeführt.
+Das Skript dafür ist vorbereitet; zuerst die Baseline selbst visuell bewerten.
+`review.md` pro Lauf bleibt für die eigene Bewertung ausdrücklich offen.
+
+Die alte PyTorch-0.4/CUDA-Umgebung wurde nicht parallel aufgebaut. Somit ist
+**keine numerische Gleichheit zwischen alter und neuer Laufzeit** nachgewiesen.
+Nachgewiesen sind vollständiges Laden und echte endliche 512×512-Ausgaben unter
+der aktuellen CPU-Umgebung. CUDA wurde nicht getestet.
+
+## Automatisierte Prüfungen
+
+- `python -m unittest discover -s tests -p test_maskgan.py -v`: **6/6 bestanden**.
+  Geprüft: vollständige Labelzuordnung, geänderte Namensreihenfolge, ungültige
+  Klassenkarten, Nasenänderung/Erhalt anderer Klassen, Tensorformat und Reihenfolge
+  der Referenz-/Zielmasken ohne Gradienten, Abbruch bei inkompatiblen Gewichten.
+- Gesamtsuite `python -m unittest discover -s tests -v`: **28/29 bestanden**.
+  Ein Fehler im bestehenden Kontext-Notebook-Test:
+  `test_diagnostic_notebook_code_syntax` erwartet `execution_count is None`,
+  findet jedoch `24`. Kontext-Notebook und Test wurden hier nicht geändert;
+  die gespeicherten Ausführungsstände bleiben erhalten.
+- Die vier Original-Snapshots wurden byteweise mit dem heruntergeladenen Commit
+  verglichen: alle unverändert. `git diff --check` ist ohne Befund.
+- Die beiden Nasenmasken `data/maskgan/inputs/0_narrow.png` (0.8) und
+  `0_wide.png` (1.2) wurden über die CLI erfolgreich vorbereitet. Noch keine
+  Modellinferenz mit diesen geänderten Masken durchgeführt.
+- Echte Modellläufe ergänzen diese Schnittstellentests; Mock-Tests allein wären
+  kein Nachweis einer funktionierenden Portierung.
+
+## Nächste Entscheidungspunkte
+
+1. Die vier Rekonstruktionen bewerten: Haut, Identitätseindruck, Augen, Mund.
+2. Falls für den Projektzweck akzeptabel, nur die Nasenbreite ändern (z.B. 0.8/1.2).
+3. Edit sowohl gegen Original als auch gegen Rekonstruktion vergleichen: Änderungen
+   durch die Grundrekonstruktion von zusätzlichen Edit-Effekten unterscheiden.
+4. Danach weitere eigene, ausgerichtete Bilder mit übersetzten Facer-Masken prüfen.
+   Das benötigt keine Trainingsphase und keinen vollständigen Datensatz.

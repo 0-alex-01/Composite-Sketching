@@ -1,0 +1,167 @@
+"""Manuelle MaskGAN-Tests mit eigenen Bildern, automatischer Facer-Maske und Seedvergleich."""
+import argparse
+from datetime import datetime, timezone
+import json
+from pathlib import Path
+import platform
+import random
+import time
+
+import numpy as np
+from PIL import Image, ImageDraw
+import torch
+
+from src.compare_images import compare_images
+from .inference import MaskGAN, output_image, prepare_image, sha256
+from .labels import load_mask
+from .labels import convert_facer
+from .edit_nose import edit_nose
+
+DEFAULT_CHECKPOINT = Path('data/maskgan/checkpoints/label2face_512p/latest_net_G.pth')
+SAMPLES = Path('external/CelebAMask-HQ/MaskGAN_demo/samples')
+
+
+def evaluate(before, after, labels):
+    regions = {'all': np.ones(labels.shape, dtype=bool), 'skin': labels == 1,
+               'eyes': np.isin(labels, [4, 5]), 'mouth': np.isin(labels, [10, 11, 12]),
+               'nose': labels == 2}
+    return {name: compare_images(before, after, threshold=3,
+                                mask=Image.fromarray(selected.astype(np.uint8) * 255))
+            if selected.any() else None for name, selected in regions.items()}
+
+
+def segment_image(image, device):
+    # Import lazily: prepared MaskGAN masks do not require Facer or model downloads.
+    from src.segmentation.segmentation_utils import FaceSegmenter
+    segmenter = FaceSegmenter(device=device)
+    labels = segmenter.segment(image).numpy()
+    if not np.any(labels):
+        raise ValueError('Facer hat kein Gesicht erkannt. Anderes Bild oder passende Klassenmaske verwenden.')
+    return convert_facer(labels, segmenter.parser.label_names)
+
+
+def seed_everything(seed):
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(seed)
+
+
+def run_case(model, image_path, mask_path, output, target_path=None, *, seed=42,
+             original_labels=None, nose_width=1.0):
+    before, tensor = prepare_image(image_path)
+    original = original_labels if original_labels is not None else load_mask(mask_path)
+    target = load_mask(target_path) if target_path else (
+        edit_nose(original, nose_width) if nose_width != 1 else original.copy())
+    if original.shape != (512, 512) or target.shape != original.shape:
+        raise ValueError('Beide Klassenmasken müssen 512 × 512 sein; gegebenenfalls zuvor mit Nearest skalieren.')
+    start = time.perf_counter()
+    seed_everything(seed)
+    after = output_image(model.inference(target, original, tensor))
+    elapsed = time.perf_counter() - start
+    output.mkdir(parents=True, exist_ok=False)
+    before.save(output / 'original_512.png')
+    after.save(output / 'result.png')
+    Image.fromarray(original).save(output / 'original_mask.png')
+    Image.fromarray(target).save(output / 'target_mask.png')
+    # Fixed gain permits comparisons across runs; no auto-contrast per result.
+    difference = np.abs(np.asarray(before).astype(np.int16) - np.asarray(after).astype(np.int16))
+    diff = Image.fromarray(np.clip(difference * 4, 0, 255).astype(np.uint8))
+    diff.save(output / 'difference_x4.png')
+    panel = Image.new('RGB', (1536, 540), 'white')
+    draw = ImageDraw.Draw(panel)
+    for i, (title, picture) in enumerate([('Original (512)', before), ('MaskGAN', after), ('Differenz x4', diff)]):
+        draw.text((i * 512 + 10, 7), title, fill='black')
+        panel.paste(picture, (i * 512, 28))
+    panel.save(output / 'comparison.png')
+    metadata = {
+        'created_utc': datetime.now(timezone.utc).isoformat(),
+        'mode': 'reconstruction' if np.array_equal(original, target) else 'edit',
+        'identical_masks': bool(np.array_equal(original, target)),
+        'image': str(image_path.resolve()), 'image_sha256': sha256(image_path),
+        'mask': str(mask_path.resolve()) if mask_path else 'Facer farl/celebm/448 on prepared RGB 512',
+        'mask_sha256': sha256(output / 'original_mask.png'),
+        'target': str(target_path.resolve()) if target_path else f'nose_width={nose_width}',
+        'target_sha256': sha256(output / 'target_mask.png'),
+        'checkpoint': str(model.checkpoint.resolve()), 'checkpoint_sha256': sha256(model.checkpoint),
+        'network_sha256': sha256(Path(__file__).parent / 'original/networks.py'),
+        'torch': torch.__version__, 'python': platform.python_version(),
+        'device': str(model.device), 'seconds': elapsed, 'seed': seed,
+        'nose_width': nose_width,
+        'seed_note': 'GlobalGenerator has no noise input; different seeds are expected to produce identical outputs.',
+        'resolution': [512, 512], 'image_resize': 'PIL bicubic', 'dtype': 'float32',
+        'metrics': evaluate(before, after, original),
+        'metric_note': 'Pixelunterschiede; keine Identitätsmessung. Regionen aus Originalmaske.',
+    }
+    (output / 'run.json').write_text(json.dumps(metadata, indent=2, allow_nan=False), encoding='utf-8')
+    (output / 'review.md').write_text(
+        '# Visuelle Bewertung\n\n'
+        'Status: noch nicht bewertet. Skala: 0 unverändert, 1 gering, 2 deutlich, 3 stark.\n\n'
+        '| Bereich | Wert | Beobachtung |\n| --- | --- | --- |\n'
+        '| Haut/Textur | | |\n| Identität/Gesichtseindruck | | |\n| Augen | | |\n| Mund | | |\n'
+        '\nEntscheidung: [ ] weiter zu Maskenänderungen [ ] Einschränkung untersuchen [ ] abbrechen\n'
+        '\nBegründung: …\n', encoding='utf-8')
+    print(f'{output}: {metadata["mode"]}, {elapsed:.1f} s', flush=True)
+    return after
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--checkpoint', type=Path, default=DEFAULT_CHECKPOINT)
+    parser.add_argument('--samples', nargs='+', type=int, choices=range(4), help='Offizielle Paare, z.B. 0 1 2 3')
+    parser.add_argument('--image', type=Path)
+    parser.add_argument('--mask', type=Path, help='Optional: MaskGAN-Klassen-PNG. Sonst automatisch Facer aus --image.')
+    parser.add_argument('--target-mask', type=Path, help='Erst nach Bewertung der Rekonstruktion verwenden')
+    parser.add_argument('--nose-width', type=float, default=1.0, help='1.0 Rekonstruktion, z.B. 0.8 schmaler / 1.2 breiter')
+    parser.add_argument('--seeds', type=int, nargs='+', default=[42], help='Zum Vergleich z.B. --seeds 42 123; MaskGAN erwartet gleiche Ergebnisse')
+    parser.add_argument('--device', default='cpu', choices=['cpu', 'cuda'])
+    parser.add_argument('--threads', type=int, default=4)
+    parser.add_argument('--output', type=Path, default=Path('data/maskgan/results'))
+    args = parser.parse_args()
+    if args.samples and (args.image or args.mask or args.target_mask):
+        parser.error('--samples kann nicht mit eigenen Eingaben kombiniert werden.')
+    if not args.samples and not args.image:
+        parser.error('--image data/segmentation_test/DEIN_BILD.png angeben.')
+    if len(set(args.seeds)) != len(args.seeds) or any(seed < 0 or seed >= 2**32 for seed in args.seeds):
+        parser.error('Seeds müssen verschieden sein und in 0..2**32-1 liegen.')
+    if not 0.5 <= args.nose_width <= 1.5:
+        parser.error('--nose-width muss zwischen 0.5 und 1.5 liegen.')
+    if args.target_mask and args.nose_width != 1:
+        parser.error('--target-mask oder --nose-width verwenden, nicht beides.')
+    if args.threads < 1:
+        parser.error('--threads muss positiv sein.')
+    if not args.checkpoint.is_file():
+        parser.error(f'Checkpoint fehlt: {args.checkpoint}; siehe src/maskgan/README.md.')
+    torch.set_num_threads(args.threads)
+    seed_everything(args.seeds[0])
+    model = MaskGAN(args.checkpoint, args.device)
+    stamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S_%fZ')
+    cases = [(SAMPLES / f'{i}.jpg', SAMPLES / f'{i}.png', f'sample_{i}') for i in args.samples] if args.samples else [(args.image, args.mask, args.image.stem)]
+    for image, mask, name in cases:
+        if not image.is_file():
+            parser.error(f'Bild fehlt: {image}')
+        # Prepare once for all seeds: segmentation must not become a confounding factor.
+        labels = load_mask(mask) if mask else segment_image(prepare_image(image)[0], args.device)
+        case_output = args.output / stamp / name
+        images = []
+        for seed in args.seeds:
+            images.append(run_case(model, image, mask, case_output / f'seed_{seed}',
+                                   args.target_mask, seed=seed, original_labels=labels,
+                                   nose_width=args.nose_width))
+        if len(images) > 1:
+            comparisons = {f'{args.seeds[0]}_vs_{seed}': compare_images(images[0], result)
+                           for seed, result in zip(args.seeds[1:], images[1:])}
+            (case_output / 'seed_comparison.json').write_text(
+                json.dumps(comparisons, indent=2, allow_nan=False), encoding='utf-8')
+            panel = Image.new('RGB', (512 * len(images), 540), 'white')
+            draw = ImageDraw.Draw(panel)
+            for i, (seed, result) in enumerate(zip(args.seeds, images)):
+                draw.text((i * 512 + 10, 7), f'Seed {seed}', fill='black')
+                panel.paste(result, (i * 512, 28))
+            panel.save(case_output / 'seed_comparison.png')
+            print('Seedvergleich:', comparisons, flush=True)
+
+
+if __name__ == '__main__':
+    main()
