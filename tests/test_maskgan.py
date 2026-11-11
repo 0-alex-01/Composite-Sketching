@@ -12,6 +12,39 @@ from PIL import Image
 from src.maskgan.labels import convert_facer, validate_labels
 from src.maskgan.edit_nose import edit_nose
 from src.maskgan.inference import MaskGAN
+from src.maskgan.local_edit import local_nose_mask, composite_local
+
+
+class LocalEditTests(unittest.TestCase):
+    def test_old_and_new_nose_support_protected_features_and_exact_preservation(self):
+        original = np.ones((96, 96), dtype=np.uint8)
+        original[40:58, 40:56] = 2
+        original[34:38, 39:45] = 4  # Eye inside the dilated nose boundary.
+        original[61:65, 43:50] = 11  # Lip inside the boundary.
+        target = original.copy()
+        target[40:58, 36:60] = 2
+        alpha = local_nose_mask(original, target, margin=6, feather=3)
+        values = np.asarray(alpha)
+        self.assertTrue(np.all(values[(original == 2) | (target == 2)] == 255))
+        self.assertTrue(np.all(values[np.isin(original, [4, 11])] == 0))
+        self.assertTrue(np.all(values[:20] == 0))
+        self.assertTrue(np.any((values > 0) & (values < 255)))
+        pixels = np.random.default_rng(2).integers(0, 255, (96, 96, 3), dtype=np.uint8)
+        result = np.asarray(composite_local(Image.fromarray(pixels), Image.new('RGB', (96, 96), 'white'), alpha))
+        np.testing.assert_array_equal(result[values == 0], pixels[values == 0])
+        self.assertTrue(np.all(result[values == 255] == 255))
+
+    def test_hard_mask_and_invalid_inputs(self):
+        original = np.ones((12, 12), dtype=np.uint8)
+        original[4:8, 4:8] = 2
+        alpha = local_nose_mask(original, original, margin=0, feather=0)
+        np.testing.assert_array_equal(np.asarray(alpha), (original == 2).astype(np.uint8) * 255)
+        with self.assertRaises(ValueError):
+            local_nose_mask(np.ones((12, 12), dtype=np.uint8), original[:6])
+        with self.assertRaises(ValueError):
+            local_nose_mask(np.ones((12, 12), dtype=np.uint8), np.ones((12, 12), dtype=np.uint8))
+        with self.assertRaises(ValueError):
+            local_nose_mask(original, original, margin=-1)
 
 
 class LabelTests(unittest.TestCase):
@@ -94,11 +127,13 @@ class ManualWorkflowTests(unittest.TestCase):
             image_path, checkpoint = root / 'own_photo.png', root / 'dummy.pth'
             Image.new('RGB', (1024, 1024), (80, 110, 150)).save(image_path)
             checkpoint.write_bytes(b'mock weights')
-            for factor in [1.0, 0.8]:
-                output = root / str(factor)
+            for factor, local in [(1.0, False), (0.8, False), (0.8, True)]:
+                output = root / f'{factor}_{local}'
                 model = FakeModel(checkpoint, 'cpu')
                 argv = ['run_experiment', '--image', str(image_path), '--checkpoint', str(checkpoint),
                         '--output', str(output), '--seeds', '42', '123', '--nose-width', str(factor)]
+                if local:
+                    argv.append('--local')
                 with patch('sys.argv', argv), patch.object(run_experiment, 'MaskGAN', return_value=model), \
                      patch.object(run_experiment, 'segment_image', return_value=labels) as segment, \
                      patch('builtins.print'):
@@ -117,6 +152,11 @@ class ManualWorkflowTests(unittest.TestCase):
                     metadata = json.loads((case / f'seed_{seed}/run.json').read_text())
                     self.assertEqual(metadata['seed'], seed)
                     self.assertEqual(metadata['identical_masks'], factor == 1)
+                    self.assertEqual(metadata['local_composite'], local)
+                    if local:
+                        self.assertTrue(metadata['outside_edit_mask_identical'])
+                        for filename in ['result_raw.png', 'edit_mask.png', 'local_comparison.png']:
+                            self.assertTrue((case / f'seed_{seed}' / filename).is_file())
 
 
 if __name__ == '__main__':

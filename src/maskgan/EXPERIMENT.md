@@ -1,5 +1,38 @@
 # MaskGAN – Änderungen, Entscheidungen und Testprotokoll
 
+## Erweiterung: sichtbare Änderung auf die Nase begrenzen
+
+Auf Nutzerwunsch ist lokales Compositing über `--local` ergänzt. Der Generator
+und seine Gewichte bleiben unverändert. `local_edit.py` erzeugt eine zusätzliche
+Alpha-Maske aus der Vereinigung der ursprünglichen und gewünschten Nasenklasse.
+So wird auch die alte Kontur einer verkleinerten Nase ersetzt. Standard:
+6 Pixel Rand und Gaussian-Übergang mit Radius 3 bei 512×512. Die Nasenfläche
+wird vollständig übernommen, der Rand weich eingeblendet. Die Ausdehnung ist
+begrenzt; außerhalb der um dreifachen Blur-Radius erweiterten Randfläche ist
+Alpha exakt null. Beide Klassenkarten beschränken die Übernahme auf Haut/Nase,
+damit korrekt segmentierte Augen, Lippen und andere Merkmale erhalten bleiben.
+Eine falsche Segmentierung kann diese Schutzwirkung einschränken.
+
+`result.png` ist mit `--local` die zusammengesetzte Ausgabe, ohne diese Option
+weiter die vollständige Modell-Ausgabe. `result_raw.png` speichert die rohe
+Generation. `edit_mask.png` dokumentiert die Übernahmegewichte und
+`local_comparison.png` zeigt Original, rohe und lokale Ausgabe nebeneinander.
+`run.json` protokolliert Rand/Blur, rohe und finale Metriken sowie die gemessene
+Pixelgleichheit außerhalb der Alpha-Maske. Der Seedvergleich nutzt die finale
+Ausgabe. Lokale Rekonstruktionen sind deshalb kein Nachweis einer besseren
+Rekonstruktionsleistung des Generators; dafür die rohe Ausgabe betrachten.
+
+Die Zusage unveränderter Pixel gilt relativ zu `original_512.png`, nicht relativ
+zur ursprünglichen höher aufgelösten Eingabedatei. Farb- und Lichtunterschiede
+innerhalb der übernommenen Nase sowie Übergänge können weiterhin sichtbar sein.
+
+Validierung ohne neue Modellläufe auf Nutzerbildern: synthetische Bilder prüfen
+die alte/neue Nasenvereinigung, weiche und harte Kanten, Schutz von Augen/Lippen,
+exakte Originalpixel außerhalb der Maske und ungültige Eingaben. Der simulierte
+CLI-Test prüft den lokalen Ablauf mit zwei Seeds und die zusätzlichen Dateien.
+Der aktuelle MaskGAN-Testsatz umfasst neun Tests. Frühere Aussagen dieses
+Protokolls zum fehlenden Compositing beschreiben den Stand vor dieser Erweiterung.
+
 Stand: 11. November 2026. Ziel: ohne Training prüfen, wie stark MaskGAN ein Gesicht
 bereits bei identischen Referenz- und Zielmasken verändert.
 

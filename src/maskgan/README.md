@@ -31,6 +31,44 @@ Torch-Seeds vor jeder Inferenz; ohne `--seeds` wird Seed 42 verwendet.
 
 ## Danach die Nasenbreite ändern
 
+Für eine **lokale Änderung** `--local` ergänzen:
+
+```powershell
+$bild = 'data/segmentation_test/05555.png'
+.venv/Scripts/python.exe -m src.maskgan.run_experiment --image $bild --nose-width 0.8 --local --seeds 42 123
+```
+
+Das Modell berechnet weiterhin ein vollständiges Bild. Für `result.png` wird
+jedoch nur die Nase mit Umgebung übernommen. Außerhalb der Bearbeitungsmaske
+bleiben die Pixel des **vorbereiteten 512×512-Originals** exakt erhalten.
+Das ist keine Zusage unveränderter Pixel gegenüber der unskalierten Eingabedatei.
+
+Die Bearbeitungsmaske umfasst die Vereinigung von alter und neuer Nasenklasse,
+standardmäßig 6 Pixel zusätzlichen Rand und einen weichen Übergang mit
+Blur-Radius 3 Pixel. Der Übergang ist endlich begrenzt; außerhalb wird Alpha
+auf exakt null gesetzt. Klassen außer Haut/Nase werden in beiden Klassenkarten
+ausgespart, auch wenn der Rand sie erreichen würde. Das schützt Augen und Mund
+entsprechend der Segmentierung; falsch als Nase/Haut erkannte Bereiche können
+weiterhin übernommen werden. Deshalb `edit_mask.png` visuell prüfen.
+
+Rand und Übergang einstellen, z.B.:
+
+```powershell
+.venv/Scripts/python.exe -m src.maskgan.run_experiment --image $bild --nose-width 0.8 --local --local-margin 4 --local-feather 2
+```
+
+`--local-feather 0` erzeugt eine harte Kante. Größere Ränder übernehmen mehr
+generierte Haut. Die Qualität der generierten Nase sowie passende Farbe und
+Beleuchtung werden durch das Compositing nicht garantiert.
+
+Zusätzliche Dateien: `result_raw.png` (vollständige Modell-Ausgabe),
+`edit_mask.png` (Graustufen-Alpha) und `local_comparison.png`
+(Original / vollständige Modell-Ausgabe / lokale Ausgabe).
+`run.json` enthält `local_composite`, Rand, Übergang,
+`outside_edit_mask_identical` und getrennte Metriken der lokalen und rohen Ausgabe.
+Der Seedvergleich bezieht sich auf `result.png`, also bei `--local` die lokale Ausgabe.
+Ohne `--local` bleibt `result.png` die vollständige Modell-Ausgabe.
+
 ```powershell
 # Schmaler
 .venv/Scripts/python.exe -m src.maskgan.run_experiment --image $bild --nose-width 0.8 --seeds 42 123
@@ -54,9 +92,9 @@ die Nasenklasse änderst, können Haut, Augen, Mund und Hintergrund anders ausfa
 
 Die binäre FLUX-Inpaintingmaske hat eine andere Funktion: Weiß erlaubt Bearbeitung;
 außerhalb setzt der vorhandene FLUX-Code ausdrücklich Originalpixel wieder ein.
-Der MaskGAN-Test hat diesen Kopierschritt nicht. Ein zusätzliches Compositing
-könnte Originalpixel außerhalb einer binären Region erhalten, müsste aber
-Übergänge und alte/neue Nasenkontur berücksichtigen. Das ist hier nicht implementiert.
+Mit `--local` verwendet der MaskGAN-Test nun ebenfalls einen solchen Kopierschritt.
+Die semantische Zielmaske und die zusätzliche binäre/weiche Bearbeitungsmaske
+erfüllen dabei unterschiedliche Aufgaben.
 
 ## Ergebnisse deiner Läufe
 
