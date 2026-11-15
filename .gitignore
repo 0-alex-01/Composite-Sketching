@@ -230,3 +230,12 @@ notebooks/flux_kontext/*.zip
 flux_kontext_inputs/
 flux_kontext_results/
 data/flux_kontext_results/
+
+# MaskGAN upstream checkout, weights, personal inputs and generated experiments
+external/CelebAMask-HQ/
+data/maskgan/checkpoints/**
+!data/maskgan/checkpoints/.gitkeep
+data/maskgan/inputs/**
+!data/maskgan/inputs/.gitkeep
+data/maskgan/results/**
+!data/maskgan/results/.gitkeep

@@ -1,5 +1,18 @@
 # Composite-Sketching
 
+## MaskGAN-Rekonstruktion testen
+
+Der separate [MaskGAN-Testbereich](src/maskgan/README.md) enthält den offiziellen
+Originalcode, eine angepasste Inferenz für PyTorch 2.x, Facer-Labelübersetzung
+und den Ablauf für einzelne oder mehrere Bilder. Zuerst mit identischen Masken:
+
+```powershell
+.venv/Scripts/python.exe -m src.maskgan.run_experiment --image data/segmentation_test/05555.png --seeds 42 123
+```
+
+Einrichtung, Gewichte und Entscheidungspunkte: [Anleitung](src/maskgan/README.md).
+Änderungen, Probleme und tatsächlicher Prüfstand: [Experimentprotokoll](src/maskgan/EXPERIMENT.md).
+
 ## FLUX.1 Kontext ausprobieren
 
 Die neue Kontext-Anbindung liegt unter `src/kontext/`. Das
