@@ -17,6 +17,7 @@ src/warping/
 
 Nase, Lippen und Ohren verwenden gemeinsame Bedienung, Rezeptverwaltung und
 Mathematik. Ihre Landmarken, Parameter und Zielgeometrien sind getrennt definiert.
+Die Aufgaben der gemeinsamen Dateien erklärt die [common-Anleitung](common/README.md).
 Die Augen behalten ihren speziellen Irisschutz. Im Paketstamm bleiben nur diese
 gemeinsame Anleitung und `__init__.py` als öffentlicher Bibliothekseinstieg.
 Die alten Weiterleitungen wurden entfernt; Befehle verwenden jetzt ausschließlich
