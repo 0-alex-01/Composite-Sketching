@@ -239,3 +239,10 @@ data/maskgan/inputs/**
 !data/maskgan/inputs/.gitkeep
 data/maskgan/results/**
 !data/maskgan/results/.gitkeep
+
+# Local geometric warping experiments
+data/warping/results/
+data/warping/eye_edits/
+data/warping/nose_edits/
+data/warping/lips_edits/
+data/warping/ears_edits/
