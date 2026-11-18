@@ -1,0 +1,78 @@
+{
+  "method": "joint_contour_rbf_cubic",
+  "motion_scale": 0.7224999999999999,
+  "requested_parameters": {
+    "image-right": {
+      "tilt_deg": 0.0,
+      "width": 1.0,
+      "opening": 1.2,
+      "upper_lid": 1.0,
+      "lower_lid": 1.0,
+      "upper_curve": 0.0,
+      "lower_curve": 0.0,
+      "inner_lift": 0.0,
+      "outer_lift": 0.0,
+      "shift_x": 0.0,
+      "shift_y": 0.0,
+      "spacing": 0.0,
+      "iris_scale": 1.0,
+      "gaze_x": 0.0,
+      "gaze_y": 0.0,
+      "iris_mode": "free"
+    }
+  },
+  "effective_geometry": {
+    "image-right": {
+      "target_contour": [
+        [
+          576.6702526329393,
+          497.57275311752903
+        ],
+        [
+          605.1679034651102,
+          468.5528016137114
+        ],
+        [
+          634.4063701477261,
+          461.51038700643215
+        ],
+        [
+          664.0405769312248,
+          466.20826205867377
+        ],
+        [
+          694.4398462234283,
+          493.6029915358272
+        ],
+        [
+          665.4035855062563,
+          506.64418311794236
+        ],
+        [
+          635.9261160493654,
+          506.5961820883993
+        ],
+        [
+          606.2135406025628,
+          499.57337002480847
+        ]
+      ],
+      "iris_center": [
+        648.1259611035732,
+        481.69370679072154
+      ],
+      "iris_scale": 1.0,
+      "iris_mode": "free",
+      "iris_rotation_deg": 0.0,
+      "measured_tilt_change_deg": 1.6194759583860064e-16,
+      "measured_width_ratio": 1.0
+    }
+  },
+  "iris_core": {},
+  "min_inverse_jacobian_determinant": 0.5148862169627398,
+  "min_inverse_stretch": 0.5145879066565374,
+  "max_inverse_stretch": 1.4054575848033142,
+  "outside_edit_mask_identical": true,
+  "changed_pixels": 11305,
+  "note": "Joint map; one resampling from original. Iris protection excludes eyelid occlusion transitions."
+}

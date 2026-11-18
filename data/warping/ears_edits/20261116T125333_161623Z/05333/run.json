@@ -1,0 +1,68 @@
+{
+  "feature": "ears",
+  "method": "compact_vector_rbf_cubic",
+  "motion_scale": 0.4780142611248574,
+  "fit_attempts": 2,
+  "requested_parameters": {
+    "image-right": {
+      "size": 1.18,
+      "width": 1.0,
+      "height": 1.0,
+      "upper_width": 1.0,
+      "lobe_size": 1.0,
+      "lobe_length": 1.0,
+      "protrusion": 0.0,
+      "spacing": 0.0,
+      "tilt_deg": 0.0,
+      "shift_x": 0.0,
+      "shift_y": 0.0
+    }
+  },
+  "effective_geometry": {
+    "image-right": {
+      "target_points": [
+        [
+          895.8929364740544,
+          410.26667944924884
+        ],
+        [
+          913.2696175460941,
+          443.9339990263256
+        ],
+        [
+          907.8394047110817,
+          503.66634021146166
+        ],
+        [
+          882.8604256700247,
+          566.6568090976051
+        ],
+        [
+          837.2466378559209,
+          630.7333205507512
+        ],
+        [
+          830.7303824539059,
+          598.1520435406769
+        ],
+        [
+          866.5697871649876,
+          503.66634021146166
+        ],
+        [
+          874.172085134005,
+          435.24565849030574
+        ]
+      ],
+      "width_ratio": 1.0860425670024758,
+      "height_ratio": 1.0860425670024745,
+      "mean_landmark_motion_px": 5.875340222344569
+    }
+  },
+  "min_inverse_jacobian_determinant": 0.7286739335827963,
+  "min_inverse_stretch": 0.7665120800317566,
+  "max_inverse_stretch": 1.5480115669351397,
+  "outside_edit_mask_identical": true,
+  "changed_pixels": 36718,
+  "note": "One sampling from the original. Raster safety checks, no 3D reconstruction."
+}

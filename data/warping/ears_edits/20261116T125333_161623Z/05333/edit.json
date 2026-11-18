@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "feature": "ears",
+  "image": "C:\\Users\\amols\\Documents\\Unikram\\5.Semester\\Advances_Int_Systems\\Composite-Sketching\\data\\segmentation_test\\05333.png",
+  "image_size": [
+    1024,
+    1024
+  ],
+  "image_sha256": "0aaf7aa284c6f280337abf01adbdd5fd4e655860a5836da04aa8463374af7645",
+  "regions": {
+    "image-right": {
+      "points": [
+        [
+          894,
+          419
+        ],
+        [
+          910,
+          450
+        ],
+        [
+          905,
+          505
+        ],
+        [
+          882,
+          563
+        ],
+        [
+          840,
+          622
+        ],
+        [
+          834,
+          592
+        ],
+        [
+          867,
+          505
+        ],
+        [
+          874,
+          442
+        ]
+      ],
+      "annotation_source": "approximate_manual_smoke_check"
+    }
+  },
+  "edits": {
+    "image-right": {
+      "size": 1.18,
+      "width": 1.0,
+      "height": 1.0,
+      "upper_width": 1.0,
+      "lobe_size": 1.0,
+      "lobe_length": 1.0,
+      "protrusion": 0.0,
+      "spacing": 0.0,
+      "tilt_deg": 0.0,
+      "shift_x": 0.0,
+      "shift_y": 0.0
+    }
+  },
+  "target_points": {}
+}

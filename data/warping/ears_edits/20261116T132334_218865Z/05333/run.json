@@ -1,0 +1,68 @@
+{
+  "feature": "ears",
+  "method": "compact_vector_rbf_cubic",
+  "motion_scale": 0.2,
+  "fit_attempts": 2,
+  "requested_parameters": {
+    "image-right": {
+      "size": 0.7313038313038314,
+      "width": 1.481088506088506,
+      "height": 1.238060588060588,
+      "upper_width": 1.0,
+      "lobe_size": 1.4861003861003859,
+      "lobe_length": 1.3958865458865457,
+      "protrusion": 0.2292842292842293,
+      "spacing": 38.46341729497374,
+      "tilt_deg": 16.405553905553887,
+      "shift_x": 0.0,
+      "shift_y": 0.0
+    }
+  },
+  "effective_geometry": {
+    "image-right": {
+      "target_points": [
+        [
+          927.7935257924909,
+          392.2111730362634
+        ],
+        [
+          943.239671407107,
+          436.19551620751304
+        ],
+        [
+          921.7072247251805,
+          515.027680388537
+        ],
+        [
+          896.086329877758,
+          573.8130065101358
+        ],
+        [
+          834.6465100184192,
+          628.7495101373828
+        ],
+        [
+          834.0297962749992,
+          600.4978994265301
+        ],
+        [
+          862.8193098559856,
+          536.3245760205986
+        ],
+        [
+          873.0740171523255,
+          468.440890790925
+        ]
+      ],
+      "width_ratio": 1.1462682002900093,
+      "height_ratio": 0.9714949482299872,
+      "mean_landmark_motion_px": 11.672589456174066
+    }
+  },
+  "min_inverse_jacobian_determinant": 0.6963936274384459,
+  "min_inverse_stretch": 0.787892672665179,
+  "max_inverse_stretch": 1.7293919300029044,
+  "outside_edit_mask_identical": true,
+  "changed_pixels": 144837,
+  "note": "One sampling from the original. Raster safety checks, no 3D reconstruction."
+}
