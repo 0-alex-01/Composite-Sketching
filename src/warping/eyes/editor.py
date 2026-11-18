@@ -1,6 +1,5 @@
 """Contour-based eye editing, presets, parameter recipes and reproducible sweeps."""
 from dataclasses import fields, replace
-from datetime import datetime, timezone
 import argparse
 import hashlib
 import json
@@ -8,6 +7,8 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageOps
+
+from src.warping.common.artifacts import run_path, provenance
 
 from .deformation import warp_eyes
 from .landmarks import select_eyes, from_mask, validate_eye
@@ -25,19 +26,26 @@ def read_json(path):
     return json.loads(path.read_text(encoding='utf-8-sig'))
 
 
-def save_run(folder, image, image_path, eyes, edits, result, mask, metrics, custom):
+def save_run(folder, image, image_path, eyes, edits, result, mask, metrics, custom, diagnostics=False):
     folder.mkdir(parents=True, exist_ok=False)
-    image.save(folder/'original.png'); result.save(folder/'result.png'); mask.save(folder/'edit_mask.png')
-    overlay(image, eyes, metrics).save(folder/'geometry.png')
+    result.save(folder/'result.png')
+    if diagnostics:
+        image.save(folder/'original.png')
+        mask.save(folder/'edit_mask.png')
+        overlay(image, eyes, metrics).save(folder/'geometry.png')
     recipe = {'schema_version': 1, 'image': str(image_path.resolve()), 'image_size': list(image.size),
               'image_sha256': fingerprint(image), 'eyes': eyes,
               'edits': {name: p.to_dict() for name, p in edits.items()}, 'target_contours': custom}
     (folder/'edit.json').write_text(json.dumps(recipe, indent=2, allow_nan=False), encoding='utf-8')
-    (folder/'run.json').write_text(json.dumps(metrics, indent=2, allow_nan=False), encoding='utf-8')
+    (folder/'run.json').write_text(json.dumps(dict(metrics, source=provenance()), indent=2, allow_nan=False), encoding='utf-8')
     difference = np.abs(np.asarray(image).astype(np.int16)-np.asarray(result).astype(np.int16))
     diff = Image.fromarray(np.clip(difference*4, 0, 255).astype(np.uint8))
-    diff.save(folder/'difference_x4.png')
+
+    if diagnostics:
+        diff.save(folder/'difference_x4.png')
     for name, region in [('comparison', (0, 0, *image.size)), ('eye_comparison', eye_box(eyes, image.size))]:
+        if not diagnostics and name != 'comparison':
+            continue
         pictures = [image.crop(region), result.crop(region), diff.crop(region)]
         if name == 'eye_comparison':
             pictures = [p.resize((p.width*2, p.height*2), Image.Resampling.NEAREST) for p in pictures]
@@ -67,7 +75,8 @@ def main():
     parser.add_argument('--sweep-tilt', nargs='+', type=float, help='Mehrere Neigungen aus demselben Original vergleichen')
     parser.add_argument('--compare-presets', nargs='+', choices=list(PRESETS),
                         help='Galerie aus neutralen Parametern; Iris-Modus wird übernommen')
-    parser.add_argument('--output', type=Path, default=Path('data/warping/eye_edits'))
+    parser.add_argument('--output', type=Path, help='Eigener Ausgabeordner; Standard: lokal nach Branch getrennt')
+    parser.add_argument('--diagnostics', action='store_true', help='Zusatzbilder mit Maske, Geometrie und Detailansichten speichern')
     for item in fields(EyeParameters):
         flag = '--'+item.name.replace('_', '-')
         if item.name == 'iris_mode':
@@ -141,7 +150,7 @@ def main():
             variants = [(name, {n: EyeParameters(**dict(PRESETS[name], iris_mode=p.iris_mode)) for n, p in edits.items()})
                         for name in args.compare_presets]
         elif args.sweep_tilt:
-            variants = [(f'tilt_{angle:g}', {n: replace(p, tilt_deg=angle) for n, p in edits.items()}) for angle in args.sweep_tilt]
+            variants = [(f'tilt_{angle:+g}_deg', {n: replace(p, tilt_deg=angle) for n, p in edits.items()}) for angle in args.sweep_tilt]
         else:
             variants = [('result', edits)]
         if len({label for label, _ in variants}) != len(variants):
@@ -149,10 +158,10 @@ def main():
         # Compute all variants before writing, so an invalid recipe leaves no partial run.
         computed = [(label, params, *warp_eyes(image, eyes, params, target_contours=custom, auto_limit=not args.strict))
                     for label, params in variants]
-        root = args.output/datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S_%fZ')/args.image.stem
+        root = run_path(args.output, 'eyes', args.image)
         for label, params, result, mask, metrics in computed:
             folder = root/label if batch else root
-            save_run(folder, image, args.image, eyes, params, result, mask, metrics, custom)
+            save_run(folder, image, args.image, eyes, params, result, mask, metrics, custom, diagnostics=args.diagnostics)
             print(f'{folder}: angewandte Stärke {metrics["motion_scale"]*100:.1f}%')
             for name, geometry in metrics['effective_geometry'].items():
                 print(f'  {name}: tatsächliche Neigungsänderung {geometry["measured_tilt_change_deg"]:.2f} Grad')

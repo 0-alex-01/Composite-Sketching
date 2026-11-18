@@ -1,5 +1,10 @@
 # Kontur-Editor für Augen
 
+> Neue L?ufe liegen lokal unter `data/warping/runs/<Branch-Kennung>/`.
+> Standard: Ergebnis, Vergleich und zwei JSON-Dateien. Zus?tzliche Diagnosebilder
+> gibt es mit `--diagnostics`. ?ltere Beispielpfade unten bezeichnen fr?here L?ufe.
+> Details und Auswahl guter Ergebnisse: [gemeinsame Anleitung](../README.md#speichern-und-wiederverwenden).
+
 Acht Lidpunkte pro Auge steuern gemeinsam Innenwinkel, Oberlid, Außenwinkel und
 Unterlid. Beide Augen werden in einem gemeinsamen Koordinatenfeld bearbeitet.
 Alle Einstellungen beziehen sich auf das Original; das Bild wird nur einmal

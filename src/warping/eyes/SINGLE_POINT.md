@@ -1,5 +1,10 @@
 # Lokales Augen-Warping ohne MaskGAN
 
+> Neue L?ufe liegen lokal unter `data/warping/runs/<Branch-Kennung>/`.
+> Standard: Ergebnis, Vergleich und zwei JSON-Dateien. Zus?tzliche Diagnosebilder
+> gibt es mit `--diagnostics`. ?ltere Beispielpfade unten bezeichnen fr?here L?ufe.
+> Details und Auswahl guter Ergebnisse: [gemeinsame Anleitung](../README.md#speichern-und-wiederverwenden).
+
 **Neuer Kontur-Editor:** Für Neigung, Breite, Öffnung, einzelne Lider, Position,
 Abstand und Irissteuerung siehe [Kontur-Editor](README.md). Der folgende
 Text beschreibt den weiterhin verfügbaren Einzelpunkt-Versuch.

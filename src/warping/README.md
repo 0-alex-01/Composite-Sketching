@@ -76,12 +76,23 @@ beider Ohren lässt sich ausschalten. Größenfaktoren: 1 = neutral; Lifts: 0 = 
 
 ## Speichern und wiederverwenden
 
-Ausgaben nach Merkmal getrennt:
+Neue Ausgaben bleiben lokal und werden nach Branch und Merkmal getrennt:
 
-- `data/warping/eye_edits/`
-- `data/warping/nose_edits/`
-- `data/warping/lips_edits/`
-- `data/warping/ears_edits/`
+```text
+data/warping/runs/
+  Warping-<Kennung>/
+    eyes/                     # auch nose, lips, ears, single-point-eyes
+      <UTC-Zeitstempel>/
+        05333/
+          result.png
+          comparison.png
+          edit.json
+          run.json
+```
+
+Die Kennung verhindert Kollisionen ?hnlicher Branch-Namen. Ohne aktiven Branch
+wird die Commit-ID verwendet. `--output PFAD` setzt einen eigenen Ausgabeordner;
+dort muss man den Git-Ausschluss gegebenenfalls selbst einrichten.
 
 Jeder Lauf legt einen eigenen Zeitstempelordner an. `edit.json` enthält
 bildgebundene Markierungen und Parameter. Die Datei mit dem **gleichen Original**
@@ -97,11 +108,58 @@ Preset; zusätzliche CLI-Werte überschreiben es. Die Galerie `--compare-presets
 startet jede Variante separat aus neutralen Parametern und ignoriert sonstige
 Reglerkombinationen. Bilder werden dabei stets aus demselben Original berechnet.
 
-Dateien: `original.png`, `result.png`, `comparison.png`, `detail_comparison.png`,
-`geometry.png`, `edit_mask.png`, `difference_x4.png`, `edit.json`, `run.json`.
-Bei den Augen heißt der Detailvergleich `eye_comparison.png`. Ohren erhalten
-zusätzlich `image-left_comparison.png` bzw. `image-right_comparison.png` und
-bei Galerien je Seite eine eigene Galerie.
+Standardm??ig entstehen nur vier Dateien je Variante:
+
+| Datei | Zweck |
+| --- | --- |
+| `result.png` | Bearbeitetes Bild in Originalaufl?sung. |
+| `comparison.png` | Original, Ergebnis und verst?rkte Differenz nebeneinander. |
+| `edit.json` | Markierungen, Bildfingerabdruck und Parameter zum Wiederholen mit `--edit`. |
+| `run.json` | Messwerte, tats?chlich angewandte St?rke sowie Branch und Commit unter `source`. |
+
+`--diagnostics` speichert zus?tzlich `original.png`, `geometry.png`,
+`edit_mask.png`, `difference_x4.png` und Detailvergleiche. Ohren erhalten dann
+auch Seitenvergleiche. Der ?ltere Einpunkt-Editor verwendet `points.json`
+statt `edit.json`; diese Datei mit `--points` wieder laden.
+`--compare-legacy` erzeugt dort ausdr?cklich zus?tzliche Vergleichsdateien.
+
+Bei `--sweep-tilt 0 3 6` stehen `tilt_+0_deg`, `tilt_+3_deg` und
+`tilt_+6_deg` f?r die angeforderte ?nderung der Augen-Neigung in Grad,
+nicht f?r Testnummern. Jede Variante enth?lt dieselben vier Dateien; eine
+zus?tzliche Galerie stellt alle Varianten gegen?ber. Die Sicherheitsbegrenzung
+kann die tats?chlich angewandte Neigung reduzieren; siehe `run.json`.
+Vergleiche entstehen nur durch `--sweep-tilt` oder `--compare-presets`.
+
+### Git und ausgew?hlte Ergebnisse
+
+Git erstellt beim Speichern von Bildern keine Commits. Ein Commit geh?rt zum
+aktuell ausgecheckten Branch. Nicht erfasste und uncommittete Dateien k?nnen
+beim Branchwechsel im selben Arbeitsordner bleiben. Ignorierte Ergebnisse sind
+lokal weiterhin vorhanden, werden aber weder automatisch gemergt noch gepusht.
+Die Branch-Ordner verhindern, dass neue L?ufe verschiedener Branches vermischt werden.
+
+Die bisherigen generierten Warping-Ausgaben wurden aus der Git-Verfolgung
+genommen, bleiben lokal aber erhalten. `.gitignore` allein reicht f?r bereits
+erfasste Dateien nicht. Bestehende Commits und andere Branches werden dadurch
+nicht r?ckwirkend ver?ndert; beim sp?teren Merge k?nnen f?r alte Ergebnisdateien
+noch einmal Konflikte auftreten. Tests in `tests/` verwenden tempor?re Ordner
+und bleiben als Quellcode im Repository.
+
+Gute Ergebnisse bewusst in einen eigenen, nicht ignorierten Ordner kopieren,
+zum Beispiel `data/warping/selected/augen-dezent/`: `result.png`, `comparison.png`,
+`edit.json` und `run.json` gemeinsam aufbewahren und bei Bedarf eine kurze
+`README.md` mit Bewertung und relativem Originalbildpfad erg?nzen.
+Das Originalbild muss f?r die Wiederholung verf?gbar bleiben.
+Danach gezielt ?bernehmen:
+
+```powershell
+git branch --show-current
+git add data/warping/selected/augen-dezent
+git commit -m "Ausgew?hltes Warping-Ergebnis: dezente Augen-Neigung"
+```
+
+Lokale L?ufe regelm??ig manuell pr?fen und aussortieren. Es gibt keine
+automatische L?schung, damit gute Ergebnisse erhalten bleiben.
 
 ## Erweiterte Steuerung
 
