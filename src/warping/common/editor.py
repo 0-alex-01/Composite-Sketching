@@ -1,12 +1,13 @@
 """Shared CLI, image-bound recipes, previews and preset galleries."""
 from dataclasses import fields
-from datetime import datetime, timezone
 from pathlib import Path
 import argparse
 import hashlib
 import json
 import numpy as np
 from PIL import Image, ImageDraw, ImageOps
+
+from src.warping.common.artifacts import run_path, provenance
 
 from .deformation import warp_regions
 from .landmarks import select_regions
@@ -24,18 +25,25 @@ def read_json(path):
     return json.loads(path.read_text(encoding='utf-8-sig'))
 
 
-def save_run(folder, image_path, image, regions, edits, result, mask, metrics, spec, custom):
+def save_run(folder, image_path, image, regions, edits, result, mask, metrics, spec, custom, diagnostics=False):
     folder.mkdir(parents=True, exist_ok=False)
-    image.save(folder/'original.png'); result.save(folder/'result.png'); mask.save(folder/'edit_mask.png')
-    overlay(image, regions, spec, metrics).save(folder/'geometry.png')
+    result.save(folder/'result.png')
+    if diagnostics:
+        image.save(folder/'original.png')
+        mask.save(folder/'edit_mask.png')
+        overlay(image, regions, spec, metrics).save(folder/'geometry.png')
     recipe = {'schema_version': 1, 'feature': spec.key, 'image': str(image_path.resolve()),
               'image_size': list(image.size), 'image_sha256': fingerprint(image), 'regions': regions,
               'edits': {name: p.to_dict() for name, p in edits.items()}, 'target_points': custom}
     (folder/'edit.json').write_text(json.dumps(recipe, indent=2, allow_nan=False), encoding='utf-8')
-    (folder/'run.json').write_text(json.dumps(metrics, indent=2, allow_nan=False), encoding='utf-8')
+    (folder/'run.json').write_text(json.dumps(dict(metrics, source=provenance()), indent=2, allow_nan=False), encoding='utf-8')
     difference = np.abs(np.asarray(image).astype(np.int16)-np.asarray(result).astype(np.int16))
-    diff = Image.fromarray(np.clip(difference*4, 0, 255).astype(np.uint8)); diff.save(folder/'difference_x4.png')
+    diff = Image.fromarray(np.clip(difference*4, 0, 255).astype(np.uint8))
+    if diagnostics:
+        diff.save(folder/'difference_x4.png')
     for name, box in [('comparison', (0, 0, *image.size)), ('detail_comparison', region_box(regions, image.size))]:
+        if not diagnostics and name != 'comparison':
+            continue
         pictures = [p.crop(box) for p in (image, result, diff)]
         if name == 'detail_comparison':
             pictures = [p.resize((p.width*2, p.height*2), Image.Resampling.NEAREST) for p in pictures]
@@ -45,7 +53,7 @@ def save_run(folder, image_path, image, regions, edits, result, mask, metrics, s
             draw.text((index*w+6, 7), label, fill='black'); panel.paste(picture, (index*w, 28))
         panel.save(folder/f'{name}.png')
     # Ears also receive one close-up per side, so a full-face crop does not hide changes.
-    if spec.paired:
+    if diagnostics and spec.paired:
         for name, region in regions.items():
             box = region_box({name: region}, image.size)
             original, edited = image.crop(box), result.crop(box)
@@ -70,7 +78,8 @@ def run(spec):
     parser.add_argument('--targets', type=Path, help='JSON: Regionsname -> explizite Zielpunkte')
     parser.add_argument('--preview', action='store_true')
     parser.add_argument('--strict', action='store_true', help='Begrenzte Änderungen ablehnen')
-    parser.add_argument('--output', type=Path, default=Path(f'data/warping/{spec.key}_edits'))
+    parser.add_argument('--output', type=Path, help='Eigener Ausgabeordner; Standard: lokal nach Branch getrennt')
+    parser.add_argument('--diagnostics', action='store_true', help='Zusatzbilder mit Maske, Geometrie und Detailansichten speichern')
     for item in fields(spec.parameter_type):
         parser.add_argument('--'+item.name.replace('_', '-'), type=float)
     args = parser.parse_args()
@@ -122,10 +131,10 @@ def run(spec):
             variants = [('result', edits)]
         computed = [(label, params, *warp_regions(image, regions, params, spec, auto_limit=not args.strict, target_points=custom))
                     for label, params in variants]
-        root = args.output/datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S_%fZ')/args.image.stem
+        root = run_path(args.output, spec.key, args.image)
         for label, params, result, mask, metrics in computed:
             folder = root/label if args.compare_presets else root
-            save_run(folder, args.image, image, regions, params, result, mask, metrics, spec, custom)
+            save_run(folder, args.image, image, regions, params, result, mask, metrics, spec, custom, diagnostics=args.diagnostics)
             print(f'{folder}: angewandte Stärke {metrics["motion_scale"]*100:.1f}%')
         if args.compare_presets:
             # One gallery per region keeps ears individually large enough to inspect.

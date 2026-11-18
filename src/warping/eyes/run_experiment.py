@@ -1,6 +1,5 @@
 """Select eye anchors interactively or reuse a JSON file; no models required."""
 import argparse
-from datetime import datetime, timezone
 import hashlib
 import json
 from pathlib import Path
@@ -8,6 +7,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageOps
 
+from src.warping.common.artifacts import run_path, provenance
 from .geometry import warp_eye
 
 
@@ -113,7 +113,8 @@ def main():
     parser.add_argument('--method', choices=['smooth', 'legacy'], default='smooth')
     parser.add_argument('--preview', action='store_true', help='Live-Vorschau mit Reglern vor dem Speichern')
     parser.add_argument('--compare-legacy', action='store_true', help='Zusätzlich bisherigen Warp mit identischen Punkten berechnen')
-    parser.add_argument('--output', type=Path, default=Path('data/warping/results'))
+    parser.add_argument('--output', type=Path, help='Eigener Ausgabeordner')
+    parser.add_argument('--diagnostics', action='store_true', help='Masken, Auswahl und Detailbilder speichern')
     args = parser.parse_args()
     with Image.open(args.image) as opened:
         image = ImageOps.exif_transpose(opened).convert('RGB')
@@ -132,18 +133,22 @@ def main():
         result, mask, metrics = warp_eye(image, points, shift_y=args.shift_y, shift_x=args.shift_x, method=args.method)
     except (ValueError, KeyError, TypeError) as error:
         parser.error(str(error))
-    folder = args.output / datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S_%fZ') / args.image.stem
+    folder = run_path(args.output, 'single-point-eyes', args.image)
     folder.mkdir(parents=True, exist_ok=False)
     points.update(image_size=list(image.size), image_rgb_sha256=fingerprint)
     (folder/'points.json').write_text(json.dumps(points, indent=2), encoding='utf-8')
-    image.save(folder/'original.png')
+    if args.diagnostics:
+        image.save(folder/'original.png')
     result.save(folder/'result.png')
-    mask.save(folder/'edit_mask.png')
+    if args.diagnostics:
+        mask.save(folder/'edit_mask.png')
     actual_x, actual_y = metrics['effective_shift']
-    preview(image, points, actual_x, actual_y).save(folder/'selection.png')
+    if args.diagnostics:
+        preview(image, points, actual_x, actual_y).save(folder/'selection.png')
     diff = np.abs(np.array(image).astype(np.int16)-np.array(result).astype(np.int16))
     difference = Image.fromarray(np.clip(diff*4, 0, 255).astype(np.uint8))
-    difference.save(folder/'difference_x4.png')
+    if args.diagnostics:
+        difference.save(folder/'difference_x4.png')
     panel = Image.new('RGB', (image.width*3, image.height+28), 'white')
     draw = ImageDraw.Draw(panel)
     for i, (label, picture) in enumerate([('Original', image), ('Warping', result), ('Difference x4', difference)]):
@@ -168,10 +173,11 @@ def main():
     for i, (title, picture) in enumerate(crops):
         crop_draw.text((i*crop_size[0]+5, 7), title, fill='black')
         crop_panel.paste(picture.crop(box).resize(crop_size, Image.Resampling.NEAREST), (i*crop_size[0], 28))
-    crop_panel.save(folder/'eye_comparison.png')
+    if args.diagnostics:
+        crop_panel.save(folder/'eye_comparison.png')
     metadata = {'image': str(args.image.resolve()),
                 'resolution': list(image.size), 'shift_x_px': args.shift_x, 'shift_y_px': args.shift_y,
-                'points': points, **metrics}
+                'points': points, 'source': provenance(), **metrics}
     (folder/'run.json').write_text(json.dumps(metadata, indent=2, allow_nan=False), encoding='utf-8')
     print(folder)
     print(json.dumps(metrics, indent=2))

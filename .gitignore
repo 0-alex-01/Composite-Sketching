@@ -246,3 +246,6 @@ data/warping/eye_edits/
 data/warping/nose_edits/
 data/warping/lips_edits/
 data/warping/ears_edits/
+
+# Local branch-separated warping runs (curated examples live outside this folder)
+/data/warping/runs/
