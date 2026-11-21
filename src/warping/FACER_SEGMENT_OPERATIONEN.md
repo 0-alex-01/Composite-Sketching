@@ -1,5 +1,18 @@
 # FACER-Segmente: gewünschte Form- und Ausrichtungsänderungen
 
+## Umsetzungsstand nach Erweiterung
+
+Accessoires (`eyeg`, `hat`, `earr`, `neck_l`) bleiben auf Nutzerwunsch zunächst
+ausgenommen. Die Abschnitte unten bleiben als ursprüngliche Ideensammlung erhalten.
+Sinnvolle Teilmengen für die übrigen Klassen sind jetzt als manuelle Editoren
+implementiert; die Zuordnung und Startbefehle stehen in
+[Manuelle Segment-Editoren](MANUELLE_SEGMENTE.md). Hintergrund wird geschützt,
+Kleidung auf den lokalen Kragenbereich begrenzt. Augen haben jetzt `size` als
+Zahlenregler; Originalbilder werden standardmäßig gespeichert.
+Die Aussage „Vorhanden“ in der ursprünglichen Liste bezieht sich auf den damaligen
+Codebestand. Automatisierte Tests der Erweiterung ersetzen noch keine visuelle
+Bewertung auf echten Gesichtern. Automatische Landmarken sind zurückgestellt.
+
 Stand: 21.11.2026. Diese Liste ist ein fachlicher Entwurf für die nächsten
 Warping-Schritte, kein Nachweis bereits funktionierender Operationen.
 Ziel ist eine steuerbare Vielfalt individueller Formen einschließlich natürlicher

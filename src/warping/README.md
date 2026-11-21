@@ -1,5 +1,30 @@
 # Warping-Editoren: Startbefehle und gemeinsame Bedienung
 
+Einfacher Fensterstart ohne Bildpfad, Bereich oder Formvorgabe im Command:
+
+```powershell
+.venv/Scripts/python.exe -m src.warping
+```
+
+Bild auswählen → Bereich und gegebenenfalls Bildseite auswählen → Landmarken
+setzen → im Plot verändern → **Übernehmen**. Die Regler starten neutral.
+Die unten stehenden direkten CLI-Aufrufe bleiben als Alternative verfügbar.
+
+## Erweiterung: alle Segmente manuell testen
+
+Die aktuelle Übersicht mit Klassenzuordnung, neuen Reglern und Startbefehlen:
+[Manuelle Segment-Editoren](MANUELLE_SEGMENTE.md).
+Neu sind `face`, `neck`, `eyebrows`, `hair`, `cloth`, `mouth`, `upper_lip`,
+`lower_lip` und `background` als Schutzwerkzeug. Accessoires bleiben ausgelassen.
+Alle Editoren sind auch über `python -m src.warping MERKMAL ...` erreichbar.
+Landmarken bleiben manuell; die neuen gemeinsamen Editoren unterstützen
+`--protect ANZAHL` für manuelle Schutzpolygone.
+
+**Aktuelle Speicherung:** Original, Ergebnis, Vergleich und beide JSON-Dateien
+entstehen standardmäßig, auch ohne `--diagnostics`. Absolute Bild- und JSON-Pfade
+werden im Terminal ausgegeben. Die folgenden Abschnitte beschreiben die bisherigen
+Editoren; die ergänzende Anleitung dokumentiert die zusätzlichen Segmente.
+
 Alle Befehle im Projektordner ausführen. Vorhandene `.venv` verwenden; keine
 neuen Pakete, Gewichte, Downloads oder GPU nötig. Die Editoren sind unabhängig
 von MaskGAN und arbeiten auf der EXIF-korrigierten Originalauflösung.
@@ -18,8 +43,9 @@ src/warping/
 Nase, Lippen und Ohren verwenden gemeinsame Bedienung, Rezeptverwaltung und
 Mathematik. Ihre Landmarken, Parameter und Zielgeometrien sind getrennt definiert.
 Die Aufgaben der gemeinsamen Dateien erklärt die [common-Anleitung](common/README.md).
-Die Augen behalten ihren speziellen Irisschutz. Im Paketstamm bleiben nur diese
-gemeinsame Anleitung und `__init__.py` als öffentlicher Bibliothekseinstieg.
+Die Augen behalten ihren speziellen Irisschutz. Der Paketstamm bietet die
+gemeinsame Anleitung, `__init__.py` als Bibliothekseinstieg und `__main__.py`
+für den einheitlichen Aufruf über `python -m src.warping MERKMAL`.
 Die alten Weiterleitungen wurden entfernt; Befehle verwenden jetzt ausschließlich
 die unten aufgeführten Unterordner, zum Beispiel `src.warping.eyes.editor`.
 
@@ -108,16 +134,17 @@ Preset; zusätzliche CLI-Werte überschreiben es. Die Galerie `--compare-presets
 startet jede Variante separat aus neutralen Parametern und ignoriert sonstige
 Reglerkombinationen. Bilder werden dabei stets aus demselben Original berechnet.
 
-Standardm??ig entstehen nur vier Dateien je Variante:
+Standardmäßig entstehen fünf Dateien je Variante:
 
 | Datei | Zweck |
 | --- | --- |
+| `original.png` | EXIF-korrigiertes RGB-Ausgangsbild in Originalauflösung. |
 | `result.png` | Bearbeitetes Bild in Originalaufl?sung. |
 | `comparison.png` | Original, Ergebnis und verst?rkte Differenz nebeneinander. |
 | `edit.json` | Markierungen, Bildfingerabdruck und Parameter zum Wiederholen mit `--edit`. |
 | `run.json` | Messwerte, tats?chlich angewandte St?rke sowie Branch und Commit unter `source`. |
 
-`--diagnostics` speichert zus?tzlich `original.png`, `geometry.png`,
+`--diagnostics` speichert zusätzlich `geometry.png`,
 `edit_mask.png`, `difference_x4.png` und Detailvergleiche. Ohren erhalten dann
 auch Seitenvergleiche. Der ?ltere Einpunkt-Editor verwendet `points.json`
 statt `edit.json`; diese Datei mit `--points` wieder laden.
@@ -125,7 +152,7 @@ statt `edit.json`; diese Datei mit `--points` wieder laden.
 
 Bei `--sweep-tilt 0 3 6` stehen `tilt_+0_deg`, `tilt_+3_deg` und
 `tilt_+6_deg` f?r die angeforderte ?nderung der Augen-Neigung in Grad,
-nicht f?r Testnummern. Jede Variante enth?lt dieselben vier Dateien; eine
+nicht für Testnummern. Jede Variante enthält dieselben fünf Dateien; eine
 zus?tzliche Galerie stellt alle Varianten gegen?ber. Die Sicherheitsbegrenzung
 kann die tats?chlich angewandte Neigung reduzieren; siehe `run.json`.
 Vergleiche entstehen nur durch `--sweep-tilt` oder `--compare-presets`.

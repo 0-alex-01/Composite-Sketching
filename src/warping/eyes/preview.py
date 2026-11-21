@@ -68,7 +68,8 @@ def tune(image, eyes, edits, *, auto_limit=True, initial_iris_mode=None):
         ('shift_y', 'Y (px)', -first_width*.25, first_width*.25),
         ('spacing', 'Abstand (px/Auge)', -first_width*.2, first_width*.2),
         ('iris_scale', 'Irisgröße', .8, 1.2), ('gaze_x', 'Blick X (px)', -gaze_limit, gaze_limit),
-        ('gaze_y', 'Blick Y (px)', -gaze_limit, gaze_limit)]
+        ('gaze_y', 'Blick Y (px)', -gaze_limit, gaze_limit),
+        ('size', 'Augengröße', .8, 1.25)]
     sliders = {}
     state = {'active': active, 'loading': False, 'accepted': False, 'valid': False,
              'pending': False, 'last_key': None}

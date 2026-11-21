@@ -59,3 +59,15 @@ Vergleich aller typischen Änderungen:
 ```
 
 Ansicht, Speicherung und Begrenzungen: [gemeinsame Anleitung](../README.md).
+
+## Zusätzliche lokale Fülle
+
+`upper_center_fullness` und `lower_center_fullness` verändern die mittlere Dicke
+gegenüber den Rändern unabhängig. `left_fullness` und `right_fullness` verändern
+die Fülle der bildlinken/bildrechten Hälfte beider Lippen. Alle vier sind Faktoren
+mit Neutralwert 1 und Bereich 0.8–1.2; CLI zum Beispiel `--upper-center-fullness 1.1`.
+Die Wirkung läuft zur jeweils anderen Hälfte beziehungsweise zu den Mundwinkeln aus.
+Sie verändert die Kontur, nicht Farbe oder 3D-Projektion. Keine zusätzlichen Klicks nötig.
+Separate Einstiege: [Oberlippe](../upper_lip/README.md),
+[Unterlippe](../lower_lip/README.md), [Mundinnenraum](../mouth/README.md).
+Originalbild und absolute Bild-/JSON-Pfade werden nun immer gespeichert/ausgegeben.

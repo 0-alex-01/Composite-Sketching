@@ -29,8 +29,8 @@ def read_json(path):
 def save_run(folder, image, image_path, eyes, edits, result, mask, metrics, custom, diagnostics=False):
     folder.mkdir(parents=True, exist_ok=False)
     result.save(folder/'result.png')
+    image.save(folder/'original.png')
     if diagnostics:
-        image.save(folder/'original.png')
         mask.save(folder/'edit_mask.png')
         overlay(image, eyes, metrics).save(folder/'geometry.png')
     recipe = {'schema_version': 1, 'image': str(image_path.resolve()), 'image_size': list(image.size),
@@ -163,6 +163,8 @@ def main():
             folder = root/label if batch else root
             save_run(folder, image, args.image, eyes, params, result, mask, metrics, custom, diagnostics=args.diagnostics)
             print(f'{folder}: angewandte Stärke {metrics["motion_scale"]*100:.1f}%')
+            for filename in ('original.png', 'result.png', 'edit.json', 'run.json'):
+                print(f'{filename}: {(folder/filename).resolve()}')
             for name, geometry in metrics['effective_geometry'].items():
                 print(f'  {name}: tatsächliche Neigungsänderung {geometry["measured_tilt_change_deg"]:.2f} Grad')
         if batch:

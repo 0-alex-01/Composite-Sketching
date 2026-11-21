@@ -216,3 +216,14 @@ weiteren Varianten lassen sich ohne Interaktion berechnen.
 .venv/Scripts/python.exe -m unittest discover -s tests -p test_warping.py -v
 .venv/Scripts/python.exe -m unittest discover -s tests -p test_eye_preview.py -v
 ```
+
+## Gemeinsame Augengröße
+
+`--size 1.1` vergrößert die gesamte Lidkontur um den Mittelpunkt zwischen den
+Augenwinkeln: Breite und Öffnung werden gemeinsam skaliert. Neutral 1,
+Bereich 0.8–1.25. Der Regler ist auch in der Vorschau vorhanden.
+`width` und `opening` bleiben zusätzlich getrennt steuerbar und multiplizieren
+sich mit `size`. Irisgröße bleibt ein eigener Regler (`iris_scale`);
+bei `follow` wird die Irisposition entsprechend mitgeführt, bei `fixed` geschützt.
+Der freie Vorschaumodus kann auch die Iristextur verformen.
+Originalbild und absolute Bild-/JSON-Pfade werden nun immer gespeichert/ausgegeben.

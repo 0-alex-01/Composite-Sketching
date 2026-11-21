@@ -24,6 +24,9 @@ def overlay(image, regions, spec, metrics=None):
             draw.text((x+3, y+2), str(index), fill='cyan')
         for x, y in region.get('fixed_points', []):
             draw.rectangle((x-1, y-1, x+1, y+1), fill='yellow')
+        for polygon in region.get('protected_polygons', []):
+            boundary = [tuple(p) for p in polygon]
+            draw.line(boundary+[boundary[0]], fill='yellow', width=2)
         if metrics and name in metrics['effective_geometry']:
             target = [tuple(p) for p in metrics['effective_geometry'][name]['target_points']]
             line = [target[i] for i in spec.outline]
@@ -51,11 +54,13 @@ def tune(image, regions, edits, spec, *, auto_limit=True):
     controls = spec.parameter_type.CONTROLS
     characteristic = min(np.ptp(np.asarray(regions[n]['points']), axis=0).max() for n in names)
     sliders = {}
+    rows = max(7, (len(controls)+1)//2)
+    row_step = min(.05, .31/max(1, rows-1))
     for i, control in enumerate(controls):
-        column, row = i//7, i%7
+        column, row = i//rows, i%rows
         factor = characteristic if control.unit == 'px' else 1
         initial = getattr(current[names[0]], control.name)
-        slider = Slider(fig.add_axes([.15+column*.47, .5-row*.05, .28, .023]), control.label,
+        slider = Slider(fig.add_axes([.15+column*.47, .5-row*row_step, .28, min(.023, row_step*.65)]), control.label,
                         min(initial, control.low*factor), max(initial, control.high*factor), valinit=initial)
         sliders[control.name] = slider
     reach = Slider(fig.add_axes([.61, .15, .29, .023]), 'Einflussbereich', .75, 1.8,
