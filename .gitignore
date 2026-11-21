@@ -249,3 +249,5 @@ data/warping/ears_edits/
 
 # Local branch-separated warping runs (curated examples live outside this folder)
 /data/warping/runs/
+/data/landmarks/runs/
+/src/landmarks/models/*.task

@@ -1,5 +1,18 @@
 # Composite-Sketching
 
+## Automatische Landmarken und Warping
+
+MediaPipe-Erkennung, Kontrollansicht und Export für die vorhandenen Warping-Editoren
+liegen im separaten [Landmarken-Bereich](src/landmarks/README.md).
+
+```powershell
+.venv/Scripts/python.exe -m src.landmarks
+```
+
+Bild auswählen, Schätzpunkte prüfen und den gewünschten Bereich im Warping-Plot
+bearbeiten. Hals bleibt vorerst ausgenommen; Ohren werden weiterhin manuell markiert.
+Manuelle Editoren: [Warping-Anleitung](src/warping/README.md).
+
 ## MaskGAN-Rekonstruktion testen
 
 Der separate [MaskGAN-Testbereich](src/maskgan/README.md) enthält den offiziellen
