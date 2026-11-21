@@ -1,0 +1,13 @@
+# Separate Python 3.10 environment; no changes to the FLUX/DragDiffusion environment.
+# GPU compatibility still requires the notebook preflight and 10-step pilot.
+setuptools==69.5.1
+torch==2.5.1
+torchvision==0.20.1
+numpy==1.26.4
+Pillow==9.5.0
+scipy==1.11.4
+matplotlib==3.7.5
+click==8.1.7
+requests==2.32.3
+tqdm==4.66.5
+ninja==1.11.1.1

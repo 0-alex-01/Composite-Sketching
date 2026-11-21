@@ -1,0 +1,13 @@
+{
+  "model": "runwayml/stable-diffusion-v1-5",
+  "vae": "default",
+  "seed": 42,
+  "lora_steps": 80,
+  "lora_lr": 0.0005,
+  "lora_batch_size": 4,
+  "lora_rank": 16,
+  "n_pix_step": 80,
+  "inversion_strength": 0.7,
+  "lam": 0.1,
+  "latent_lr": 0.01
+}

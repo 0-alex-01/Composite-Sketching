@@ -1,0 +1,12 @@
+{
+  "seed": 42,
+  "inversion_steps": 200,
+  "inversion_lr": 0.05,
+  "pixel_weight": 1.0,
+  "lpips_weight": 1.0,
+  "checkpoint_every": 10,
+  "drag_steps": 100,
+  "drag_lr": 0.001,
+  "lambda_mask": 20.0,
+  "ops": "ref"
+}

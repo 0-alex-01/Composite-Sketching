@@ -319,3 +319,10 @@ den Vorher-Nachher-Plot. Gleichnamige Ausgaben werden überschrieben.
 Die Tests in `tests/test_inpainting.py` prüfen Masken, Padding, Erhalt der
 Originalpixel und das Ein-Bild-Beispiel mit simulierter FLUX-Ausgabe; sie
 bewerten keine Modellqualität und benötigen keine Modellgewichte.
+
+## DragDiffusion und sp?tere DragGAN-Vergleiche
+
+Vorbereitung eigener Bilder, GPU-/Colab-Ablauf, branchgetrennte lokale Ablage
+und Versuchsplan: [DragDiffusion-Anleitung](src/dragdiffusion/README.md).
+DragGAN mit getrenntem Download, Pilot-Inversion, Checkpoints und Schrittfortschritt:
+[DragGAN-Anleitung](src/draggan/README.md).

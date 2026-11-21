@@ -249,3 +249,24 @@ data/warping/ears_edits/
 
 # Local branch-separated warping runs (curated examples live outside this folder)
 /data/warping/runs/
+
+# DragDiffusion: private inputs, local runs, transfer ZIPs and trained LoRAs
+/external/DragDiffusion/
+/data/dragdiffusion/inputs/
+/data/dragdiffusion/runs/
+/data/dragdiffusion/cache/
+/data/dragdiffusion/bundles/
+/data/dragdiffusion/imports/
+
+# Dedicated legacy DragDiffusion environment
+/.venv-dragdiffusion/
+
+# DragGAN experiments and isolated GPU environment
+/external/DragGAN/
+/.venv-draggan/
+/data/draggan/inputs/
+/data/draggan/models/
+/data/draggan/inversions/
+/data/draggan/runs/
+/data/draggan/bundles/
+/data/draggan/imports/

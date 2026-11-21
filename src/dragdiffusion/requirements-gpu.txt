@@ -1,0 +1,23 @@
+# Dedicated Python 3.10 environment; never install into the main project's .venv.
+# Compatibility candidate for the pinned 2024 upstream, GPU execution still to validate.
+# Legacy Lightning imports pkg_resources; fresh uv venvs do not seed setuptools.
+setuptools==69.5.1
+torch==2.0.1
+torchvision==0.15.2
+diffusers==0.24.0
+transformers==4.30.2
+accelerate==0.23.0
+huggingface-hub==0.25.2
+numpy==1.24.4
+Pillow==9.5.0
+gradio==3.41.1
+pydantic==2.0.2
+gradio-client==0.5.0
+einops==0.6.1
+pytorch-lightning==1.9.5
+torchmetrics==0.11.4
+opencv-python==4.8.1.78
+scipy==1.10.1
+matplotlib==3.7.5
+safetensors==0.4.5
+tqdm==4.66.5
