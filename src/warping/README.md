@@ -10,6 +10,10 @@ Bild auswählen → Bereich und gegebenenfalls Bildseite auswählen → Landmark
 setzen → im Plot verändern → **Übernehmen**. Die Regler starten neutral.
 Die unten stehenden direkten CLI-Aufrufe bleiben als Alternative verfügbar.
 
+Nach den ersten Bildtests wurden überlappende Fixpunkte und die gemeinsame
+Stärkebegrenzung korrigiert. Befunde, Bildvergleiche und verbleibende Grenzen:
+[Kombinierte Änderungen](KOMBINIERTE_AENDERUNGEN.md).
+
 ## Erweiterung: alle Segmente manuell testen
 
 Die aktuelle Übersicht mit Klassenzuordnung, neuen Reglern und Startbefehlen:
@@ -215,8 +219,10 @@ dort dokumentierten Fixpunkte/Schutzmodi.
 ## Grenzen
 
 Alle drei neuen Editoren prüfen Konturreihenfolge, Stauchung/Dehnung und
-Bildgrenzen. Zu starke Vorgaben werden gemeinsam abgeschwächt; `motion_scale`
-und `effective_geometry` zeigen die Umsetzung. `--strict` lehnt eine nötige
+Bildgrenzen. Zu starke Vorgaben werden abgeschwächt; die Stärken werden pro Region
+verfeinert und am gemeinsamen Feld geprüft. `region_motion_scales` und
+`effective_geometry` zeigen die Umsetzung; `motion_scale` ist deren kleinster
+Stärkewert. `--strict` lehnt eine nötige
 Abschwächung ab. Unter 10% wird abgebrochen, statt einen wirkungslosen Lauf zu
 speichern. Außerhalb der Bearbeitungsmaske bleiben Originalpixel identisch.
 Die Rasterprüfungen beweisen keine anatomische Plausibilität oder globale

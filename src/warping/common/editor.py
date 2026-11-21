@@ -32,7 +32,9 @@ def save_run(folder, image_path, image, regions, edits, result, mask, metrics, s
     if diagnostics:
         mask.save(folder/'edit_mask.png')
         overlay(image, regions, spec, metrics).save(folder/'geometry.png')
-    recipe = {'schema_version': 1, 'feature': spec.key, 'image': str(image_path.resolve()),
+    recipe = {'schema_version': 1, 'solver_version': metrics['solver_version'],
+              'geometry_model': 'brow_centerline_v2' if spec.key == 'eyebrows' else spec.key,
+              'feature': spec.key, 'image': str(image_path.resolve()),
               'image_size': list(image.size), 'image_sha256': fingerprint(image), 'regions': regions,
               'edits': {name: p.to_dict() for name, p in edits.items()}, 'target_points': custom}
     (folder/'edit.json').write_text(json.dumps(recipe, indent=2, allow_nan=False), encoding='utf-8')
@@ -49,7 +51,7 @@ def save_run(folder, image_path, image, regions, edits, result, mask, metrics, s
             pictures = [p.resize((p.width*2, p.height*2), Image.Resampling.NEAREST) for p in pictures]
         w, h = pictures[0].size
         panel = Image.new('RGB', (w*3, h+28), 'white'); draw = ImageDraw.Draw(panel)
-        for index, (label, picture) in enumerate(zip(['Original', f'Ergebnis ({metrics["motion_scale"]*100:.1f}%)', 'Differenz x4'], pictures)):
+        for index, (label, picture) in enumerate(zip(['Original', f'Ergebnis (min. {metrics["motion_scale"]*100:.1f}%)', 'Differenz x4'], pictures)):
             draw.text((index*w+6, 7), label, fill='black'); panel.paste(picture, (index*w, 28))
         panel.save(folder/f'{name}.png')
     # Ears also receive one close-up per side, so a full-face crop does not hide changes.
@@ -152,7 +154,11 @@ def run(spec):
         for label, params, result, mask, metrics in computed:
             folder = root/label if args.compare_presets else root
             save_run(folder, args.image, image, regions, params, result, mask, metrics, spec, custom, diagnostics=args.diagnostics)
-            print(f'{folder}: angewandte Stärke {metrics["motion_scale"]*100:.1f}%')
+            print(f'{folder}: kleinste angewandte Stärke {metrics["motion_scale"]*100:.1f}%')
+            for name, actual in metrics['effective_geometry'].items():
+                print(f'  {name}: Stärke {actual["motion_scale"]*100:.1f}%, '
+                      f'Breite {actual["requested_width_ratio"]:.2f} -> {actual["width_ratio"]:.2f}, '
+                      f'Höhe {actual["requested_height_ratio"]:.2f} -> {actual["height_ratio"]:.2f}')
             for filename in ('original.png', 'result.png', 'edit.json', 'run.json'):
                 print(f'{filename}: {(folder/filename).resolve()}')
         if args.compare_presets:

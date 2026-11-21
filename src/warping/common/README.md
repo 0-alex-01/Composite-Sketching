@@ -3,8 +3,9 @@
 `common` enthält Funktionen, die mehrere Gesichtsmerkmale benötigen: Parameter
 prüfen, Markierungen erfassen, die Vorschau anzeigen, Verformungen berechnen und
 Ergebnisse speichern. Dadurch müssen diese Aufgaben nicht für Nase, Lippen und
-Ohren jeweils separat implementiert werden. Verbesserungen an diesen gemeinsamen
-Funktionen wirken auf alle drei Editoren.
+Ohren jeweils separat implementiert werden. Auch die neuen Segment-Editoren
+verwenden diese Bausteine; die Übersicht steht unter
+[Manuelle Segment-Editoren](../MANUELLE_SEGMENTE.md).
 
 Die merkmalspezifische Bedeutung bleibt in den jeweiligen Unterordnern:
 Was „Nasenflügel schmaler“, „Oberlippe dicker“ oder „Ohrläppchen länger“ bedeutet,
@@ -19,6 +20,7 @@ legen deren `parameters.py`, `model.py` und `shapes.py` fest.
 | [`landmarks.py`](landmarks.py) | Führt durch die einmalige manuelle Markierung. Die Namen und Reihenfolge der Punkte liefert das jeweilige Gesichtsmerkmal. Enthält keine automatische Gesichtserkennung. |
 | [`model.py`](model.py) | Gemeinsame Datenverträge: `Control` beschreibt einen Regler, `NumericParameters` prüft Zahlen und Wertebereiche, `FeatureSpec` beschreibt ein Gesichtsmerkmal. Prüft außerdem Landmarken, Konturen und gemeinsame Verschiebung/Drehung. |
 | [`deformation.py`](deformation.py) | `warp_regions()` berechnet das gemeinsame Verformungsfeld für ausgewählte Regionen. Berücksichtigt Fixpunkte, Schutzpolygone, weiche Übergänge und Sicherheitsgrenzen. Tastet das Originalbild einmal abschließend ab. |
+| [`limiting.py`](limiting.py) | Gemeinsame Stärkensuche für Regionen und Augen; berücksichtigt Zielkonturen beim Einflussbereich und setzt stationäre Randpunkte nur am äußeren Rand der vereinigten Einflussflächen. Jede regionale Stärke wird am vollständigen Feld geprüft. |
 | [`geometry.py`](geometry.py) | Berechnet den vorzeichenbehafteten Abstand zu Polygonkonturen. Damit lassen sich geschützte Innenflächen und weiche Übergänge um sie beschreiben. |
 | [`numerics.py`](numerics.py) | Mathematische Grundfunktionen: glatte Übergänge (`smootherstep`), kompakter RBF-Kern (`kernel`) und kubische Pixelinterpolation (`cubic`, `resample`). |
 | `__init__.py` | Kennzeichnet den Ordner als Python-Paket. |
@@ -45,7 +47,7 @@ Die Vorschau verformt nicht fortlaufend das bereits interpolierte Ergebnis.
 
 ## Welche Teile verwenden die Augen?
 
-Die Augen nutzen `geometry.py` und `numerics.py`. Ihre Konturen, Iris-Schutzmodi,
+Die Augen nutzen `geometry.py`, `numerics.py` und `limiting.py`. Ihre Konturen, Iris-Schutzmodi,
 Verformung, Vorschau und Befehlszeilensteuerung sind dagegen in [`eyes`](../eyes/README.md)
 implementiert. Eine Änderung an `common/preview.py` betrifft deshalb Nase, Lippen
 und Ohren; die Augenansicht müsste bei Bedarf gesondert angepasst werden.

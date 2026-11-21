@@ -139,3 +139,19 @@ Rasterprüfungen, keine anatomische Garantie. Haarmodell und Kragenmodell setzen
 die in den jeweiligen Anleitungen beschriebene zusammenhängende sichtbare Kontur voraus.
 Scheitel, Pony, Haarstruktur, neue Mundinnenflächen und echte 3D-Eigenschaften
 werden nicht erzeugt. Automatisierung der Landmarken bleibt ein späterer Schritt.
+
+## Kombinierte Änderungen nach den ersten Bildtests
+
+Die Verformung wurde anhand der gespeicherten Augen-/Brauenläufe untersucht.
+Randfixpunkte liegen jetzt am äußeren Rand der gemeinsamen Einflussfläche;
+sie dürfen eine zweite bewegte Region nicht mehr blockieren. Die Sicherheitsbegrenzung
+sucht genauer und stellt einzeln mehr Bewegung wieder her, wenn die vollständige
+gemeinsame Verformung damit sicher bleibt. Die Verzerrungsgrenzen bleiben erhalten.
+
+Die Vorschau zeigt jetzt die angeforderte Zielkontur orange, falls sie nicht erreicht
+wird, und die erreichte Kontur magenta. Zielmaße und erreichte Maße sowie die Stärke
+pro Region stehen im Plot, im Terminal und in `run.json`. Der bisherige einzelne
+Wert `motion_scale` ist die kleinste dieser regionalen Stärken.
+
+Brauen verwenden eine getrennte Mittellinie und Dicke. Details, Bildbefunde und
+verbleibende Grenzen stehen unter [Kombinierte Änderungen](KOMBINIERTE_AENDERUNGEN.md).

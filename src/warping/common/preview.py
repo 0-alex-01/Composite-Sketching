@@ -28,7 +28,12 @@ def overlay(image, regions, spec, metrics=None):
             boundary = [tuple(p) for p in polygon]
             draw.line(boundary+[boundary[0]], fill='yellow', width=2)
         if metrics and name in metrics['effective_geometry']:
-            target = [tuple(p) for p in metrics['effective_geometry'][name]['target_points']]
+            actual = metrics['effective_geometry'][name]
+            if actual.get('motion_scale', 1.) < .999:
+                requested = [tuple(p) for p in actual['requested_target_points']]
+                line = [requested[i] for i in spec.outline]
+                draw.line(line+[line[0]], fill='orange', width=2)
+            target = [tuple(p) for p in actual['target_points']]
             line = [target[i] for i in spec.outline]
             draw.line(line+[line[0]], fill='magenta', width=2)
             for a, b in zip(points, target):
@@ -47,7 +52,7 @@ def tune(image, regions, edits, spec, *, auto_limit=True):
         ax.set_xticks([]); ax.set_yticks([])
     axes[0].imshow(image); axes[0].set_title('Original – unverändert')
     geometry_artist = axes[1].imshow(overlay(image, regions, spec))
-    axes[1].set_title('Geometrie: Cyan vorher / Magenta nachher')
+    axes[1].set_title('Geometrie: Cyan vorher / Magenta Ergebnis\nOrange: angefordert, falls begrenzt')
     result_artist = axes[2].imshow(image)
     state = {'active': names[0], 'loading': False, 'pending': False,
              'valid': False, 'accepted': False, 'last_key': None}
@@ -89,10 +94,13 @@ def tune(image, regions, edits, spec, *, auto_limit=True):
             result_artist.set_data(result)
             geometry_artist.set_data(overlay(image, annotations, spec, metrics))
             actual = metrics['effective_geometry'][state['active']]
-            scale = metrics['motion_scale']
-            axes[2].set_title(f'Ergebnis: Breite {actual["width_ratio"]:.2f}×, Höhe {actual["height_ratio"]:.2f}×\n'
+            scale = actual.get('motion_scale', metrics['motion_scale'])
+            axes[2].set_title(f'Ziel → Ergebnis: Breite {actual["requested_width_ratio"]:.2f} → {actual["width_ratio"]:.2f}×\n'
+                              f'Höhe {actual["requested_height_ratio"]:.2f} → {actual["height_ratio"]:.2f}×\n'
                               f'Stärke {scale*100:.0f}% – {actual["mean_landmark_motion_px"]:.1f} px mittlere Bewegung')
-            status.set_text(f'{"Angewandt" if scale >= .999 else "Begrenzt – Markierungen, Stärke oder Einflussbereich prüfen"}'
+            sides = ', '.join(f'{n}: {s*100:.0f}%' for n, s in metrics.get('region_motion_scales', {}).items())
+            status.set_text(f'{"Angewandt" if scale >= .999 else "Begrenzt – Orange zeigt die nicht erreichte Zielkontur"}'
+                            f' | {sides}'
                             f' | {(time.perf_counter()-start)*1000:.0f} ms')
             status.set_color('black' if scale >= .999 else 'darkorange')
             state['valid'] = True; state['last_key'] = key

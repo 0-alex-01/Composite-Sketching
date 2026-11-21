@@ -33,7 +33,8 @@ def save_run(folder, image, image_path, eyes, edits, result, mask, metrics, cust
     if diagnostics:
         mask.save(folder/'edit_mask.png')
         overlay(image, eyes, metrics).save(folder/'geometry.png')
-    recipe = {'schema_version': 1, 'image': str(image_path.resolve()), 'image_size': list(image.size),
+    recipe = {'schema_version': 1, 'solver_version': metrics['solver_version'],
+              'image': str(image_path.resolve()), 'image_size': list(image.size),
               'image_sha256': fingerprint(image), 'eyes': eyes,
               'edits': {name: p.to_dict() for name, p in edits.items()}, 'target_contours': custom}
     (folder/'edit.json').write_text(json.dumps(recipe, indent=2, allow_nan=False), encoding='utf-8')
@@ -51,7 +52,7 @@ def save_run(folder, image, image_path, eyes, edits, result, mask, metrics, cust
             pictures = [p.resize((p.width*2, p.height*2), Image.Resampling.NEAREST) for p in pictures]
         w, h = pictures[0].size
         panel = Image.new('RGB', (w*3, h+28), 'white'); draw = ImageDraw.Draw(panel)
-        for i, (title, picture) in enumerate(zip(['Original', f'Ergebnis ({metrics["motion_scale"]*100:.1f}%)', 'Differenz x4'], pictures)):
+        for i, (title, picture) in enumerate(zip(['Original', f'Ergebnis (min. {metrics["motion_scale"]*100:.1f}%)', 'Differenz x4'], pictures)):
             draw.text((i*w+6, 7), title, fill='black'); panel.paste(picture, (i*w, 28))
         panel.save(folder/f'{name}.png')
 
@@ -162,11 +163,13 @@ def main():
         for label, params, result, mask, metrics in computed:
             folder = root/label if batch else root
             save_run(folder, image, args.image, eyes, params, result, mask, metrics, custom, diagnostics=args.diagnostics)
-            print(f'{folder}: angewandte Stärke {metrics["motion_scale"]*100:.1f}%')
+            print(f'{folder}: kleinste angewandte Stärke {metrics["motion_scale"]*100:.1f}%')
             for filename in ('original.png', 'result.png', 'edit.json', 'run.json'):
                 print(f'{filename}: {(folder/filename).resolve()}')
             for name, geometry in metrics['effective_geometry'].items():
-                print(f'  {name}: tatsächliche Neigungsänderung {geometry["measured_tilt_change_deg"]:.2f} Grad')
+                print(f'  {name}: Stärke {geometry["motion_scale"]*100:.1f}%, '
+                      f'Öffnung {geometry["requested_opening_ratio"]:.2f} -> {geometry["measured_opening_ratio"]:.2f}, '
+                      f'Neigungsänderung {geometry["measured_tilt_change_deg"]:.2f} Grad')
         if batch:
             box = eye_box(eyes, image.size); original = image.crop(box)
             w, h = original.size

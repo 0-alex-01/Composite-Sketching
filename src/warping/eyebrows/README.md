@@ -33,7 +33,18 @@ Die Kontur muss ohne Selbstkreuzung umlaufen. Am äußeren und inneren Ende ober
 | `inner_thickness` (Dicke innen) | 1 | 0.8 bis 1.2, Faktor |
 | `tail_thickness` (Dicke außen) | 1 | 0.8 bis 1.2, Faktor |
 
-`arch`, `inner_lift`, `outer_lift`: positiv nach oben, Anteil der Brauenlänge. `arch_position`: positiv zur äußeren Seite. `height` verändert die Dicke in Bild-Y; für stark geneigte Brauen die lokale Dicke innen/außen verwenden.
+`arch`, `inner_lift`, `outer_lift`: positiv nach oben, Anteil der Brauenlänge.
+`arch_position`: positiv zur äußeren Seite; bewegt die inneren Konturstationen weich.
+`width` ist die Länge entlang der Brauenachse. `height` verändert die Dicke quer
+zu dieser Achse und lässt die Mittellinie samt Bogenlage unverändert.
+`inner_thickness` und `tail_thickness` ändern die Dicke zusätzlich lokal.
+`size` skaliert Länge, Dicke und Bogen gemeinsam. Die Faktoren multiplizieren sich.
+
+Das Mittellinienmodell ersetzt die frühere Skalierung in Bild-X/Y. Alte
+Brauenrezepte werden mit dem neuen Modell neu berechnet und liefern daher nicht
+exakt dieselben Pixel wie die bereits gespeicherten alten Ergebnisse.
+Neue Rezepte dokumentieren `geometry_model: brow_centerline_v2` und `solver_version`.
+Siehe [kombinierte Änderungen und Begrenzungen](../KOMBINIERTE_AENDERUNGEN.md).
 
 Mit `--protect 2` vor der Vorschau zwei Schutzpolygone markieren, zum Beispiel um
 Augen/Nase/Mund beziehungsweise Schmuck. Je Polygon Randpunkte anklicken und

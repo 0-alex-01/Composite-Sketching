@@ -11,7 +11,9 @@ class BrowParameters(SpatialParameters):
     outer_lift: float = 0.
     inner_thickness: float = 1.
     tail_thickness: float = 1.
-    CONTROLS: ClassVar = SpatialParameters.CONTROLS + (
+    CONTROLS: ClassVar = tuple(Control(c.name, 'Dicke' if c.name == 'height' else
+                                       ('Länge' if c.name == 'width' else c.label), c.low, c.high, c.unit)
+                               for c in SpatialParameters.CONTROLS) + (
         Control('arch', 'Bogenhöhe', -0.08, 0.08),
         Control('arch_position', 'Bogenspitze versetzen', -0.08, 0.08),
         Control('inner_lift', 'Inneren Ansatz heben', -0.06, 0.06),
