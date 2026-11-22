@@ -1,0 +1,22 @@
+[
+  {"id":"narrow_nose","text":"Bitte verenge meine Nase nur ein ganz kleines bisschen.","expected":["nose.width.decrease","small","all"]},
+  {"id":"bridge","text":"Der Rücken der Nase dürfte moderat weniger breit ausfallen.","expected":["nose.bridge_width.decrease","medium","all"]},
+  {"id":"tip","text":"Die Nasenspitze soll deutlich höher stehen.","expected":["nose.tip_lift.increase","strong","all"]},
+  {"id":"eye_size","text":"Bitte die gesamten Augen moderat vergrößern und ihre Form beibehalten.","expected":["eyes.size.increase","medium","all"]},
+  {"id":"aperture","text":"Ich möchte viel mehr Öffnung zwischen den Lidern.","expected":["eyes.opening.increase","strong","all"]},
+  {"id":"iris","text":"Die Iris soll auf beiden Bildseiten ein wenig kleiner werden.","expected":["eyes.iris_scale.decrease","small","all"]},
+  {"id":"brows","text":"Die Brauen sollen über ihre ganze Länge moderat kräftiger werden.","expected":["eyebrows.height.increase","medium","all"]},
+  {"id":"collar","text":"Mach die Öffnung am Kragen ein wenig weiter.","expected":["cloth.collar_width.increase","small","all"]},
+  {"id":"ear_side","text":"Verringere die Größe des bildrechten Ohrs deutlich.","expected":["ears.size.decrease","strong","image-right"]},
+  {"id":"lower_lip","text":"Ich hätte gerne bei der unteren Lippe etwas mehr Dicke.","expected":["lower_lip.lower_thickness.increase","small","all"]},
+  {"id":"mouth","text":"Der Mundspalt soll moderat weiter geöffnet sein.","expected":["mouth.opening.increase","medium","all"]},
+  {"id":"jaw","text":"Der Kiefer soll ein bisschen weniger breit wirken.","expected":["face.jaw_width.decrease","small","all"]},
+  {"id":"multiple","text":"Die Nase soll leicht schmaler werden und die Augen deutlich größer.","expected":["clarify.multiple_changes"]},
+  {"id":"vague","text":"Kannst du das Gesicht harmonischer wirken lassen?","expected":["clarify.ambiguous"]},
+  {"id":"metaphor","text":"Mach bitte eine süße Knopfnase.","expected":["clarify.metaphor"]},
+  {"id":"side_ambiguous","text":"Das rechte Auge hätte ich gerne etwas größer.","expected":["clarify.ambiguous_side"]},
+  {"id":"noop","text":"Bitte am Bild überhaupt nichts verändern.","expected":["noop.no_change"]},
+  {"id":"exclusion","text":"Nicht die Nase verändern, sondern ausschließlich die Augen deutlich vergrößern.","expected":["eyes.size.increase","strong","all"]},
+  {"id":"unsupported","text":"Färbe die Iris hellblau.","expected":["clarify.unsupported"]},
+  {"id":"undefined_size","text":"Bitte gib der Nase insgesamt weniger Größe.","expected":["clarify.ambiguous"]}
+]

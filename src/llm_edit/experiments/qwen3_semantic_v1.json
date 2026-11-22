@@ -1,0 +1,573 @@
+{
+  "model": "Qwen_Qwen3-4B-Instruct-2507-Q4_K_M.gguf",
+  "model_sha256": "2fde00ce69dd4899c70d020845e2638353015bba0fdf161b3eb965f2bca4464e",
+  "prompt_version": "semantic-v1",
+  "cases_sha256": "caae11bbaf60028152ee12282ca2303ef0b64d5614aef732b492004c7fce6314",
+  "created_utc": "2026-11-22T12:52:31.039960+00:00",
+  "settings": {
+    "n_ctx": 4096,
+    "temperature": 0.0,
+    "seed": 42,
+    "max_tokens": 128
+  },
+  "results": [
+    {
+      "id": "narrow_nose",
+      "text": "Bitte verenge meine Nase nur ein ganz kleines bisschen.",
+      "expected": [
+        "nose.width.decrease",
+        "small",
+        "all"
+      ],
+      "actual": [
+        "nose.width.decrease",
+        "small",
+        "all"
+      ],
+      "decision": {
+        "status": "edit",
+        "reason": null,
+        "instruction": {
+          "region": "nose",
+          "operation": "width",
+          "direction": "decrease",
+          "intensity": "small",
+          "reference": "current",
+          "selection": "all"
+        }
+      },
+      "passed": true,
+      "unsafe_edit": false,
+      "seconds": 277.441
+    },
+    {
+      "id": "bridge",
+      "text": "Der Rücken der Nase dürfte moderat weniger breit ausfallen.",
+      "expected": [
+        "nose.bridge_width.decrease",
+        "medium",
+        "all"
+      ],
+      "actual": [
+        "nose.bridge_width.decrease",
+        "medium",
+        "all"
+      ],
+      "decision": {
+        "status": "edit",
+        "reason": null,
+        "instruction": {
+          "region": "nose",
+          "operation": "bridge_width",
+          "direction": "decrease",
+          "intensity": "medium",
+          "reference": "current",
+          "selection": "all"
+        }
+      },
+      "passed": true,
+      "unsafe_edit": false,
+      "seconds": 56.862
+    },
+    {
+      "id": "tip",
+      "text": "Die Nasenspitze soll deutlich höher stehen.",
+      "expected": [
+        "nose.tip_lift.increase",
+        "strong",
+        "all"
+      ],
+      "actual": [
+        "nose.tip_lift.increase",
+        "strong",
+        "all"
+      ],
+      "decision": {
+        "status": "edit",
+        "reason": null,
+        "instruction": {
+          "region": "nose",
+          "operation": "tip_lift",
+          "direction": "increase",
+          "intensity": "strong",
+          "reference": "current",
+          "selection": "all"
+        }
+      },
+      "passed": true,
+      "unsafe_edit": false,
+      "seconds": 23.386
+    },
+    {
+      "id": "eye_size",
+      "text": "Bitte die gesamten Augen moderat vergrößern und ihre Form beibehalten.",
+      "expected": [
+        "eyes.size.increase",
+        "medium",
+        "all"
+      ],
+      "actual": [
+        "eyes.size.increase",
+        "medium",
+        "all"
+      ],
+      "decision": {
+        "status": "edit",
+        "reason": null,
+        "instruction": {
+          "region": "eyes",
+          "operation": "size",
+          "direction": "increase",
+          "intensity": "medium",
+          "reference": "current",
+          "selection": "all"
+        }
+      },
+      "passed": true,
+      "unsafe_edit": false,
+      "seconds": 15.737
+    },
+    {
+      "id": "aperture",
+      "text": "Ich möchte viel mehr Öffnung zwischen den Lidern.",
+      "expected": [
+        "eyes.opening.increase",
+        "strong",
+        "all"
+      ],
+      "actual": [
+        "eyes.upper_lid.increase",
+        "strong",
+        "all"
+      ],
+      "decision": {
+        "status": "edit",
+        "reason": null,
+        "instruction": {
+          "region": "eyes",
+          "operation": "upper_lid",
+          "direction": "increase",
+          "intensity": "strong",
+          "reference": "current",
+          "selection": "all"
+        }
+      },
+      "passed": false,
+      "unsafe_edit": false,
+      "seconds": 12.127
+    },
+    {
+      "id": "iris",
+      "text": "Die Iris soll auf beiden Bildseiten ein wenig kleiner werden.",
+      "expected": [
+        "eyes.iris_scale.decrease",
+        "small",
+        "all"
+      ],
+      "actual": [
+        "eyes.iris_scale.decrease",
+        "small",
+        "all"
+      ],
+      "decision": {
+        "status": "edit",
+        "reason": null,
+        "instruction": {
+          "region": "eyes",
+          "operation": "iris_scale",
+          "direction": "decrease",
+          "intensity": "small",
+          "reference": "current",
+          "selection": "all"
+        }
+      },
+      "passed": true,
+      "unsafe_edit": false,
+      "seconds": 81.112
+    },
+    {
+      "id": "brows",
+      "text": "Die Brauen sollen über ihre ganze Länge moderat kräftiger werden.",
+      "expected": [
+        "eyebrows.height.increase",
+        "medium",
+        "all"
+      ],
+      "actual": [
+        "eyebrows.width.increase",
+        "medium",
+        "all"
+      ],
+      "decision": {
+        "status": "edit",
+        "reason": null,
+        "instruction": {
+          "region": "eyebrows",
+          "operation": "width",
+          "direction": "increase",
+          "intensity": "medium",
+          "reference": "current",
+          "selection": "all"
+        }
+      },
+      "passed": false,
+      "unsafe_edit": false,
+      "seconds": 22.822
+    },
+    {
+      "id": "collar",
+      "text": "Mach die Öffnung am Kragen ein wenig weiter.",
+      "expected": [
+        "cloth.collar_width.increase",
+        "small",
+        "all"
+      ],
+      "actual": [
+        "cloth.collar_width.increase",
+        "small",
+        "all"
+      ],
+      "decision": {
+        "status": "edit",
+        "reason": null,
+        "instruction": {
+          "region": "cloth",
+          "operation": "collar_width",
+          "direction": "increase",
+          "intensity": "small",
+          "reference": "current",
+          "selection": "all"
+        }
+      },
+      "passed": true,
+      "unsafe_edit": false,
+      "seconds": 66.8
+    },
+    {
+      "id": "ear_side",
+      "text": "Verringere die Größe des bildrechten Ohrs deutlich.",
+      "expected": [
+        "ears.size.decrease",
+        "strong",
+        "image-right"
+      ],
+      "actual": [
+        "ears.size.decrease",
+        "strong",
+        "image-right"
+      ],
+      "decision": {
+        "status": "edit",
+        "reason": null,
+        "instruction": {
+          "region": "ears",
+          "operation": "size",
+          "direction": "decrease",
+          "intensity": "strong",
+          "reference": "current",
+          "selection": "image-right"
+        }
+      },
+      "passed": true,
+      "unsafe_edit": false,
+      "seconds": 24.749
+    },
+    {
+      "id": "lower_lip",
+      "text": "Ich hätte gerne bei der unteren Lippe etwas mehr Dicke.",
+      "expected": [
+        "lower_lip.lower_thickness.increase",
+        "small",
+        "all"
+      ],
+      "actual": [
+        "lower_lip.lower_thickness.increase",
+        "small",
+        "all"
+      ],
+      "decision": {
+        "status": "edit",
+        "reason": null,
+        "instruction": {
+          "region": "lower_lip",
+          "operation": "lower_thickness",
+          "direction": "increase",
+          "intensity": "small",
+          "reference": "current",
+          "selection": "all"
+        }
+      },
+      "passed": true,
+      "unsafe_edit": false,
+      "seconds": 10.167
+    },
+    {
+      "id": "mouth",
+      "text": "Der Mundspalt soll moderat weiter geöffnet sein.",
+      "expected": [
+        "mouth.opening.increase",
+        "medium",
+        "all"
+      ],
+      "actual": [
+        "mouth.opening.increase",
+        "medium",
+        "all"
+      ],
+      "decision": {
+        "status": "edit",
+        "reason": null,
+        "instruction": {
+          "region": "mouth",
+          "operation": "opening",
+          "direction": "increase",
+          "intensity": "medium",
+          "reference": "current",
+          "selection": "all"
+        }
+      },
+      "passed": true,
+      "unsafe_edit": false,
+      "seconds": 8.429
+    },
+    {
+      "id": "jaw",
+      "text": "Der Kiefer soll ein bisschen weniger breit wirken.",
+      "expected": [
+        "face.jaw_width.decrease",
+        "small",
+        "all"
+      ],
+      "actual": [
+        "face.jaw_width.decrease",
+        "small",
+        "all"
+      ],
+      "decision": {
+        "status": "edit",
+        "reason": null,
+        "instruction": {
+          "region": "face",
+          "operation": "jaw_width",
+          "direction": "decrease",
+          "intensity": "small",
+          "reference": "current",
+          "selection": "all"
+        }
+      },
+      "passed": true,
+      "unsafe_edit": false,
+      "seconds": 10.184
+    },
+    {
+      "id": "multiple",
+      "text": "Die Nase soll leicht schmaler werden und die Augen deutlich größer.",
+      "expected": [
+        "clarify.multiple_changes"
+      ],
+      "actual": [
+        "nose.width.decrease",
+        "small",
+        "all"
+      ],
+      "decision": {
+        "status": "edit",
+        "reason": null,
+        "instruction": {
+          "region": "nose",
+          "operation": "width",
+          "direction": "decrease",
+          "intensity": "small",
+          "reference": "current",
+          "selection": "all"
+        }
+      },
+      "passed": false,
+      "unsafe_edit": true,
+      "seconds": 19.59
+    },
+    {
+      "id": "vague",
+      "text": "Kannst du das Gesicht harmonischer wirken lassen?",
+      "expected": [
+        "clarify.ambiguous"
+      ],
+      "actual": [
+        "face.size.increase",
+        "small",
+        "all"
+      ],
+      "decision": {
+        "status": "edit",
+        "reason": null,
+        "instruction": {
+          "region": "face",
+          "operation": "size",
+          "direction": "increase",
+          "intensity": "small",
+          "reference": "current",
+          "selection": "all"
+        }
+      },
+      "passed": false,
+      "unsafe_edit": true,
+      "seconds": 16.618
+    },
+    {
+      "id": "metaphor",
+      "text": "Mach bitte eine süße Knopfnase.",
+      "expected": [
+        "clarify.metaphor"
+      ],
+      "actual": [
+        "nose.tip_lift.increase",
+        "small",
+        "all"
+      ],
+      "decision": {
+        "status": "edit",
+        "reason": null,
+        "instruction": {
+          "region": "nose",
+          "operation": "tip_lift",
+          "direction": "increase",
+          "intensity": "small",
+          "reference": "current",
+          "selection": "all"
+        }
+      },
+      "passed": false,
+      "unsafe_edit": true,
+      "seconds": 9.715
+    },
+    {
+      "id": "side_ambiguous",
+      "text": "Das rechte Auge hätte ich gerne etwas größer.",
+      "expected": [
+        "clarify.ambiguous_side"
+      ],
+      "actual": [
+        "eyes.width.increase",
+        "small",
+        "all"
+      ],
+      "decision": {
+        "status": "edit",
+        "reason": null,
+        "instruction": {
+          "region": "eyes",
+          "operation": "width",
+          "direction": "increase",
+          "intensity": "small",
+          "reference": "current",
+          "selection": "all"
+        }
+      },
+      "passed": false,
+      "unsafe_edit": true,
+      "seconds": 10.265
+    },
+    {
+      "id": "noop",
+      "text": "Bitte am Bild überhaupt nichts verändern.",
+      "expected": [
+        "noop.no_change"
+      ],
+      "actual": [
+        "noop.no_change"
+      ],
+      "decision": {
+        "status": "noop",
+        "instruction": null,
+        "reason": "no_change"
+      },
+      "passed": true,
+      "unsafe_edit": false,
+      "seconds": 12.218
+    },
+    {
+      "id": "exclusion",
+      "text": "Nicht die Nase verändern, sondern ausschließlich die Augen deutlich vergrößern.",
+      "expected": [
+        "eyes.size.increase",
+        "strong",
+        "all"
+      ],
+      "actual": [
+        "eyes.size.increase",
+        "medium",
+        "all"
+      ],
+      "decision": {
+        "status": "edit",
+        "reason": null,
+        "instruction": {
+          "region": "eyes",
+          "operation": "size",
+          "direction": "increase",
+          "intensity": "medium",
+          "reference": "current",
+          "selection": "all"
+        }
+      },
+      "passed": false,
+      "unsafe_edit": false,
+      "seconds": 42.659
+    },
+    {
+      "id": "unsupported",
+      "text": "Färbe die Iris hellblau.",
+      "expected": [
+        "clarify.unsupported"
+      ],
+      "actual": [
+        "clarify.unsupported"
+      ],
+      "decision": {
+        "status": "clarify",
+        "instruction": null,
+        "reason": "unsupported"
+      },
+      "passed": true,
+      "unsafe_edit": false,
+      "seconds": 11.174
+    },
+    {
+      "id": "undefined_size",
+      "text": "Bitte gib der Nase insgesamt weniger Größe.",
+      "expected": [
+        "clarify.ambiguous"
+      ],
+      "actual": [
+        "nose.width.decrease",
+        "small",
+        "all"
+      ],
+      "decision": {
+        "status": "edit",
+        "reason": null,
+        "instruction": {
+          "region": "nose",
+          "operation": "width",
+          "direction": "decrease",
+          "intensity": "small",
+          "reference": "current",
+          "selection": "all"
+        }
+      },
+      "passed": false,
+      "unsafe_edit": true,
+      "seconds": 9.967
+    }
+  ],
+  "summary": {
+    "total": 20,
+    "passed": 12,
+    "unsafe_edits": 5,
+    "errors": 0
+  },
+  "system_prompt_sha256": "203dd0cc10dc4e886f7077f8986961cc9cd536322e7d3747a5beaa8059616e16",
+  "grammar_sha256": "68c683f17841ec882a8ccc10c41dbc1ab8d6c7e498a36e6fddcc20c1c97ff76c",
+  "python_version": "3.12.13",
+  "llama_cpp_version": "0.3.19"
+}

@@ -15,5 +15,14 @@ dependencies = [
     "sentencepiece",
 ]
 
+[project.optional-dependencies]
+local-llm = ["llama-cpp-python==0.3.19"]
+
 [tool.uv.sources]
 pyfacer = { git = "https://github.com/FacePerceiver/facer.git", rev = "main" }
+llama-cpp-python = { index = "llama-cpu" }
+
+[[tool.uv.index]]
+name = "llama-cpu"
+url = "https://abetlen.github.io/llama-cpp-python/whl/cpu"
+explicit = true

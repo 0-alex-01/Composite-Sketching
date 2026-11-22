@@ -1,5 +1,13 @@
 # Composite-Sketching
 
+## Textanweisungen mit LLM und Warping
+
+Die [LLM-Anbindung](src/llm_edit/README.md) übersetzt deutsche Änderungswünsche
+mit einem lokal ausgeführten Qwen-Modell in validierte Warping-Anweisungen.
+Einzelne Regler unterstützen leicht, mittel und stark; Bild und bildgebundene
+Landmarken werden lokal verarbeitet.
+Einrichtung, Startbefehle, Modellwahl und der genaue Teststand stehen in der Anleitung.
+
 ## Automatische Landmarken und Warping
 
 MediaPipe-Erkennung, Kontrollansicht und Export für die vorhandenen Warping-Editoren
