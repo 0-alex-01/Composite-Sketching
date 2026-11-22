@@ -18,6 +18,10 @@ class LipParameters(NumericParameters):
     tilt_deg: float = 0.
     shift_x: float = 0.
     shift_y: float = 0.
+    upper_center_fullness: float = 1.
+    lower_center_fullness: float = 1.
+    left_fullness: float = 1.
+    right_fullness: float = 1.
     CONTROLS: ClassVar = (
         Control('width', 'Mundbreite', .65, 1.4),
         Control('upper_thickness', 'Oberlippen-Dicke', .5, 1.65),
@@ -29,4 +33,8 @@ class LipParameters(NumericParameters):
         Control('left_lift', 'Bildlinker Mundwinkel', -.08, .08),
         Control('right_lift', 'Bildrechter Mundwinkel', -.08, .08),
         Control('tilt_deg', 'Drehung (Grad)', -15, 15),
-        Control('shift_x', 'X (px)', -.2, .2, 'px'), Control('shift_y', 'Y (px)', -.2, .2, 'px'))
+        Control('shift_x', 'X (px)', -.2, .2, 'px'), Control('shift_y', 'Y (px)', -.2, .2, 'px'),
+        Control('upper_center_fullness', 'Fülle Oberlippe Mitte', .8, 1.2),
+        Control('lower_center_fullness', 'Fülle Unterlippe Mitte', .8, 1.2),
+        Control('left_fullness', 'Lippenfülle bildlinks', .8, 1.2),
+        Control('right_fullness', 'Lippenfülle bildrechts', .8, 1.2))

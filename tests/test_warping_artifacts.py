@@ -42,7 +42,7 @@ class ArtifactTests(unittest.TestCase):
             self.assertEqual({p.parent.name for p in saved}, {'tilt_+0_deg', 'tilt_+3_deg'})
             for path in saved:
                 self.assertEqual({p.name for p in path.parent.iterdir()},
-                                 {'result.png', 'comparison.png', 'edit.json', 'run.json'})
+                                 {'original.png', 'result.png', 'comparison.png', 'edit.json', 'run.json'})
             command = ['editor', '--image', str(root/'input.png'), '--edit', str(saved[1]),
                        '--diagnostics', '--output', str(root/'replay')]
             with patch.object(sys, 'argv', command), contextlib.redirect_stdout(io.StringIO()):

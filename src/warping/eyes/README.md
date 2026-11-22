@@ -173,7 +173,8 @@ helfen, sind keine vollständige semantische Pixelsperre.
 ## Begrenzungen und Ausgaben
 
 Zu starke Stauchung, Dehnung, ungültige Konturen oder Abtastung außerhalb des
-Bildes reduzieren die gemeinsame Stärke schrittweise. Unter 10% wird abgebrochen.
+Bildes begrenzen die Stärke. Sie wird pro Auge verfeinert, wobei stets das gesamte
+gemeinsame Feld geprüft wird. Unter 10% in einem Auge wird abgebrochen.
 `--strict` lehnt jede erforderliche Abschwächung ab. Beide Augen werden gemeinsam
 begrenzt. `effective_geometry` enthält die tatsächlich verwendeten Konturen;
 `measured_tilt_change_deg` nennt die daraus gemessene Winkeländerung.
@@ -216,3 +217,23 @@ weiteren Varianten lassen sich ohne Interaktion berechnen.
 .venv/Scripts/python.exe -m unittest discover -s tests -p test_warping.py -v
 .venv/Scripts/python.exe -m unittest discover -s tests -p test_eye_preview.py -v
 ```
+
+## Gemeinsame Augengröße
+
+`--size 1.1` vergrößert die gesamte Lidkontur um den Mittelpunkt zwischen den
+Augenwinkeln: Breite und Öffnung werden gemeinsam skaliert. Neutral 1,
+Bereich 0.8–1.25. Der Regler ist auch in der Vorschau vorhanden.
+`width` und `opening` bleiben zusätzlich getrennt steuerbar und multiplizieren
+sich mit `size`. Irisgröße bleibt ein eigener Regler (`iris_scale`);
+bei `follow` wird die Irisposition entsprechend mitgeführt, bei `fixed` geschützt.
+Der freie Vorschaumodus kann auch die Iristextur verformen.
+Originalbild und absolute Bild-/JSON-Pfade werden nun immer gespeichert/ausgegeben.
+
+Nach den ersten Bildtests zeigt die Vorschau zusätzlich die angeforderte Kontur
+orange und die erreichte Kontur magenta. Ziel-/Ergebnismaße und die Stärke je Auge
+machen eine Begrenzung sichtbar. `motion_scale` in `run.json` fasst nur die kleinste
+regionale Stärke zusammen; die einzelnen Werte stehen unter `region_motion_scales`.
+Die Iris-/Blickvorgaben bleiben verbindlich und können große Lidänderungen weiter
+begrenzen. Die freie Formvariante darf Iris und Pupille verformen und ist kein
+gleichwertiger Ersatz für eine natürliche Lidänderung mit runder Iris.
+Bildbefunde: [Kombinierte Änderungen](../KOMBINIERTE_AENDERUNGEN.md).

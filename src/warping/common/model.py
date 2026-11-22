@@ -1,5 +1,6 @@
 """Feature-independent parameter and landmark contracts."""
 from dataclasses import asdict, dataclass, fields
+from typing import ClassVar
 import math
 import numpy as np
 
@@ -27,6 +28,29 @@ class NumericParameters:
 
     def to_dict(self):
         return asdict(self)
+
+
+@dataclass(frozen=True)
+class SpatialParameters(NumericParameters):
+    """Conservative common controls; translations are image pixels."""
+    size: float = 1.
+    width: float = 1.
+    height: float = 1.
+    tilt_deg: float = 0.
+    shift_x: float = 0.
+    shift_y: float = 0.
+    CONTROLS: ClassVar = (
+        Control('size', 'Gesamtgröße', .8, 1.2),
+        Control('width', 'Breite', .75, 1.25),
+        Control('height', 'Höhe', .75, 1.25),
+        Control('tilt_deg', 'Drehung (Grad)', -12, 12),
+        Control('shift_x', 'X (px)', -.15, .15, 'px'),
+        Control('shift_y', 'Y (px)', -.15, .15, 'px'))
+
+
+def scale_shape(source, p):
+    center = (source.min(axis=0)+source.max(axis=0))/2
+    return center+(source-center)*[p.size*p.width, p.size*p.height]
 
 
 @dataclass(frozen=True)
@@ -62,14 +86,41 @@ def validate_region(region, spec, size):
     if span.min() < 4 or span.max() < 12:
         raise ValueError('Markierte Region ist zu klein oder flach.')
     outline = points[list(spec.outline)]
-    if abs(polygon_area(outline)) < 8 or self_intersects(outline):
+    if (abs(polygon_area(outline)) < 8 or self_intersects(outline)
+            or (np.linalg.norm(outline-np.roll(outline, 1, axis=0), axis=1) < 1e-4).any()):
         raise ValueError('Kontur kreuzt sich oder hat falsche Punktreihenfolge.')
     if spec.key == 'nose':
         if not (points[6, 0] < points[7, 0] and points[0, 1] < points[4, 1] < points[10, 1]):
             raise ValueError('Nasenwurzel, Spitze, Unterkante oder Bildseiten vertauscht.')
-    elif spec.key == 'lips':
+    elif spec.key in ('lips', 'upper_lip', 'lower_lip', 'mouth'):
         if points[0, 0] >= points[6, 0] or points[10, 1] > points[11, 1]+1:
             raise ValueError('Lippenwinkel oder innere Ober-/Unterlippe vertauscht.')
+    elif spec.key == 'neck':
+        if not (points[0, 0] < points[6, 0] and points[2, 0] < points[4, 0]
+                and points[7, 1] < points[3, 1]):
+            raise ValueError('Hals: obere/untere Grenze oder Bildseiten vertauscht.')
+    elif spec.key == 'face':
+        if not (points[0, 1] < points[6, 1]
+                and all(points[a, 0] < points[b, 0] for a, b in [(1, 11), (2, 10), (3, 9), (4, 8), (5, 7)])):
+            raise ValueError('Gesicht: Kontur von Haaransatz über bildlinke Seite zum Kinn und rechts zurück markieren.')
+    elif spec.key == 'hair':
+        if not (points[0, 0] < points[6, 0] and points[11, 0] < points[7, 0]
+                and points[3, 1] < points[9, 1]):
+            raise ValueError('Haare: Außenkontur und Haaransatz oder Bildseiten vertauscht.')
+    elif spec.key == 'cloth':
+        if not (points[0, 0] < points[4, 0] and points[7, 0] < points[5, 0]
+                and points[6, 1] < points[2, 1]):
+            raise ValueError('Kragen: äußere/innere Kontur oder Bildseiten vertauscht.')
+    elif spec.key == 'eyebrows':
+        inner, outer = (points[0]+points[7])/2, (points[3]+points[4])/2
+        axis = outer-inner
+        if np.linalg.norm(axis) < 12:
+            raise ValueError('Braue: inneren und äußeren Ansatz getrennt markieren.')
+        up = np.array([axis[1], -axis[0]])
+        if up[1] > 0:
+            up = -up
+        if any((points[a]-points[b])@up <= 0 for a, b in [(0, 7), (1, 6), (2, 5), (3, 4)]):
+            raise ValueError('Braue: obere und untere Konturpunkte vertauscht.')
     scale = float(region.get('support_scale', 1.))
     if not np.isfinite(scale) or not .75 <= scale <= 1.8:
         raise ValueError('support_scale muss zwischen 0.75 und 1.8 liegen.')
@@ -77,6 +128,9 @@ def validate_region(region, spec, size):
     if fixed.size and (fixed.ndim != 2 or fixed.shape[1] != 2 or not np.isfinite(fixed).all()
                        or (fixed < 0).any() or (fixed >= np.asarray(size)).any()):
         raise ValueError('Ungültige Fixpunkte.')
+    if region.get('protected_polygons'):
+        from ..background.protection import validate_polygons
+        validate_polygons(region['protected_polygons'], size)
     return points
 
 

@@ -23,9 +23,10 @@ class EyeParameters:
     gaze_x: float = 0.
     gaze_y: float = 0.
     iris_mode: str = 'follow'
+    size: float = 1.
 
     def __post_init__(self):
-        limits = {'tilt_deg': (-25, 25), 'width': (.6, 1.5), 'opening': (.4, 1.7),
+        limits = {'tilt_deg': (-25, 25), 'size': (.8, 1.25), 'width': (.6, 1.5), 'opening': (.4, 1.7),
                   'upper_lid': (.4, 1.7), 'lower_lid': (.4, 1.7),
                   'upper_curve': (-.12, .12), 'lower_curve': (-.12, .12),
                   'inner_lift': (-.2, .2), 'outer_lift': (-.2, .2),
@@ -57,4 +58,5 @@ PRESETS = {
     'more-open': {'opening': 1.2}, 'squint': {'opening': .75},
     'upper-lid-lift': {'upper_lid': 1.25}, 'lower-lid-lift': {'lower_lid': .75},
     'rounder': {'width': .95, 'opening': 1.2},
+    'larger': {'size': 1.1}, 'smaller': {'size': .9},
 }

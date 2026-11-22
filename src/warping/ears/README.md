@@ -67,3 +67,12 @@ Galerien werden pro Ohr gespeichert:
 ```
 
 Details zu Rezepten, Begrenzungen und Nachbarregionen: [gemeinsame Anleitung](../README.md).
+
+## Zusätzliche Konturregler
+
+`upper_height` skaliert den vertikalen Abstand der beiden oberen Randpunkte zur
+Ohrmitte (0.8–1.2, neutral 1). `lobe_shift` verschiebt die Läppchenpunkte seitlich
+(−0.08 bis 0.08 der ursprünglichen Ohrbreite, neutral 0); positiv zeigt auf beiden
+Bildseiten vom Kopf weg. CLI: `--upper-height 1.1 --lobe-shift 0.03`.
+Keine zusätzlichen Klicks nötig. Keine Änderung der Topologie des Läppchenansatzes.
+Originalbild und absolute Bild-/JSON-Pfade werden nun immer gespeichert/ausgegeben.

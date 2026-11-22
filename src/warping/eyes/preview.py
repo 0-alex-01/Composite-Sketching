@@ -21,7 +21,11 @@ def overlay(image, eyes, metrics=None):
         for x, y in eye.get('fixed_points', []):
             draw.rectangle((x-1, y-1, x+1, y+1), fill='yellow')
         if metrics and name in metrics['effective_geometry']:
-            target = [tuple(p) for p in metrics['effective_geometry'][name]['target_contour']]
+            actual = metrics['effective_geometry'][name]
+            if actual.get('motion_scale', 1.) < .999:
+                requested = [tuple(p) for p in actual['requested_target_contour']]
+                draw.line(requested+[requested[0]], fill='orange', width=2)
+            target = [tuple(p) for p in actual['target_contour']]
             draw.line(target+[target[0]], fill='magenta', width=2)
             for a, b in zip(points, target):
                 draw.line((a, b), fill='red', width=1)
@@ -48,27 +52,30 @@ def tune(image, eyes, edits, *, auto_limit=True, initial_iris_mode=None):
     current = {name: replace(p, iris_mode=mode) for name, p in edits.items()}
     fig, axes = plt.subplots(1, 3, figsize=(18, 10))
     fig.subplots_adjust(top=.93, bottom=.58, wspace=.08)
+    fig.suptitle('Größe und Öffnungsfaktoren multiplizieren sich. Lidhebung: positiv nach oben. '
+                 'Irisschutz kann die Lidöffnung begrenzen.', fontsize=10)
     box = eye_box(eyes, image.size)
     for ax in axes:
         ax.set_xlim(box[0], box[2]); ax.set_ylim(box[3], box[1])
         ax.set_xticks([]); ax.set_yticks([])
     axes[0].imshow(image); axes[0].set_title('Original – unverändert')
     geometry_artist = axes[1].imshow(overlay(image, eyes))
-    axes[1].set_title('Geometrie: Cyan vorher / Magenta nachher')
+    axes[1].set_title('Geometrie: Cyan vorher / Magenta Ergebnis\nOrange: angefordert, falls begrenzt')
     artist = axes[2].imshow(image)
     names = list(edits); active = names[0]
     first_width = min(np.linalg.norm(np.asarray(eyes[n]['contour'])[4]-np.asarray(eyes[n]['contour'])[0]) for n in names)
     gaze_limit = min(eyes[n]['iris_radius'] for n in names)*.3
     specifications = [
         ('tilt_deg', 'Neigung (Grad)', -20, 20), ('width', 'Breite', .65, 1.4),
-        ('opening', 'Öffnung', .5, 1.5), ('upper_lid', 'Oberlid', .5, 1.5),
-        ('lower_lid', 'Unterlid', .5, 1.5), ('upper_curve', 'Oberlid-Kurve', -.08, .08),
-        ('lower_curve', 'Unterlid-Kurve', -.08, .08), ('inner_lift', 'Innenwinkel', -.12, .12),
+        ('opening', 'Öffnung gesamt', .5, 1.5), ('upper_lid', 'Öffnung oben', .5, 1.5),
+        ('lower_lid', 'Öffnung unten', .5, 1.5), ('upper_curve', 'Oberlid heben', -.08, .08),
+        ('lower_curve', 'Unterlid heben', -.08, .08), ('inner_lift', 'Innenwinkel', -.12, .12),
         ('outer_lift', 'Außenwinkel', -.12, .12), ('shift_x', 'X (px)', -first_width*.25, first_width*.25),
         ('shift_y', 'Y (px)', -first_width*.25, first_width*.25),
         ('spacing', 'Abstand (px/Auge)', -first_width*.2, first_width*.2),
         ('iris_scale', 'Irisgröße', .8, 1.2), ('gaze_x', 'Blick X (px)', -gaze_limit, gaze_limit),
-        ('gaze_y', 'Blick Y (px)', -gaze_limit, gaze_limit)]
+        ('gaze_y', 'Blick Y (px)', -gaze_limit, gaze_limit),
+        ('size', 'Augengröße', .8, 1.25)]
     sliders = {}
     state = {'active': active, 'loading': False, 'accepted': False, 'valid': False,
              'pending': False, 'last_key': None}
@@ -103,13 +110,14 @@ def tune(image, eyes, edits, *, auto_limit=True, initial_iris_mode=None):
             artist.set_data(result)
             geometry_artist.set_data(overlay(image, eyes, metrics))
             effective = metrics['effective_geometry'][state['active']]
-            scale = metrics['motion_scale']
-            axes[2].set_title(f'Ergebnis: Breite {effective["measured_width_ratio"]:.2f}×, '
-                              f'Öffnung {effective["measured_opening_ratio"]:.2f}×\n'
+            scale = effective.get('motion_scale', metrics['motion_scale'])
+            axes[2].set_title(f'Ziel → Ergebnis: Breite {effective["requested_width_ratio"]:.2f} → {effective["measured_width_ratio"]:.2f}×\n'
+                              f'Öffnung {effective["requested_opening_ratio"]:.2f} → {effective["measured_opening_ratio"]:.2f}×\n'
                               f'Neigung {effective["measured_tilt_change_deg"]:+.1f}° – Stärke {scale*100:.0f}%')
             elapsed = (time.perf_counter()-start)*1000
-            message = 'Angewandt' if scale >= .999 else 'Begrenzt: Iris-Modus, Reichweite oder Stärke prüfen'
-            status.set_text(f'{message} | Iris: {current[state["active"]].iris_mode} | {elapsed:.0f} ms')
+            message = 'Angewandt' if scale >= .999 else 'Begrenzt: Orange zeigt die nicht erreichte Zielkontur'
+            sides = ', '.join(f'{n}: {s*100:.0f}%' for n, s in metrics.get('region_motion_scales', {}).items())
+            status.set_text(f'{message} | {sides} | Iris: {current[state["active"]].iris_mode} | {elapsed:.0f} ms')
             status.set_color('black' if scale >= .999 else 'darkorange')
             state['valid'] = True; state['last_key'] = key
         except ValueError as error:

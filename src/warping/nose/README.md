@@ -62,3 +62,15 @@ Vergleichsgalerie ohne erneute Markierungen:
 Galerien starten jede Variante neutral plus Preset. `--preset` setzt ebenfalls
 die Ausgangsparameter neu; zusätzliche Einzelparameter überschreiben es.
 Details zu Rezepten, Begrenzungen und Nachbarregionen: [gemeinsame Anleitung](../README.md).
+
+## Zusätzliche manuelle Regler
+
+`left_alar_width` und `right_alar_width` skalieren den Abstand der jeweiligen
+Flügel-/Nasenlochpunkte zur Nasenmitte unabhängig (0.8–1.2, neutral 1).
+`left_alar_lift` und `right_alar_lift` heben diese Punkte unabhängig an
+(−0.06 bis 0.06 der ursprünglichen Nasenhöhe, neutral 0).
+`tip_shift` verschiebt die drei Spitzenpunkte seitlich
+(−0.08 bis 0.08 der ursprünglichen Nasenbreite, positiv nach rechts, neutral 0).
+Links/rechts meint hier immer die Bildseite. Keine zusätzlichen Klicks nötig.
+CLI-Flags verwenden Bindestriche, zum Beispiel `--left-alar-width 1.1`.
+Originalbild und absolute Bild-/JSON-Pfade werden nun immer gespeichert/ausgegeben.

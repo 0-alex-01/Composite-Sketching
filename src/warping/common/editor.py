@@ -28,11 +28,13 @@ def read_json(path):
 def save_run(folder, image_path, image, regions, edits, result, mask, metrics, spec, custom, diagnostics=False):
     folder.mkdir(parents=True, exist_ok=False)
     result.save(folder/'result.png')
+    image.save(folder/'original.png')
     if diagnostics:
-        image.save(folder/'original.png')
         mask.save(folder/'edit_mask.png')
         overlay(image, regions, spec, metrics).save(folder/'geometry.png')
-    recipe = {'schema_version': 1, 'feature': spec.key, 'image': str(image_path.resolve()),
+    recipe = {'schema_version': 1, 'solver_version': metrics['solver_version'],
+              'geometry_model': 'brow_centerline_v2' if spec.key == 'eyebrows' else spec.key,
+              'feature': spec.key, 'image': str(image_path.resolve()),
               'image_size': list(image.size), 'image_sha256': fingerprint(image), 'regions': regions,
               'edits': {name: p.to_dict() for name, p in edits.items()}, 'target_points': custom}
     (folder/'edit.json').write_text(json.dumps(recipe, indent=2, allow_nan=False), encoding='utf-8')
@@ -49,7 +51,7 @@ def save_run(folder, image_path, image, regions, edits, result, mask, metrics, s
             pictures = [p.resize((p.width*2, p.height*2), Image.Resampling.NEAREST) for p in pictures]
         w, h = pictures[0].size
         panel = Image.new('RGB', (w*3, h+28), 'white'); draw = ImageDraw.Draw(panel)
-        for index, (label, picture) in enumerate(zip(['Original', f'Ergebnis ({metrics["motion_scale"]*100:.1f}%)', 'Differenz x4'], pictures)):
+        for index, (label, picture) in enumerate(zip(['Original', f'Ergebnis (min. {metrics["motion_scale"]*100:.1f}%)', 'Differenz x4'], pictures)):
             draw.text((index*w+6, 7), label, fill='black'); panel.paste(picture, (index*w, 28))
         panel.save(folder/f'{name}.png')
     # Ears also receive one close-up per side, so a full-face crop does not hide changes.
@@ -69,9 +71,9 @@ def run(spec):
     parser = argparse.ArgumentParser(description=f'{spec.title}: lokales Warping mit Live-Reglern.')
     parser.add_argument('--image', type=Path, required=True)
     source = parser.add_mutually_exclusive_group(required=True)
-    source.add_argument('--select', nargs='?', const='all', help='Einmal manuell markieren; Ohren: image-left/image-right/both')
+    source.add_argument('--select', nargs='?', const='all', help='Einmal manuell markieren; gepaarte Merkmale: image-left/image-right/both')
     source.add_argument('--edit', type=Path, help='Gespeichertes Rezept mit demselben Original laden')
-    parser.add_argument('--regions', help='Auswahl aus gespeicherter Annotation; Ohren: image-left/image-right/both')
+    parser.add_argument('--regions', help='Auswahl aus gespeicherter Annotation; gepaarte Merkmale: image-left/image-right/both')
     parser.add_argument('--preset', choices=list(spec.presets))
     parser.add_argument('--compare-presets', nargs='+', choices=list(spec.presets))
     parser.add_argument('--per-region', type=Path, help='JSON: Regionsname -> Parameterüberschreibungen')
@@ -80,8 +82,13 @@ def run(spec):
     parser.add_argument('--strict', action='store_true', help='Begrenzte Änderungen ablehnen')
     parser.add_argument('--output', type=Path, help='Eigener Ausgabeordner; Standard: lokal nach Branch getrennt')
     parser.add_argument('--diagnostics', action='store_true', help='Zusatzbilder mit Maske, Geometrie und Detailansichten speichern')
+    parser.add_argument('--protect', type=int, default=0, metavar='ANZAHL', help='Zusätzliche Schutzpolygone manuell markieren')
+    parser.add_argument('--protection', type=Path, help='Bildgebundene protection.json aus background.editor')
     for item in fields(spec.parameter_type):
-        parser.add_argument('--'+item.name.replace('_', '-'), type=float)
+        control = next(c for c in spec.parameter_type.CONTROLS if c.name == item.name)
+        unit = 'Pixel, maximal 40%% der Merkmalsgröße' if control.unit == 'px' else f'{control.low} bis {control.high}'
+        parser.add_argument('--'+item.name.replace('_', '-'), type=float,
+                            help=f'{control.label}; neutral {item.default}; {unit}')
     args = parser.parse_args()
     try:
         with Image.open(args.image) as opened:
@@ -100,6 +107,18 @@ def run(spec):
             if name not in spec.names('all'):
                 raise ValueError('Unbekannter Regionsname im Rezept.')
             validate_region(region, spec, image.size)
+        if args.protect < 0:
+            raise ValueError('--protect muss mindestens 0 sein.')
+        polygons = []
+        if args.protection:
+            from ..background.protection import load_protection
+            polygons.extend(load_protection(args.protection, image))
+        if args.protect:
+            from ..background.protection import select_polygons
+            polygons.extend(select_polygons(image, args.protect))
+        if polygons:
+            first = next(iter(regions))
+            regions[first]['protected_polygons'] = list(regions[first].get('protected_polygons', []))+polygons
         names = spec.names(args.regions) if args.regions else list(stored or regions)
         if not set(names) <= set(regions):
             raise ValueError('Ausgewählte Region ist nicht annotiert.')
@@ -135,7 +154,13 @@ def run(spec):
         for label, params, result, mask, metrics in computed:
             folder = root/label if args.compare_presets else root
             save_run(folder, args.image, image, regions, params, result, mask, metrics, spec, custom, diagnostics=args.diagnostics)
-            print(f'{folder}: angewandte Stärke {metrics["motion_scale"]*100:.1f}%')
+            print(f'{folder}: kleinste angewandte Stärke {metrics["motion_scale"]*100:.1f}%')
+            for name, actual in metrics['effective_geometry'].items():
+                print(f'  {name}: Stärke {actual["motion_scale"]*100:.1f}%, '
+                      f'Breite {actual["requested_width_ratio"]:.2f} -> {actual["width_ratio"]:.2f}, '
+                      f'Höhe {actual["requested_height_ratio"]:.2f} -> {actual["height_ratio"]:.2f}')
+            for filename in ('original.png', 'result.png', 'edit.json', 'run.json'):
+                print(f'{filename}: {(folder/filename).resolve()}')
         if args.compare_presets:
             # One gallery per region keeps ears individually large enough to inspect.
             for name, region in regions.items():

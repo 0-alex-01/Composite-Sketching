@@ -74,7 +74,7 @@ class FeatureEditorTests(unittest.TestCase):
                     replay = next((root/(spec.key+'_replay')).rglob('result.png'))
                     np.testing.assert_array_equal(first, np.asarray(Image.open(replay)))
                     self.assertEqual({p.name for p in saved.parent.iterdir()},
-                                     {'result.png', 'comparison.png', 'edit.json', 'run.json'})
+                                     {'original.png', 'result.png', 'comparison.png', 'edit.json', 'run.json'})
                     self.assertIn('source', json.loads((saved.parent/'run.json').read_text()))
                     self.assertFalse(np.array_equal(first, np.asarray(self.image)))
 

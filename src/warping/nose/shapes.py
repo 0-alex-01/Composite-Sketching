@@ -19,4 +19,9 @@ def target_shape(region, p, name):
         target[indices, 0] = origin+(target[indices, 0]-origin)*factor
     target[[3, 4, 5], 1] -= p.tip_lift*height
     target[[8, 9], 1] -= p.nostril_lift*height
+    for wing, nostril, factor, lift in [(6, 8, p.left_alar_width, p.left_alar_lift),
+                                        (7, 9, p.right_alar_width, p.right_alar_lift)]:
+        target[[wing, nostril], 0] = center_x+(target[[wing, nostril], 0]-center_x)*factor
+        target[[wing, nostril], 1] -= lift*height
+    target[[3, 4, 5], 0] += p.tip_shift*(source[7, 0]-source[6, 0])
     return finish_transform(source, target, p)

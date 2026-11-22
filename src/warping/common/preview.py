@@ -24,8 +24,16 @@ def overlay(image, regions, spec, metrics=None):
             draw.text((x+3, y+2), str(index), fill='cyan')
         for x, y in region.get('fixed_points', []):
             draw.rectangle((x-1, y-1, x+1, y+1), fill='yellow')
+        for polygon in region.get('protected_polygons', []):
+            boundary = [tuple(p) for p in polygon]
+            draw.line(boundary+[boundary[0]], fill='yellow', width=2)
         if metrics and name in metrics['effective_geometry']:
-            target = [tuple(p) for p in metrics['effective_geometry'][name]['target_points']]
+            actual = metrics['effective_geometry'][name]
+            if actual.get('motion_scale', 1.) < .999:
+                requested = [tuple(p) for p in actual['requested_target_points']]
+                line = [requested[i] for i in spec.outline]
+                draw.line(line+[line[0]], fill='orange', width=2)
+            target = [tuple(p) for p in actual['target_points']]
             line = [target[i] for i in spec.outline]
             draw.line(line+[line[0]], fill='magenta', width=2)
             for a, b in zip(points, target):
@@ -44,18 +52,20 @@ def tune(image, regions, edits, spec, *, auto_limit=True):
         ax.set_xticks([]); ax.set_yticks([])
     axes[0].imshow(image); axes[0].set_title('Original – unverändert')
     geometry_artist = axes[1].imshow(overlay(image, regions, spec))
-    axes[1].set_title('Geometrie: Cyan vorher / Magenta nachher')
+    axes[1].set_title('Geometrie: Cyan vorher / Magenta Ergebnis\nOrange: angefordert, falls begrenzt')
     result_artist = axes[2].imshow(image)
     state = {'active': names[0], 'loading': False, 'pending': False,
              'valid': False, 'accepted': False, 'last_key': None}
     controls = spec.parameter_type.CONTROLS
     characteristic = min(np.ptp(np.asarray(regions[n]['points']), axis=0).max() for n in names)
     sliders = {}
+    rows = max(7, (len(controls)+1)//2)
+    row_step = min(.05, .31/max(1, rows-1))
     for i, control in enumerate(controls):
-        column, row = i//7, i%7
+        column, row = i//rows, i%rows
         factor = characteristic if control.unit == 'px' else 1
         initial = getattr(current[names[0]], control.name)
-        slider = Slider(fig.add_axes([.15+column*.47, .5-row*.05, .28, .023]), control.label,
+        slider = Slider(fig.add_axes([.15+column*.47, .5-row*row_step, .28, min(.023, row_step*.65)]), control.label,
                         min(initial, control.low*factor), max(initial, control.high*factor), valinit=initial)
         sliders[control.name] = slider
     reach = Slider(fig.add_axes([.61, .15, .29, .023]), 'Einflussbereich', .75, 1.8,
@@ -84,10 +94,13 @@ def tune(image, regions, edits, spec, *, auto_limit=True):
             result_artist.set_data(result)
             geometry_artist.set_data(overlay(image, annotations, spec, metrics))
             actual = metrics['effective_geometry'][state['active']]
-            scale = metrics['motion_scale']
-            axes[2].set_title(f'Ergebnis: Breite {actual["width_ratio"]:.2f}×, Höhe {actual["height_ratio"]:.2f}×\n'
+            scale = actual.get('motion_scale', metrics['motion_scale'])
+            axes[2].set_title(f'Ziel → Ergebnis: Breite {actual["requested_width_ratio"]:.2f} → {actual["width_ratio"]:.2f}×\n'
+                              f'Höhe {actual["requested_height_ratio"]:.2f} → {actual["height_ratio"]:.2f}×\n'
                               f'Stärke {scale*100:.0f}% – {actual["mean_landmark_motion_px"]:.1f} px mittlere Bewegung')
-            status.set_text(f'{"Angewandt" if scale >= .999 else "Begrenzt – Markierungen, Stärke oder Einflussbereich prüfen"}'
+            sides = ', '.join(f'{n}: {s*100:.0f}%' for n, s in metrics.get('region_motion_scales', {}).items())
+            status.set_text(f'{"Angewandt" if scale >= .999 else "Begrenzt – Orange zeigt die nicht erreichte Zielkontur"}'
+                            f' | {sides}'
                             f' | {(time.perf_counter()-start)*1000:.0f} ms')
             status.set_color('black' if scale >= .999 else 'darkorange')
             state['valid'] = True; state['last_key'] = key

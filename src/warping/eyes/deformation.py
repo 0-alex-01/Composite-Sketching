@@ -9,6 +9,7 @@ from ..common.numerics import kernel, resample, smootherstep
 
 
 from ..common.geometry import polygon_distance
+from ..common.limiting import fit_strengths, support_radii, stationary_ring
 
 
 def warp_eyes(image, eyes, edits, *, target_contours=None, auto_limit=True):
@@ -42,6 +43,7 @@ def warp_eyes(image, eyes, edits, *, target_contours=None, auto_limit=True):
         aperture_height = np.ptp(source[:, 1])
         support_scale = eye.get('support_scale', 1.)
         radii = np.array([length*1.1, max(length*.7, aperture_height*1.8)])*support_scale
+        radii = support_radii(source, target, center, radii)
         supports.append((center, radii))
         descriptions[name] = (source, target, np.asarray(eye['iris_center'], dtype=float),
                               iris_target, iris_scale, p.iris_mode)
@@ -68,9 +70,10 @@ def warp_eyes(image, eyes, edits, *, target_contours=None, auto_limit=True):
 
     grid_envelope = envelope(x, y)
 
-    def build(strength):
+    def build(scales):
         controls, desired, details, effective = [], [], [], {}
         for name, (source, target, iris, iris_target, iris_scale, mode) in descriptions.items():
+            strength = scales[name]
             target = source+(target-source)*strength
             iris_target = iris+(iris_target-iris)*strength
             iris_scale = 1+(iris_scale-1)*strength
@@ -94,7 +97,16 @@ def warp_eyes(image, eyes, edits, *, target_contours=None, auto_limit=True):
             normal = np.array([new_axis[1], -new_axis[0]])/np.linalg.norm(new_axis)
             source_height = np.ptp(source@up)
             opening_ratio = float(np.ptp(target@normal)/source_height)
-            effective[name] = {'target_contour': target.tolist(), 'iris_center': iris_target.tolist(),
+            requested = descriptions[name][1]
+            requested_axis = requested[4]-requested[0]
+            requested_length = np.linalg.norm(requested_axis)
+            requested_normal = (np.array([requested_axis[1], -requested_axis[0]])/requested_length
+                                if requested_length > 1e-9 else up)
+            effective[name] = {'target_contour': target.tolist(), 'requested_target_contour': requested.tolist(),
+                               'motion_scale': strength,
+                               'requested_width_ratio': float(np.linalg.norm(requested_axis)/np.linalg.norm(source[4]-source[0])),
+                               'requested_opening_ratio': float(np.ptp(requested@requested_normal)/source_height),
+                               'iris_center': iris_target.tolist(),
                                'iris_scale': iris_scale, 'iris_mode': mode,
                                'iris_rotation_deg': float(np.rad2deg(rotation)),
                                'measured_tilt_change_deg': measured_tilt,
@@ -103,13 +115,8 @@ def warp_eyes(image, eyes, edits, *, target_contours=None, auto_limit=True):
         for eye in eyes.values():
             fixed = eye.get('fixed_points', [])
             controls.extend(fixed); desired.extend([[0., 0.]]*len(fixed))
-        # Stationary ring keeps the external tissue stable as the interior moves.
-        angles = np.linspace(0, 2*np.pi, 20, endpoint=False)
-        circle = np.stack([np.cos(angles), np.sin(angles)], axis=1)
-        for center, radii in supports:
-            ring = center+circle*radii*.95
-            ring = ring[(ring[:, 0] >= 0)&(ring[:, 0] < width)&(ring[:, 1] >= 0)&(ring[:, 1] < height)]
-            controls.extend(ring); desired.extend([[0., 0.]]*len(ring))
+        ring = stationary_ring(supports, image.size)
+        controls.extend(ring); desired.extend([[0., 0.]]*len(ring))
         controls, desired = np.asarray(controls), np.asarray(desired)
 
         def protect(qx, qy, known_envelope=None):
@@ -189,24 +196,9 @@ def warp_eyes(image, eyes, edits, *, target_contours=None, auto_limit=True):
                 and sx.min() >= 0 and sy.min() >= 0 and sx.max() <= width-1 and sy.max() <= height-1)
         return safe, displacement, sx, sy, core, effective, float(determinant.min()), float(low.min()), float(high.max())
 
-    strength = 1.
-    for attempt in range(20 if auto_limit else 1):
-        data = build(strength)
-        if data is not None and data[0]:
-            break
-        reduction = .85
-        if data is not None:
-            # Use the measured distortion to skip obviously unsafe strengths.
-            # Every proposed strength is still independently checked in build().
-            if data[6] < .35:
-                reduction = min(reduction, .9*.65/max(1-data[6], 1e-9))
-            if data[8] > 2:
-                reduction = min(reduction, .9/max(data[8]-1, 1e-9))
-        strength *= max(.2, reduction)
-    else:
-        raise ValueError('Zielkontur nicht schonend erreichbar. Stärke reduzieren, Schutzmodus oder Landmarken prüfen.')
-    if strength < .1:
-        raise ValueError('Weniger als 10% erreichbar; keine sinnvolle Änderung. Landmarken/Schutzmodus prüfen.')
+    data, scales, attempts = fit_strengths(build, parameters, auto_limit=auto_limit,
+                                         distortion_indices=(6, 7, 8))
+    strength = min(scales.values())
     _, displacement, sx, sy, core, effective, determinant, low, high = data
     active = np.linalg.norm(displacement, axis=2) > 1e-7
     result = pixels.copy()
@@ -225,7 +217,8 @@ def warp_eyes(image, eyes, edits, *, target_contours=None, auto_limit=True):
         core_stats[name] = {'protected_core_pixels': count,
                             'identical_at_same_coordinates': bool(np.array_equal(source_patch[selected], output_patch[selected])) if fixed else None}
     metrics = {'method': 'joint_contour_rbf_cubic', 'motion_scale': strength,
-               'fit_attempts': attempt+1,
+               'region_motion_scales': scales, 'solver_version': 2,
+               'fit_attempts': attempts,
                'requested_parameters': {name: p.to_dict() for name, p in parameters.items()},
                'effective_geometry': effective, 'iris_core': core_stats,
                'min_inverse_jacobian_determinant': determinant, 'min_inverse_stretch': low,

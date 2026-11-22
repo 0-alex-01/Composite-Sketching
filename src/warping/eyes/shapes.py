@@ -30,11 +30,11 @@ def target_shape(eye, parameters):
     target_v[5:8] += p.lower_curve*length*np.sin(np.pi*t[5:8])
     target_v += length*((1-t)*p.inner_lift+t*p.outer_lift)
     translation = np.array([p.shift_x+np.sign(axis[0])*p.spacing, p.shift_y])
-    target = center+target_u[:, None]*direction+target_v[:, None]*vertical+translation
+    target = center+p.size*(target_u[:, None]*direction+target_v[:, None]*vertical)+translation
     iris = np.asarray(eye['iris_center'], dtype=float)
     if p.iris_mode == 'follow':
         offset = iris-center
-        iris_target = (center+(offset@axis)*p.width*direction+(offset@up)*vertical
+        iris_target = (center+p.size*((offset@axis)*p.width*direction+(offset@up)*vertical)
                        + translation+[p.gaze_x, p.gaze_y])
     else:
         iris_target = iris.copy()

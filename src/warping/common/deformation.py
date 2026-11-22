@@ -4,6 +4,7 @@ from PIL import Image
 from .model import validate_region, polygon_area
 from .numerics import kernel, resample, smootherstep
 from .geometry import polygon_distance
+from .limiting import fit_strengths, support_radii, stationary_ring
 
 
 def warp_regions(image, regions, edits, spec, *, auto_limit=True, target_points=None):
@@ -26,7 +27,9 @@ def warp_regions(image, regions, edits, spec, *, auto_limit=True, target_points=
         targets[name] = target
         span = np.ptp(source, axis=0)
         radii = np.maximum(span*.95, span.max()*.4)*regions[name].get('support_scale', 1.)
-        supports.append(((source.min(axis=0)+source.max(axis=0))/2, radii))
+        center = (source.min(axis=0)+source.max(axis=0))/2
+        radii = support_radii(source, target, center, radii)
+        supports.append((center, radii))
     left = max(0, int(np.floor(min(c[0]-r[0] for c, r in supports)))-2)
     right = min(width, int(np.ceil(max(c[0]+r[0] for c, r in supports)))+3)
     top = max(0, int(np.floor(min(c[1]-r[1] for c, r in supports)))-2)
@@ -56,20 +59,15 @@ def warp_regions(image, regions, edits, spec, *, auto_limit=True, target_points=
         return value
 
     grid_envelope = envelope(x, y)
-    angles = np.linspace(0, 2*np.pi, 20, endpoint=False)
-    circle = np.stack([np.cos(angles), np.sin(angles)], axis=1)
-    stationary = []
-    for center, radii in supports:
-        ring = center+circle*radii*.95
-        stationary.extend(ring[(ring[:, 0] >= 0)&(ring[:, 0] < width)&(ring[:, 1] >= 0)&(ring[:, 1] < height)])
+    stationary = stationary_ring(supports, image.size).tolist()
     for region in regions.values():
         stationary.extend(region.get('fixed_points', []))
 
-    def build(strength):
+    def build(scales):
         controls, desired, effective = [], [], {}
         for name, target in targets.items():
             source = sources[name]
-            actual = source+(target-source)*strength
+            actual = source+(target-source)*scales[name]
             try:
                 validate_region(dict(regions[name], points=actual.tolist()), spec, image.size)
             except ValueError:
@@ -78,7 +76,10 @@ def warp_regions(image, regions, edits, spec, *, auto_limit=True, target_points=
                 return None
             controls.extend(actual); desired.extend(source-actual)
             source_span = np.ptp(source, axis=0); actual_span = np.ptp(actual, axis=0)
-            effective[name] = {'target_points': actual.tolist(),
+            effective[name] = {'target_points': actual.tolist(), 'requested_target_points': target.tolist(),
+                               'motion_scale': scales[name],
+                               'requested_width_ratio': float(np.ptp(target[:, 0])/source_span[0]),
+                               'requested_height_ratio': float(np.ptp(target[:, 1])/source_span[1]),
                                'width_ratio': float(actual_span[0]/source_span[0]),
                                'height_ratio': float(actual_span[1]/source_span[1]),
                                'mean_landmark_motion_px': float(np.linalg.norm(actual-source, axis=1).mean())}
@@ -123,22 +124,9 @@ def warp_regions(image, regions, edits, spec, *, auto_limit=True, target_points=
                 and sx.min() >= 0 and sy.min() >= 0 and sx.max() <= width-1 and sy.max() <= height-1)
         return safe, displacement, sx, sy, effective, float(determinant.min()), float(low.min()), float(high.max())
 
-    strength = 1.
-    for attempt in range(20 if auto_limit else 1):
-        data = build(strength)
-        if data is not None and data[0]:
-            break
-        reduction = .85
-        if data is not None:
-            if data[5] < .35:
-                reduction = min(reduction, .9*.65/max(1-data[5], 1e-9))
-            if data[7] > 2:
-                reduction = min(reduction, .9/max(data[7]-1, 1e-9))
-        strength *= max(.2, reduction)
-    else:
-        raise ValueError('Verformung nicht schonend erreichbar. Stärke reduzieren oder Markierungen prüfen.')
-    if strength < .1:
-        raise ValueError('Weniger als 10% erreichbar; Markierungen oder Einflussbereich prüfen.')
+    data, scales, attempts = fit_strengths(build, parameters, auto_limit=auto_limit,
+                                         distortion_indices=(5, 6, 7))
+    strength = min(scales.values())
     _, displacement, sx, sy, effective, det, low, high = data
     active = np.linalg.norm(displacement, axis=2) > 1e-7
     result = pixels.copy()
@@ -147,7 +135,8 @@ def warp_regions(image, regions, edits, spec, *, auto_limit=True, target_points=
     mask = np.zeros((height, width), dtype=np.uint8)
     mask[top:bottom, left:right] = active*255
     metrics = {'feature': spec.key, 'method': 'compact_vector_rbf_cubic', 'motion_scale': strength,
-               'fit_attempts': attempt+1, 'requested_parameters': {n: p.to_dict() for n, p in parameters.items()},
+               'region_motion_scales': scales, 'solver_version': 2,
+               'fit_attempts': attempts, 'requested_parameters': {n: p.to_dict() for n, p in parameters.items()},
                'effective_geometry': effective, 'min_inverse_jacobian_determinant': det,
                'min_inverse_stretch': low, 'max_inverse_stretch': high,
                'outside_edit_mask_identical': bool(np.array_equal(result[mask==0], pixels[mask==0])),

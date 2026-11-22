@@ -19,6 +19,8 @@ def target_shape(region, p, name):
     weights = np.array([.6, 1, 1, .8, .4, 0, 0, 0])
     target[:, 0] += side*p.protrusion*np.ptp(source[:, 0])*weights
     target[:, 0] += side*p.spacing
+    target[[0, 1], 1] = center[1]+(target[[0, 1], 1]-center[1])*p.upper_height
+    target[[3, 4], 0] += side*p.lobe_shift*np.ptp(source[:, 0])
     if abs(p.spacing) > np.ptp(source[:, 1])*.4:
         raise ValueError('Ohrabstand-Änderung zu groß.')
     return finish_transform(source, target, p)
