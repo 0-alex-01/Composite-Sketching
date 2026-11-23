@@ -134,8 +134,10 @@ Warping-Mathematik. Beispielsweise wird:
 {"action":"nose.width.decrease","intensity":"small","selection":"all"}
 ```
 
-zu `nose.width = 0.97`, ausgehend vom neutralen Wert 1. Für proportionale
-Regler bedeuten leicht/mittel/stark weiterhin Änderungen um 3/6/10 Prozent.
+zu `nose.width = 0.92`, ausgehend vom neutralen Wert 1. Die nominalen
+Faktorabstände für leicht/mittel/stark sind jetzt 0,08/0,16/0,24. Bei engeren
+Reglergrenzen werden alle drei Abstände proportional verkleinert. Für die
+Nasenbreite ergibt das 0,92/0,84/0,76, jeweils innerhalb der Untergrenze 0,65.
 Winkel, Verschiebungen und Blickrichtung besitzen ihre bestehenden eigenen
 Einheiten und Grenzen. Geometrische Begrenzungen können eine Änderung weiter
 abschwächen; das meldet die Bestätigung. Alte Zahlen aus einem geladenen
@@ -179,3 +181,40 @@ Das waren Wiederholungen tatsächlich erzeugter 14B-Entscheidungen, **keine
 neuen GPU-Inferenzen**. Die neue Exportzelle wurde lokal mit einer gespeicherten
 Antwort geprüft. Ein weiterer durchgehender Live-Lauf in der Colab-Sitzung
 ist aus dieser Umgebung nicht möglich.
+
+## Deutlicher abgestufte Faktoren
+
+Auf Wunsch wurden nach den oben protokollierten Bildtests die drei
+proportionalen Faktorstufen von ±0,03/0,06/0,10 auf nominal ±0,08/0,16/0,24
+erhöht. Die Änderung sitzt ausschließlich in der zentralen Zahlenzuordnung
+`catalog.py`; weder LLM noch JSON-Format müssen dafür geändert werden.
+Bestehende exportierte Anweisungen verwenden beim erneuten Anwenden die neuen
+Werte. Alte gespeicherte Bilder und ihre protokollierten Zahlen bleiben erhalten.
+
+Einfaches Abschneiden jeder Stufe würde bei engen Reglern mittel und stark
+zusammenfallen lassen. Deshalb bleibt die proportionale Anpassung aller drei
+Abstände an die zulässige Grenze aktiv. Beispiel Nasenbreite reduzieren:
+
+| Stufe | Vorher | Jetzt |
+| --- | ---: | ---: |
+| leicht | 0,97 | 0,92 |
+| mittel | 0,94 | 0,84 |
+| stark | 0,90 | 0,76 |
+
+Drehungen, normalisierte Versätze, Pixelversätze und Blickrichtung behalten ihre
+jeweiligen bisherigen Werte; 0,2 wäre dort eine andere Einheit und Wirkung.
+Die zusätzliche geometrische Bewegungsbegrenzung bleibt ebenfalls aktiv.
+Wie deutlich die Stufen im fertigen Bild auseinanderliegen, hängt deshalb
+weiterhin vom Gesicht und seinen Landmarken ab.
+
+Die zunächst versuchten nominalen Abstände 0,2/0,4/0,6 wurden im echten
+Nasen-Bildtest bei „stark“ geometrisch auf etwa 70 % der angeforderten Bewegung
+begrenzt; mittel und stark lagen dadurch im Ergebnis dicht beieinander.
+Die gewählten 0,08/0,16/0,24 erzeugten auf demselben Bild drei verschiedene
+Ergebnisse ohne zusätzliche Bewegungsbegrenzung. Die mittlere absolute
+Pixeldifferenz zum Original stieg von 0,337 über 0,5244 auf 0,6805
+(8-Bit-RGB-Werte über das gesamte Bild gemittelt). Das ist eine technische
+Prüfung der Abstufung auf diesem Bild, keine allgemeine Wahrnehmungsbewertung.
+Alle 20 automatisierten Tests bestehen weiterhin. Ein dadurch sichtbar
+gewordener Rundungsfehler an Reglergrenzen wurde ebenfalls behoben: Der
+berechnete Endwert wird gegen minimale Fließkommaüberschreitungen begrenzt.

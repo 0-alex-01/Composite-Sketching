@@ -51,7 +51,7 @@ class InstructionBridgeTests(unittest.TestCase):
             record = json.loads((result.parent/'instruction.json').read_text(encoding='utf-8'))
             self.assertEqual(record['model']['model'], 'Qwen/Qwen3-14B')
             self.assertEqual(record['decision'], export()['decision'])
-            self.assertAlmostEqual(record['resolved_parameters']['nose']['width'], .97)
+            self.assertAlmostEqual(record['resolved_parameters']['nose']['width'], .92)
 
     def test_mismatched_raw_and_manual_numeric_parameters_are_rejected(self):
         with tempfile.TemporaryDirectory() as temporary:

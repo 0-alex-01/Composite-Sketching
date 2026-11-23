@@ -234,7 +234,7 @@ von den nachfolgenden Regeln geprüft werden.
 
 | Parameterart | Leicht | Mittel | Stark |
 | --- | ---: | ---: | ---: |
-| Faktor, neutral 1 | ±0,03 | ±0,06 | ±0,10 |
+| Faktor, neutral 1, vor Reglerbegrenzung | ±0,08 | ±0,16 | ±0,24 |
 | Drehung | ±2° | ±4° | ±6° |
 | Normalisierter Versatz | ±0,01 | ±0,02 | ±0,03 |
 | Pixelversatz | ±1 % | ±2 % | ±3 % der Merkmalsausdehnung |
@@ -243,7 +243,10 @@ von den nachfolgenden Regeln geprüft werden.
 Augenverschiebungen beziehen sich auf den Winkelabstand, gemeinsame Editoren auf
 die größere Landmarkenausdehnung. Enge Grenzen skalieren alle drei Stufen
 proportional herunter, sodass sie verschieden bleiben. Nasenbreite reduzieren
-ergibt `0.97 / 0.94 / 0.90`. Die Stufen sind technische Ausgangswerte, keine
+ergibt nun `0.92 / 0.84 / 0.76`, statt zuvor `0.97 / 0.94 / 0.90`.
+Die größeren Faktorabstände machen die drei Stufen deutlicher unterscheidbar,
+ohne die bestehenden Reglergrenzen zu erweitern. Winkel und Versätze behalten
+ihre bisherigen Werte und Einheiten. Die Stufen sind technische Ausgangswerte, keine
 auf jedem Gesicht gleich wahrgenommenen Größen.
 
 Die geometrische Stärkebegrenzung bleibt aktiv. Eine Begrenzung wird bestätigt;

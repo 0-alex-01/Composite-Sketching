@@ -53,16 +53,17 @@ class Operation:
 
     def value(self, direction, intensity):
         sign = 1 if direction == 'increase' else -1
-        # Shared strengths: factors ±3/6/10%, rotations ±2/4/6°,
+        # Shared strengths: factors ±8/16/24%, rotations ±2/4/6°,
         # offsets ±1/2/3% of feature extent, gaze ±5/10/15% iris radius.
-        amounts = ((.03, .06, .10) if self.neutral == 1 else
+        amounts = ((.08, .16, .24) if self.neutral == 1 else
                    (2., 4., 6.) if self.name == 'tilt_deg' else
                    (.05, .10, .15) if self.unit == 'iris' else (.01, .02, .03))
         limit = self.high-self.neutral if sign > 0 else self.neutral-self.low
         # Narrow controls still have three distinct levels, never silently clip two
         # strengths to the same value.
         magnitude = amounts[LEVELS[intensity]] * min(1., limit/amounts[-1])
-        return self.neutral + sign*magnitude
+        # Floating-point roundoff at the endpoint must not cross a strict engine limit.
+        return min(self.high, max(self.low, self.neutral + sign*magnitude))
 
 
 def catalog():
