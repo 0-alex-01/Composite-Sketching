@@ -7,6 +7,14 @@ mit einem lokal ausgeführten Qwen-Modell in validierte Warping-Anweisungen.
 Einzelne Regler unterstützen leicht, mittel und stark; Bild und bildgebundene
 Landmarken werden lokal verarbeitet.
 Einrichtung, Startbefehle, Modellwahl und der genaue Teststand stehen in der Anleitung.
+Der größere [Qwen3-14B-Vergleich über Google Colab](notebooks/llm_edit/README.md)
+erreicht 18/20 korrekte Antworten; zwei erforderliche Rückfragen fehlen weiterhin.
+Die [Warping-Anbindung](src/llm_edit/WARPING_ANBINDUNG.md) übernimmt die
+exportierte LLM-JSON-Datei lokal und erkennt unterstützte Landmarken automatisch:
+
+```powershell
+.venv/Scripts/python.exe -m src.llm_edit --instruction .cache/warping_instruction.json --image data/segmentation_test/05333.png
+```
 
 ## Automatische Landmarken und Warping
 

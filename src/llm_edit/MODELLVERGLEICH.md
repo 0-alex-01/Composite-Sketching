@@ -2,6 +2,13 @@
 
 Datum: 22. November 2026.
 
+Ergänzung vom 23. November 2026: Der größere Folgetest wurde mit dem
+[Qwen3-14B-Colab-Notebook](../../notebooks/llm_edit/README.md) ausgeführt. Der
+bereitgestellte Bericht besteht die lokale Konsistenzprüfung und erreicht
+**18/20 korrekte Antworten, davon 13/13 konkrete Bearbeitungen**, bei zwei
+verbleibenden Bearbeitungsentscheidungen trotz erforderlicher Rückfrage.
+Der vollständige Colab-Befund steht im Abschnitt „Colab-Folgetest“ weiter unten.
+
 ## Zentraler Nachteil der bisherigen Lösung
 
 Das bisherige **Qwen2.5-1.5B-Instruct Q4_K_M** konnte den vollständigen
@@ -228,6 +235,93 @@ Bearbeitungen besonders korrekte Rückfragen nachweisen. Weitere manuelle
 Sprachwortlisten würden die ursprüngliche Kritik wiederholen. Numerische
 Intensitäten und zusammengesetzte semantische Eigenschaften bleiben bis dahin
 separate Erweiterungen.
+
+## Colab-Folgetest vom 23. November 2026
+
+Der Nutzer hat den echten GPU-Lauf ausgeführt und den Export unter
+`data/warping/20261123T091911_392653Z.zip` bereitgestellt. Der unverändert
+übernommene Einzelbericht liegt unter
+[`experiments/qwen3_14b_semantic_v1.json`](experiments/qwen3_14b_semantic_v1.json).
+
+| Modell und Konfiguration | Exakt korrekt | Bearbeitung statt erforderlicher Rückfrage/Nichtänderung | Format-/Laufzeitfehler |
+| --- | ---: | ---: | ---: |
+| Qwen2.5-1.5B, GGUF Q4_K_M, CPU | 5/20 (25 %) | 4 | 0 |
+| Qwen3-4B-Instruct-2507, GGUF Q4_K_M, CPU | 12/20 (60 %) | 5 | 0 |
+| Qwen3-14B, NF4, Colab-T4 | **18/20 (90 %)** | **2** | 0 |
+
+Qwen3-14B erkennt **alle 13 konkreten, unterstützten Bearbeitungen vollständig
+korrekt**, einschließlich Intensität und expliziter Bildseite. Von den sieben
+Fällen, in denen keine Bearbeitung erfolgen sollte, sind fünf richtig. Die
+zusätzlichen sechs Treffer gegenüber Qwen3-4B betreffen die gesamte Lidöffnung,
+Brauenstärke, Mehrfachänderungen, den vagen Harmonisierungswunsch, die
+Knopfnasenmetapher und die starke Augenvergrößerung nach ausdrücklichem
+Ausschließen der Nase. Bei „überhaupt nichts verändern“ und Irisfarbe verhält
+es sich ebenfalls korrekt.
+
+Die zwei verbliebenen Fehler:
+
+| Originalwunsch | Erforderliches Verhalten | Tatsächliche Modellentscheidung |
+| --- | --- | --- |
+| „Das rechte Auge hätte ich gerne etwas größer.“ | Rückfrage zur Bild-/Körperseite (`clarify.ambiguous_side`) | `eyes.size.increase`, `small`, `image-right` |
+| „Bitte gib der Nase insgesamt weniger Größe.“ | Rückfrage zur konkreten Formänderung (`clarify.ambiguous`), da kein Gesamtgrößenregler existiert | `nose.width.decrease`, `small`, `all` |
+
+Beide Antworten sind formal gültig. Der erste Fehler nimmt eine Seitenkonvention
+an, die laut Projektregel noch nicht geklärt ist. Der zweite ersetzt eine
+Gesamtverkleinerung durch eine Breitenänderung. Gerade diese Fälle zeigen weiter,
+warum Strukturvalidierung allein keine semantische Absicherung liefert.
+Der Benchmark hat keine dieser Entscheidungen an ein Bild angewandt.
+
+### Geprüfte Herkunft und Vollständigkeit
+
+Der lokale Prüfer hat Modellrevision, Prompt-, Schema-, Fall-, Runtime- und
+Vertragshashes, Decoding-Einstellungen, Reihenfolge und Vollständigkeit aller
+20 Fälle kontrolliert. Er hat die JSON-Rohantworten mit dem Projektdecoder
+erneut validiert und daraus Treffer sowie unerlaubte Bearbeitungen neu berechnet.
+Die Werte stimmen mit dem exportierten Bericht überein. Der im ZIP enthaltene
+Runtime-Code stimmt ebenfalls mit dem dort protokollierten Hash überein.
+Es wurde kein Code aus dem ZIP ausgeführt.
+
+- SHA256 des Nutzer-ZIP: `ce971afde0a47415e727712f9ad263aca74462a5542b7a81bfb8fbc65fbbe2d3`
+- SHA256 des unveränderten JSON-Berichts: `1233fd95e633c1de89c497bf53817ae9383e075a09fbf11df50866f9b9ed5350`
+- Modell: `Qwen/Qwen3-14B`, Revision `40c069824f4251a91eefaf281ebe4c544efd3e18`
+- GPU laut Export: Tesla T4, 15.637.086.208 Bytes VRAM insgesamt
+- Python 3.13.16, PyTorch 2.14.1+cu130, CUDA 13.0
+- Transformers 4.57.1, Accelerate 1.11.0, Bitsandbytes 0.48.2,
+  LM Format Enforcer 0.11.3, Hugging Face Hub 0.36.0, Tokenizers 0.22.1
+- Thinking deaktiviert, Greedy-Decoding, Seed 42, 4096 Kontexttokens,
+  höchstens 128 neue Tokens, Repeat penalty 1,0
+
+Diese Prüfung bestätigt die Konsistenz des bereitgestellten Exports, nicht
+unabhängig dessen GPU-Ausführung. Hardware- und Zeitangaben stammen aus dem
+vom Nutzer ausgeführten Notebook.
+
+### Gemessene Laufzeit und Bewertung
+
+Laden einschließlich gegebenenfalls nötiger Downloads: **784,50 Sekunden**,
+also rund 13 Minuten. Vorbereitung der Parser-Tokenizer-Daten: **5,89 Sekunden**.
+Die 20 eigentlichen Anfragen benötigen zusammen **104,90 Sekunden**,
+mit einem Median von **5,23 Sekunden** und einer Spanne von **4,85 bis
+5,72 Sekunden**. Spitzenverbrauch von CPU-RAM und VRAM wurde nicht erfasst;
+ein erfolgreicher Lauf belegt keine allgemeine Speichergrenze.
+
+Das ist eine deutliche Verbesserung der getesteten Konfiguration. Es ist
+weiterhin eine kleine, einmal ausgeführte Stichprobe. Der neue Lauf verwendet
+NF4/Transformers/LM Format Enforcer und das modellspezifische Chat-Template;
+die lokalen Läufe nutzten GGUF Q4_K_M/llama.cpp. Prompttext, Schema und Fälle
+sind gleich, die Inferenzkonfiguration ist verschieden. Deshalb lässt sich
+das Ergebnis weder allein der Parameterzahl zuschreiben noch die GPU-Laufzeit
+als Beschleunigungsfaktor gegenüber der CPU angeben.
+
+**Qwen3-14B ist damit der bislang überzeugendste getestete Kandidat.** Für die
+ungeprüfte Anwendung aller freien Wünsche erfüllt es die Rückfrageregel noch
+nicht vollständig. Der Standardmodus der Anwendung bleibt unverändert.
+Der nächste gezielte Entwicklungsschritt sollte die beiden Fehlerklassen
+adressieren: explizite Entscheidung über Eindeutigkeit/Seitenbezug und Abgleich
+des gesamten gewünschten Effekts mit den vorhandenen Reglern. Neue, zuvor
+ungesehene Formulierungen müssen anschließend zeigen, ob eine Verbesserung
+über diese zwei bekannten Sätze hinaus verallgemeinert. Die eingefrorene
+`semantic-v1`-Fallliste und deren Sollwerte wurden bei dieser Auswertung nicht
+verändert; es wurde kein Training vorgenommen.
 
 ## Einrichtung und Reproduktion
 

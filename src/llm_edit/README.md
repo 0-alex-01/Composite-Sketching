@@ -2,11 +2,23 @@
 
 Stand: 22. November 2026.
 
+Neu vom 23. November: Die [Anbindung der Colab-JSON-Ausgabe an das Warping](WARPING_ANBINDUNG.md)
+ist implementiert. `--instruction DATEI.json --image BILD` verarbeitet eine
+exportierte Entscheidung ohne lokalen LLM-Start; unterstützte Landmarken werden
+bei Bedarf automatisch erkannt. Die Anleitung beschreibt Export, Start und
+Ergebnisdateien.
+
 Ein separater [Modellvergleich mit Qwen3-4B](MODELLVERGLEICH.md) untersucht die
 vollständige semantische Interpretation ohne deutsche Wortlisten oder
 nachträgliche Richtungskorrekturen. Der experimentelle Einstieg ist
 `--semantic`; die folgende Anleitung beschreibt weiterhin den bisherigen
 regelgestützten Standardmodus.
+
+Für den größeren Kandidaten gibt es ein vollständig vorbereitetes
+[Qwen3-14B-Notebook für Google Colab](../../notebooks/llm_edit/README.md).
+Der erste echte T4-Lauf erreicht 18/20 korrekte Antworten; zwei Wünsche führen
+weiterhin zu einer Bearbeitung statt einer nötigen Rückfrage. Die vollständige
+Auswertung steht im Modellvergleich. Der lokale Standardmodus bleibt unverändert.
 
 ## Modellwahl und Betrieb
 
