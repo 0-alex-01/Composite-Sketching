@@ -12,13 +12,26 @@ from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 from zipfile import ZipFile
+from PIL import Image
 
 from src.browser_app.colab_service import start_service
 from src.browser_app.remote import RemoteInterpreter
 from src.browser_app.server import create_server
 from src.browser_app.workbench import Workbench
-from tests.test_edit_demo import ExampleEngine, Detector, REGION, picture
+from tests.test_edit_demo import ExampleEngine as BaseEngine, Detector, REGION, picture
+from src.llm_edit.dialogue import PROMPT_VERSION, decode_dialogue
 from src.warping.common.editor import fingerprint
+
+
+class ExampleEngine(BaseEngine):
+    dialogue_protocol='face-dialogue-v1'
+    metadata=dict(model='controlled-browser-dialogue',prompt_version=PROMPT_VERSION)
+    def interpret(self,text):
+        self.calls.append(text)
+        question={'clarify.multiple_changes':'single_change','clarify.ambiguous':'axis',
+                  'clarify.ambiguous_side':'side'}.get(self.action,'none')
+        raw=json.dumps(dict(action=self.action,intensity=self.intensity,selection='all',question=question))
+        return decode_dialogue(raw),dict(raw=raw)
 
 
 @contextmanager
@@ -47,6 +60,40 @@ def wait_job(workbench,ident):
 
 
 class BrowserAppTests(unittest.TestCase):
+    def test_iterative_undo_and_manual_reference_are_isolated(self):
+        with tempfile.TemporaryDirectory() as folder,patch('src.edit_demo.session.build_annotations',return_value=(REGION,{})):
+            workbench=Workbench(folder,detector_factory=Detector);engine=ExampleEngine();workbench.engine=engine
+            try:
+                ident=workbench.upload(picture()[1],'test.png')['image_id']
+                first=wait_job(workbench,workbench.submit(ident,'text',{'text':'Nase schmaler'})['id'])['outcome']
+                second=wait_job(workbench,workbench.submit(ident,'text',{'text':'Noch etwas schmaler'})['id'])['outcome']
+                self.assertEqual(second['revision'],2)
+                transfer=wait_job(workbench,workbench.submit(ident,'manual_reference',{'source_result':second['result_id']})['id'])
+                self.assertEqual(transfer['status'],'done',transfer)
+                manual=workbench.get(ident)['manual'];session=workbench.get(ident)['session']
+                with Image.open(first['result']) as image:
+                    self.assertEqual(fingerprint(manual.original),fingerprint(image))
+                final_fingerprint=fingerprint(session.current)
+                replay=wait_job(workbench,workbench.submit(ident,'manual',{'feature':'nose',
+                    'parameters':second['details']['resolved_parameters']})['id'])
+                with Image.open(replay['outcome']['result']) as image:
+                    self.assertEqual(fingerprint(image),final_fingerprint)
+                self.assertEqual(fingerprint(session.current),final_fingerprint)
+                undo=wait_job(workbench,workbench.submit(ident,'undo',{})['id'])['outcome']
+                self.assertEqual(undo['restored']['result_id'],first['result_id'])
+                reset=wait_job(workbench,workbench.submit(ident,'reset',{})['id'])['outcome']
+                self.assertIsNone(reset['restored']);self.assertFalse(reset['can_undo'])
+                self.assertEqual(len(engine.calls),2)
+            finally:workbench.close()
+
+    def test_old_colab_prompt_is_rejected_before_an_image_is_changed(self):
+        engine=BaseEngine()
+        with self.assertRaisesRegex(ValueError,'Veralteter'):
+            start_service(engine,port=0)
+        client=RemoteInterpreter('https://test.example','x'*32)
+        with patch.object(client,'_request',return_value=dict(service='composite-llm-v1',model={'model':'old'})):
+            with self.assertRaisesRegex(ValueError,'veralteten Prompt'):client.connect()
+
     def test_clarification_exposes_latest_raw_reply_and_keeps_previous_image(self):
         with tempfile.TemporaryDirectory() as folder,patch('src.edit_demo.session.build_annotations',return_value=(REGION,{})):
             workbench=Workbench(folder,detector_factory=Detector)
@@ -115,7 +162,7 @@ class BrowserAppTests(unittest.TestCase):
                 self.assertEqual(neutral['outcome']['details']['difference']['changed_pixels'],0)
                 for params in ({'width':True},{'width':100},{'unknown':1}):
                     with self.assertRaises(ValueError):
-                        workbench.manual(workbench.get(ident)['session'],dict(feature='nose',parameters={'nose':params}))
+                        workbench.manual(workbench.get(ident)['manual'],dict(feature='nose',parameters={'nose':params}))
             finally:workbench.close()
 
     def test_annotation_import_checks_original_fingerprint(self):

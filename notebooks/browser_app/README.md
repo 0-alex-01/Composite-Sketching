@@ -13,6 +13,13 @@
 5. Bild lokal auswählen und Textanweisungen testen. Original, Ergebnis und
    Differenz erscheinen nebeneinander. Die manuelle Seite braucht kein Colab.
 
+Aktuell verwendet der Dienst `dialogue-v1-image-sides`. Alte Notebook-Dienste
+werden abgewiesen. Nach einem Update den lokalen Server neu starten und dieses
+Notebook verwenden. Der neue Dialog behält Rückfragen („Bildrechts“, „Vertikal“)
+und die letzte erfolgreiche Änderung („Noch etwas schmaler“). Weitere Wünsche
+bearbeiten das aktuelle Ergebnis. Undo, Zurücksetzen und Abbrechen liegen lokal
+und benötigen keinen Modellaufruf.
+
 Colab bleibt während der Texttests geöffnet. Nur Text wird über den temporären
 Cloudflare-Tunnel übertragen; Bilder und Warping bleiben lokal. Den Code nicht
 weitergeben. Das Notebook benötigt keinen Bild- oder zusätzlichen ZIP-Upload.

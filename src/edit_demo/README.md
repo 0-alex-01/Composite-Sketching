@@ -3,6 +3,13 @@
 Stand: 25. November 2026. Einstieg:
 [interactive_edit.ipynb](../../notebooks/edit_demo/interactive_edit.ipynb).
 
+Aktualisierung: **iterativer Dialog mit `dialogue-v1-image-sides`**.
+Rückfragen behalten den offenen Wunsch; weitere Bearbeitungen verwenden das
+aktuelle Ergebnis. `/undo`, `/reset` und `/cancel` benötigen keinen Modellaufruf.
+Der vollständige Browserdialog liegt in [src/browser_app](../browser_app/README.md),
+der gemeinsame Vertrag in [DIALOG.md](../llm_edit/DIALOG.md). Die unten dokumentierten
+älteren Diagnosefälle beziehen sich auf vorherige Notebook-Stände.
+
 Ein Bild auswählen, eine einzelne Änderung beschreiben und das Ergebnis direkt
 neben dem Original sehen. Qwen3-14B bleibt zwischen Anfragen geladen; der bisherige
 manuelle JSON-Transfer entfällt. Modellinferenz, Landmarkenerkennung und Warping
@@ -58,12 +65,13 @@ Modelldownload ist nicht bei jeder Anfrage nötig.
 - Links/rechts meint standardmäßig die **Bildansicht**, entsprechend der
   getroffenen Produktentscheidung. Ausdrücklich anatomische Seiten werden
   nicht still als Bildseiten interpretiert.
-- Jede Änderung wird auf das **hochgeladene Original** angewendet. Mehrere
-  Wünsche nacheinander sind unabhängige Bearbeitungen. Das verhindert eine
-  unbemerkte Akkumulation beim Vergleichen von leicht/mittel/stark.
+- Jede Änderung wird auf das **aktuelle Ergebnis** angewendet. Für unabhängige
+  Vergleiche von leicht/mittel/stark zwischen den Versuchen `/reset` ausführen.
 - Eine Rückfrage oder Nichtänderung erzeugt kein neues Bild. Das letzte
   erfolgreiche Ergebnis bleibt sichtbar; die Meldung sagt ausdrücklich,
-  dass nichts geändert wurde. Mehrstufiger Dialogzustand wird später ergänzt.
+  dass nichts geändert wurde. Eine Antwort wie „Vertikal“ vervollständigt den
+  offenen Wunsch. Der automatische Direkttest ist bereits ein erster Bildschritt;
+  bei Bedarf danach `/reset` senden.
 - Während der Verarbeitung sind Upload und Eingabe gesperrt. Doppelklicks
   starten keine parallelen LLM-Anfragen. Die aufwendige Verarbeitung läuft in
   einem Hintergrundthread, damit die Notebook-Oberfläche reagieren kann.
@@ -95,9 +103,11 @@ composite_edit_demo/<Quellpakethash>/workspace/
   results/<UTC-Zeitstempel>/original/
 ```
 
-Die Originalbilder werden nicht überschrieben. Landmarken werden einmal pro
-hochgeladenem Bild ermittelt und für die weiteren unabhängigen Wünsche
-wiederverwendet. Bei einem neuen Bild wird dieser Cache zurückgesetzt.
+Die Originalbilder werden nicht überschrieben. Landmarken gelten jeweils für
+den konkreten Bildstand und werden nach einer Änderung neu ermittelt.
+`original.png` in einem Ergebnisordner ist die Eingabe dieses Schritts;
+`uploaded_original.png` hält das Upload-Bild fest. `dialogue.json` protokolliert
+den Dialog. Neue Bilder löschen den bisherigen offenen Wunsch.
 Die ZIP-Datei sichert das letzte erfolgreiche Ergebnis; eine anschließende
 Rückfrage löscht dieses Ergebnis nicht.
 
@@ -125,7 +135,7 @@ und keine neue Wortliste zur Interpretation der Wünsche geschrieben.
 
 ## Prompt, Intensitäten und Quellenpaket
 
-Die Demo verwendet eine eigene Promptversion `edit-demo-v1-image-sides`:
+Die Demo verwendet den gemeinsamen Produktivprompt `dialogue-v1-image-sides`:
 rechts/links bedeutet die Bildseite, und aktuell nicht automatisch ausführbare
 Bereiche führen zu einer Nichtunterstützt-Meldung. Die Schema-Validierung und
 der vollständige Reglerkatalog bleiben erhalten. Die eingefrorenen
@@ -160,7 +170,8 @@ Notebook nach Codeänderungen neu erzeugen:
 
 ## Tatsächlicher Prüfstand
 
-**37 automatisierte Tests bestehen.** Die Demo-Prüfungen decken echte
+**37 bisherige Demo-/Anbindungsprüfungen bestehen weiterhin; zusätzlich neun
+Dialogkerntests.** Die Demo-Prüfungen decken echte
 Warping-Ausgaben aus der Session, Wiederverwendung von Modell und Landmarken,
 Bezug aufs Original, Rückfragen ohne neue Bildausgabe, ungültige Antworten,
 nicht verfügbare Bereiche, Quellpaket/Prompttrennung sowie asynchrone

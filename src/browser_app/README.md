@@ -2,6 +2,24 @@
 
 Stand: 25. November 2026. Entwicklung im bereits ausgewählten Branch `ui`.
 
+**Aktuell: iterativer Dialog.** Der gemeinsame Kern wurde im Branch `llm`
+entwickelt und in `ui` übernommen. Textwünsche verändern jetzt das aktuelle
+Ergebnis. Rückfragen behalten ihren offenen Wunsch; der Verlauf und Buttons für
+Bildseite/Achse sind sichtbar. **Letzter Schritt zurück**, **Zum Original** und
+**Offenen Wunsch abbrechen** benötigen keine neue Inferenz. Details zur
+Implementierung: [Dialogvertrag](../llm_edit/DIALOG.md).
+
+Zum Umstieg den lokalen Server neu starten und das aktualisierte
+`browser_llm_service.ipynb` in Colab ausführen. Alte Dienste werden beim
+Verbindungsaufbau abgewiesen: So kann die alte `semantic-v1`-Seitenregel nicht
+unbemerkt weiterlaufen. Ein geladenes kompatibles Qwen3-14B wird vom Notebook
+weiterverwendet, wenn es innerhalb derselben passenden Quellumgebung läuft.
+
+Beispiel: „Das Auge deutlich größer“ → Bildseite wählen → „Bildrechts“.
+Oder „Oberlippe mittel schmaler“ → „Vertikal“ → „Noch etwas dünner“.
+Die letzte Nachricht ist ein weiterer kleiner Schritt am bereits veränderten
+Bild. Neue vollständige Wünsche dürfen einen anderen Gesichtsbereich betreffen.
+
 ## Lokal starten
 
 Im Projektordner:
@@ -88,11 +106,13 @@ Modellladen nötig. Die lokale manuelle Seite funktioniert weiterhin ohne Colab.
 - `/text`: Prompt, LLM-Interpretation, feste Validierung und Zahlenzuordnung.
 - `/manual`: sämtliche vorhandenen numerischen Regler für einen verfügbaren
   Bereich, ohne Sprachmodell. Bei Augen zusätzlich das vorhandene Iris-Verhalten.
-- Beide teilen das hochgeladene Original, zeigen aber jeweils ihr eigenes letztes
-  Ergebnis. Seitenwechsel ist ohne neues Laden des Modells oder Bildes möglich.
-- Jede Änderung bezieht sich auf das Original. Es gibt keinen kumulativen Dialog.
+- Beide teilen die Bildauswahl, besitzen aber getrennte Bearbeitungssitzungen.
+  Die Textseite arbeitet kumulativ am aktuellen Bild; manuelle Regler arbeiten
+  unabhängig an ihrer gewählten Referenz. Seitenwechsel lädt kein Modell neu.
 - **Mit diesen Werten manuell untersuchen** übernimmt die tatsächlich angeforderten
-  Parameter und die ausgewählten Bildseiten. Danach sind beliebige temporäre
+  Parameter, die ausgewählten Bildseiten und das **tatsächliche Eingabebild
+  dieses Schritts**. Dadurch wird ein Regler nicht versehentlich noch einmal auf
+  ein bereits damit bearbeitetes Bild angewendet. Danach sind temporäre
   Regleränderungen möglich. Herkunft wird als `source_result` protokolliert.
   Globale Intensitätsstufen und Prompttexte werden dadurch nicht verändert.
 - Neutralstellung ist ein gültiger manueller Vergleich: 0 veränderte Pixel sind
@@ -180,6 +200,14 @@ Landmarken, Ergebnisse und Diagnoseprotokolle. Ergebnisordner enthalten
 `result.png`, `original.png`, `comparison.png`, `difference.png`, `edit.json`,
 `run.json`, `instruction.json` und bei Textaufträgen `llm_request.json`.
 Ergebnis-ZIPs werden bei Bedarf erzeugt; Originale werden nicht überschrieben.
+Bei Textschritten ist `original.png` die Eingabe **dieses Schritts**,
+`uploaded_original.png` das unveränderte Upload-Bild und `dialogue.json` der
+Gesprächsstand. `difference.png` vergleicht mit dem Upload-Original;
+`step_difference.png` vergleicht mit der Eingabe dieses Schritts. Die Textseite
+zeigt die gesamte Änderung, die manuelle Untersuchung die Änderung des Schritts.
+Die Metriken enthalten beide Pixelzählungen. Beim Betrachten früherer Textschritte
+ist Senden gesperrt, bis **Aktuellen Bildstand anzeigen** gewählt wird. Ein Klick
+in die Ergebnisliste macht also keine Bearbeitung unbemerkt rückgängig.
 
 **Diagnose-ZIP** funktioniert auch bei fehlgeschlagenem Auftrag. Sie enthält
 Textwünsche und technische Protokolle, keine Bilder oder Verbindungscodes.
@@ -195,7 +223,8 @@ laufenden Auftrag nicht; `Strg+C` im Server beendet nach laufenden Aufträgen.
 
 ## Tatsächlich geprüft
 
-**46 automatisierte Tests bestehen**, davon neun neue Browser-/Diensttests.
+**57 automatisierte Tests bestehen**, davon neun Dialogkerntests und elf
+Browser-/Diensttests zusätzlich zu den bisherigen 37 Prüfungen.
 Sie prüfen vollständigen HTTP-Upload → Textdienstvertrag → echte synthetische
 Verformung → Differenz → ZIP; Übernahme derselben Parameter in manuelles
 Warping mit identischem Differenzergebnis; Neutralstellung; ungültige Werte;
@@ -204,6 +233,9 @@ Text-only-Vertrag und das eigenständige Notebook. GPU-Antworten sind dabei
 kontrolliert ersetzt.
 Ein zusätzlicher Test prüft, dass nach einer erfolgreichen Bearbeitung eine
 Rückfrage ihre eigene Rohantwort offenlegt und das vorherige Bild erhält.
+Die neuen Fälle prüfen insbesondere iteratives Warping am tatsächlichen
+Vorgängerbild, Rückfragen, Undo/Reset/Abbruch, isolierte manuelle Referenzen und
+das Abweisen eines veralteten Colab-Vertrags.
 
 Zusätzlich lief ein echter Headless-Edge-Browsertest mit dem Bild `05333.png`,
 echtem MediaPipe und echtem Warping: Upload, alle drei Bildansichten,
@@ -213,6 +245,17 @@ JavaScript-Fehler. Desktop und mobile Darstellung wurden als temporäre
 Screenshots im Cache geprüft. Playwright wurde ausschließlich als Testwerkzeug
 im Cache installiert und ist keine Anwendungsabhängigkeit. Die Inferenz war
 auch dort kontrolliert ersetzt; keine neue Modellqualitätsmessung.
+Ein weiterer vollständiger Browserlauf prüfte Seitenrückfrage → Bildrechts,
+zwei aufeinanderfolgende Nasenänderungen, Undo und Reset ohne Inferenz,
+Achsenrückfrage → Vertikal und einen weiteren Lippenschritt. Die manuelle
+Wiederholung des zweiten Lippenschritts erzeugte vom passenden Eingabebild aus
+identische Pixel zum Textdialog-Ergebnis; der Textdialog blieb dabei unverändert.
+Historische Vorschau und Rückkehr zum aktuellen Bildstand wurden ebenfalls
+geprüft. Zusätzlich wurde die echte `lm-format-enforcer`-Grammatik ohne GPU
+ausgeführt: falsche/bearbeitete beide Seiten und eine erneute Seitenrückfrage
+sind bei einer explizit benannten Seite ausgeschlossen. Die neue Produktiv-
+Anfrage wurde mit dem vorhandenen Qwen-Tokenizer auf ungefähr 2.400 Tokens
+gemessen, innerhalb des 4.096-Token-Kontexts. Längere Dialoge werden begrenzt.
 
 **Noch nicht live geprüft:** der öffentliche Tunnel aus einer neuen Colab-GPU-
 Sitzung bis zum lokalen Browser. Das Modell-/Quantisierungsladen wird aus der
@@ -222,6 +265,6 @@ aus dieser lokalen Umgebung nicht als laufende GPU-Sitzung verifiziert werden.
 Tests / Notebook neu erzeugen:
 
 ```powershell
-.venv/Scripts/python.exe -m unittest tests.test_browser_app tests.test_edit_demo tests.test_instruction_bridge tests.test_llm_edit tests.test_semantic_llm
+.venv/Scripts/python.exe -m unittest tests.test_dialogue tests.test_browser_app tests.test_edit_demo tests.test_instruction_bridge tests.test_llm_edit tests.test_semantic_llm
 .venv/Scripts/python.exe -m src.browser_app.prepare_colab
 ```

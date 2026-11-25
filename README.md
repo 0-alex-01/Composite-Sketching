@@ -7,6 +7,9 @@ Seiten für Textwünsche und manuelle Warping-Regler. Original, Ergebnis und
 Differenz stehen nebeneinander; JSON, Intensitätszuordnung und wirksame Geometrie
 sind einsehbar. Bilder werden lokal verarbeitet, Qwen3-14B läuft als Textdienst
 in [Colab](notebooks/browser_app/browser_llm_service.ipynb).
+Der [Dialogkern](src/llm_edit/DIALOG.md) hält offene Rückfragen und den letzten
+erfolgreichen Eingriff fest. Textwünsche verändern das aktuelle Ergebnis;
+Undo, Zurücksetzen und Abbrechen sind direkt in der Oberfläche verfügbar.
 
 ```powershell
 .venv/Scripts/python.exe -m src.browser_app

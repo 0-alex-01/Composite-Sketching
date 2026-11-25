@@ -71,6 +71,12 @@ def inspect_result(outcome, original):
         changed = np.any(delta != 0, axis=2)
         bbox = ImageChops.difference(original, result).getbbox()
         Image.fromarray(np.clip(delta*4,0,255).astype(np.uint8)).save(folder/'difference.png')
+        with Image.open(folder/'original.png') as step_input:
+            step=step_input.convert('RGB')
+            step_delta=np.abs(np.asarray(step).astype(np.int16)-np.asarray(result).astype(np.int16))
+            step_changed=np.any(step_delta!=0,axis=2)
+            step_bbox=ImageChops.difference(step,result).getbbox()
+            Image.fromarray(np.clip(step_delta*4,0,255).astype(np.uint8)).save(folder/'step_difference.png')
     mapping = None
     if outcome.get('decision') and outcome['decision'].get('instruction'):
         intent = outcome['decision']['instruction']
@@ -83,6 +89,8 @@ def inspect_result(outcome, original):
     return dict(instruction=instruction, recipe=recipe, metrics=metrics, llm=read('llm_request.json'), mapping=mapping,
         difference=dict(changed_pixels=int(changed.sum()), total_pixels=int(changed.size),
             percent=round(float(changed.mean())*100,4), bbox=bbox, gain=4),
+        step_difference=dict(changed_pixels=int(step_changed.sum()),total_pixels=int(step_changed.size),
+            percent=round(float(step_changed.mean())*100,4),bbox=step_bbox,gain=4),
         resolved_parameters=(instruction or {}).get('resolved_parameters') or (recipe or {}).get('edits'))
 
 
@@ -281,7 +289,7 @@ class Workbench:
             return outcome
 
     def artifact(self, result_id, name):
-        if name not in ('result.png','original.png','uploaded_original.png','difference.png','comparison.png','instruction.json','run.json','edit.json','llm_request.json','dialogue.json'):
+        if name not in ('result.png','original.png','uploaded_original.png','difference.png','step_difference.png','comparison.png','instruction.json','run.json','edit.json','llm_request.json','dialogue.json'):
             raise ValueError('Unbekannte Ergebnisdatei.')
         return self.results[result_id]['folder']/name
 

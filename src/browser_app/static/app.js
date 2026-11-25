@@ -2,7 +2,7 @@
 const $ = id => document.getElementById(id);
 const state = {mode:location.pathname==='/manual'?'manual':'text', image:null, busy:false,
   connected:false, catalog:[], params:{}, results:{text:null,manual:null}, responses:{text:null,manual:null}, history:[], source:null,
-  view:{zoom:1,x:.5,y:.5}, pictures:{}, loadVersion:0, dialogueStatus:null};
+  view:{zoom:1,x:.5,y:.5}, pictures:{}, loadVersion:0, dialogueStatus:null, currentText:null, currentResponse:null, viewingPast:false};
 const json = value => JSON.stringify(value,null,2);
 const esc = value => String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt = value => typeof value==='number'?Number(value.toFixed(5)).toString():String(value);
@@ -20,7 +20,9 @@ function message(text, error=false, progress='') {
   $('status-icon').textContent=error?'!':state.busy?'◌':'○';
 }
 function buttons() {
-  $('text-apply').disabled=state.busy||!state.image||!state.connected;
+  $('text-apply').disabled=state.busy||!state.image||!state.connected||state.viewingPast;
+  $('show-current').hidden=!state.viewingPast;
+  $('show-current').disabled=state.busy;
   $('upload').disabled=state.busy; $('recipe-upload').disabled=state.busy||!state.image;
   $('manual-apply').disabled=state.busy||!currentFeature()?.available;
   $('reset').disabled=state.busy||!currentFeature()?.available;
@@ -30,7 +32,7 @@ function buttons() {
   $('undo').disabled=state.busy||!state.dialogueStatus?.can_undo;
   $('reset-image').disabled=state.busy||!state.image;
   $('cancel-question').disabled=state.busy||!state.dialogueStatus?.dialogue?.pending?.length;
-  document.querySelectorAll('#reply-options button').forEach(el=>el.disabled=state.busy||!state.connected);
+  document.querySelectorAll('#reply-options button').forEach(el=>el.disabled=state.busy||!state.connected||state.viewingPast);
   document.querySelectorAll('#sliders input,#sliders select').forEach(el=>el.disabled=state.busy);
   document.querySelector('.status-box').classList.toggle('busy',state.busy);
 }
@@ -79,7 +81,7 @@ $('upload').onchange=async event=>{
   try {
     state.busy=true; buttons(); message('Bild wird lokal geladen …');
     state.image=await api('images',{filename:file.name,content:(await readFile(file)).split(',')[1]});
-    state.results={text:null,manual:null};state.responses={text:null,manual:null};state.params={};state.source=null;state.history=[];state.dialogueStatus=null;renderDialogue();
+    state.results={text:null,manual:null};state.responses={text:null,manual:null};state.params={};state.source=null;state.history=[];state.dialogueStatus=null;state.currentText=null;state.currentResponse=null;state.viewingPast=false;renderDialogue();
     $('history').innerHTML='<p class="muted">Deine Tests erscheinen hier.</p>';
     $('manual-source').textContent='';state.catalog=[];
     $('image-info').textContent=`${file.name} · ${state.image.size.join(' × ')} px`;
@@ -109,10 +111,13 @@ async function runJob(kind,payload) {
         const mode=['manual','manual_reference'].includes(kind)?'manual':'text';
         if(kind!=='prepare')state.responses[mode]=outcome;
         if(outcome.dialogue){state.dialogueStatus=outcome;renderDialogue();}
-        if(outcome.status==='control'&&outcome.action!=='cancel')state.results.text=outcome.restored||null;
+        if(outcome.status==='control')state.results.text=outcome.action==='cancel'?state.currentText:(outcome.restored||null);
         if(outcome.status==='edited'){
           state.results[mode]=outcome;
           state.history.unshift({mode,outcome});state.history=state.history.slice(0,12);renderHistory();
+        }
+        if(mode==='text'&&kind!=='prepare'){
+          state.currentText=state.results.text;state.currentResponse=outcome;state.viewingPast=false;
         }
         renderOutcome();
         message(outcome.message,false,outcome.timings?`Gesamt: ${outcome.timings.total_seconds}s · LLM: ${outcome.timings.llm_seconds??'–'}s · Warping: ${outcome.timings.warp_seconds??'–'}s`:'');
@@ -140,6 +145,7 @@ function renderDialogue(){
   const options=question==='side'?['Bildlinks','Bildrechts']:question==='axis'?['Horizontal','Vertikal']:[];
   for(const option of options){const button=document.createElement('button');button.className='secondary';button.textContent=option;button.onclick=()=>{$('prompt').value=option;$('text-apply').click();};$('reply-options').append(button);}
 }
+$('show-current').onclick=()=>{state.results.text=state.currentText;state.responses.text=state.currentResponse;state.viewingPast=false;renderOutcome();message('Aktueller Bildstand wieder angezeigt.');};
 $('prompt').onkeydown=event=>{if(event.ctrlKey&&event.key==='Enter'&&!$('text-apply').disabled)$('text-apply').click();};
 
 async function refreshCatalog() {
@@ -228,24 +234,25 @@ $('transfer').onclick=async()=>{
 function renderHistory(){
   $('history').innerHTML='';state.history.forEach(({mode,outcome})=>{
     const button=document.createElement('button');button.textContent=`${mode==='text'?'Text':'Manuell'} · ${outcome.text||outcome.message}`;
-    button.onclick=()=>{state.results[mode]=outcome;state.responses[mode]=outcome;setMode(mode);message(outcome.message);};$('history').append(button);
+    button.onclick=()=>{state.results[mode]=outcome;state.responses[mode]=outcome;if(mode==='text')state.viewingPast=outcome.result_id!==state.currentText?.result_id;setMode(mode);message(state.viewingPast&&mode==='text'?'Du betrachtest einen früheren Schritt. Zum Weiterbearbeiten den aktuellen Bildstand anzeigen.':outcome.message);};$('history').append(button);
   });
 }
 function renderOutcome(){
   const outcome=state.results[state.mode];const details=outcome?.details;
+  const difference=state.mode==='manual'?(details?.step_difference||details?.difference):details?.difference;
   const latest=state.responses[state.mode]||outcome;
   $('original-reference').textContent=state.mode==='text'?'Upload-Original':state.source?'Eingabe des untersuchten Schritts':'Manuelles Referenzbild';
   loadPictures(outcome);
   $('result-label').textContent=outcome?(state.mode==='text'?'Textbearbeitung':'Manuelles Warping'):'Noch kein Ergebnis';
-  $('focus').disabled=!details?.difference?.bbox;
-  $('difference-info').textContent=details?`${fmt(details.difference.percent)} % der Pixel verändert · ${details.difference.changed_pixels.toLocaleString('de-DE')} Pixel`:'Gemeinsamer Zoom · zum Verschieben im Bild ziehen';
+  $('focus').disabled=!difference?.bbox;
+  $('difference-info').textContent=details?`${fmt(difference.percent)} % der Pixel verändert · ${difference.changed_pixels.toLocaleString('de-DE')} Pixel · ${state.mode==='text'?'zum Upload-Original':'zum Eingabebild dieses Schritts'}`:'Gemeinsamer Zoom · zum Verschieben im Bild ziehen';
   $('full-json').textContent=latest?json(latest):'Noch keine Bearbeitung.';
   $('llm-json').textContent=latest?.interpretation?json(latest.interpretation):details?.llm?json({raw:details.llm.raw,decision:details.llm.decision}):state.mode==='manual'?'Manuelle Bearbeitung ohne LLM.':'Noch keine Textanfrage.';
   $('geometry-json').textContent=details?json(details.metrics):'Noch keine Geometriedaten.';
   $('geometry').innerHTML=details?`<p class="muted">Bewegungsfaktor: ${fmt(details.metrics.motion_scale)} · Außerhalb der Maske unverändert: ${details.metrics.outside_edit_mask_identical?'ja':'nein'}. Effektive Geometrie wird unten vollständig ausgegeben. Begrenzungen verändern Zielpunkte; daraus folgt kein einzelner neuer Reglerwert.</p>`:'';
   $('bridge').innerHTML=details?bridgeTable(outcome):'<p class="muted">Die angeforderten Werte und ihre Neutralstellungen erscheinen hier.</p>';
   const downloads=$('download-links');downloads.innerHTML='';
-  if(outcome){for(const [file,label] of [['result.png','Ergebnis PNG'],['comparison.png','Vergleich'],['difference.png','Differenz'],['bundle.zip','Alles als ZIP']]){
+  if(outcome){for(const [file,label] of [['result.png','Ergebnis PNG'],['comparison.png','Vergleich'],[state.mode==='manual'?'step_difference.png':'difference.png','Differenz'],['bundle.zip','Alles als ZIP']]){
     const link=document.createElement('a');link.href=`/api/results/${outcome.result_id}/${file}`;link.download=file;link.textContent=label;downloads.append(link);
   }}else downloads.innerHTML='<span class="muted">Nach der ersten Bearbeitung verfügbar.</span>';
   buttons();
@@ -271,7 +278,7 @@ function bridgeTable(outcome){
 async function loadPictures(outcome){
   const version=++state.loadVersion;
   const reference=state.mode==='manual'?(outcome?`/api/results/${outcome.result_id}/original.png`:`/api/images/${state.image?.image_id}/manual.png`):`/api/images/${state.image?.image_id}/original.png`;
-  const paths={original:state.image?reference:null,result:outcome?`/api/results/${outcome.result_id}/result.png`:null,difference:outcome?`/api/results/${outcome.result_id}/difference.png`:null};
+  const paths={original:state.image?reference:null,result:outcome?`/api/results/${outcome.result_id}/result.png`:null,difference:outcome?`/api/results/${outcome.result_id}/${state.mode==='manual'?'step_difference':'difference'}.png`:null};
   await Promise.all(Object.entries(paths).map(async([key,path])=>{
     if(!path){state.pictures[key]=null;return;}
     try{const image=new Image();image.src=path;await image.decode();if(version===state.loadVersion)state.pictures[key]=image;}
@@ -294,7 +301,8 @@ function resetView(){state.view={zoom:1,x:.5,y:.5};$('zoom').value=1;drawAll();}
 $('zoom').oninput=()=>{state.view.zoom=Number($('zoom').value);drawAll();};$('fit').onclick=resetView;
 $('gain').oninput=()=>{$('gain-value').textContent=$('gain').value;drawAll();};
 $('focus').onclick=()=>{
-  const bbox=state.results[state.mode]?.details?.difference?.bbox;if(!bbox||!state.image)return;
+  const details=state.results[state.mode]?.details;
+  const bbox=(state.mode==='manual'?details?.step_difference:details?.difference)?.bbox;if(!bbox||!state.image)return;
   const [w,h]=state.image.size;state.view.x=(bbox[0]+bbox[2])/(2*w);state.view.y=(bbox[1]+bbox[3])/(2*h);
   state.view.zoom=Math.min(8,Math.max(1,Math.min(w/(bbox[2]-bbox[0]+30),h/(bbox[3]-bbox[1]+30))*.8));
   $('zoom').value=state.view.zoom;drawAll();

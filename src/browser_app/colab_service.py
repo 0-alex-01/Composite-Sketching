@@ -11,6 +11,8 @@ def start_service(engine, port=8787, token=None):
     version=getattr(engine,'payload',{}).get('prompt_version') or engine.metadata.get('prompt_version')
     if version!=PROMPT_VERSION:
         raise ValueError('Veralteter LLM-Prompt. Bitte das aktuelle browser_llm_service.ipynb verwenden.')
+    if getattr(engine,'dialogue_protocol',None)!='face-dialogue-v1':
+        raise ValueError('Veraltete Inferenz-Laufzeit ohne Seitengrammatik. Bitte die Modellzelle des aktuellen Notebooks erneut ausführen.')
     token = token or secrets.token_urlsafe(32)
     if len(token)<20:
         raise ValueError('Verbindungscode ist zu kurz.')
@@ -40,7 +42,7 @@ def start_service(engine, port=8787, token=None):
                 return
             if self.path != '/health':
                 return self.reply(404,dict(error='Not found'))
-            self.reply(200,dict(service='composite-llm-v1',prompt_version=version,protocol='face-dialogue-v1',model=engine.metadata))
+            self.reply(200,dict(service='composite-llm-v1',prompt_version=version,protocol=engine.dialogue_protocol,model=engine.metadata))
 
         def do_POST(self):
             if not self.authenticated():
