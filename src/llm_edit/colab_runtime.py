@@ -104,7 +104,8 @@ class ColabInterpreter:
         from lmformatenforcer.integrations.transformers import build_transformers_prefix_allowed_tokens_fn
         if self.model is None:
             raise RuntimeError('Zuerst engine.load() ausführen.')
-        if not isinstance(text, str) or not text.strip() or len(text) > 4000:
+        context_limit = 10000 if hasattr(self.contract, 'schema_for_request') else 4000
+        if not isinstance(text, str) or not text.strip() or len(text) > context_limit:
             raise ValueError('Bitte eine Anweisung mit 1 bis 4000 Zeichen eingeben.')
         messages = [{'role': 'system', 'content': self.payload['system_prompt']},
                     {'role': 'user', 'content': text}]
@@ -115,8 +116,8 @@ class ColabInterpreter:
         if length + 128 > 4096:
             raise ValueError('Anweisung überschreitet den Vergleichskontext; kein Abschneiden.')
         # A new parser per independent request; no state from the previous answer.
-        prefix = build_transformers_prefix_allowed_tokens_fn(
-            self.tokenizer_data, JsonSchemaParser(self.payload['schema']))
+        schema = self.contract.schema_for_request(text) if hasattr(self.contract, 'schema_for_request') else self.payload['schema']
+        prefix = build_transformers_prefix_allowed_tokens_fn(self.tokenizer_data, JsonSchemaParser(schema))
         eos = self.model.generation_config.eos_token_id
         config = GenerationConfig(do_sample=False, max_new_tokens=128,
             repetition_penalty=1., use_cache=True, eos_token_id=eos,

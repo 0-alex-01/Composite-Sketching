@@ -49,8 +49,9 @@ class NotebookEditor:
                          layout=widgets.Layout(width='50%'))], layout=widgets.Layout(width='100%'))
         self.widget = widgets.VBox([
             widgets.HTML('<h3>Gesichtsmerkmale per Text bearbeiten</h3>'
-                '<p>Bild auswählen, eine Änderung beschreiben und anwenden. '
-                'Jede Änderung bezieht sich auf das Original.</p>'
+                '<p>Bild auswählen, eine Änderung beschreiben und anwenden. '+
+                ('Weitere Änderungen beziehen sich auf das aktuelle Ergebnis. /undo, /reset und /cancel sind möglich.</p>'
+                 if getattr(session,'iterative',False) else 'Jede Änderung bezieht sich auf das Original.</p>')+
                 '<p>Bereiche: Nase, Augen, Augenbrauen, Lippen und Mund. '
                 'Links und rechts beziehen sich auf die Bildansicht.</p>'),
             self.upload, self.text, widgets.HBox([self.apply_button, self.download_button]),
@@ -138,17 +139,21 @@ class NotebookEditor:
 
     def show_outcome(self, outcome):
         """Use the same result presentation for direct cells and button requests."""
-        if outcome['status'] == 'edited':
-            with Image.open(outcome['result']) as image:
+        restored = self.session.last_edit if outcome['status']=='control' else None
+        if outcome['status'] == 'edited' or restored:
+            with Image.open((restored or outcome)['result']) as image:
                 self.result_view.value = preview_bytes(image.convert('RGB'))
             self.result_view.layout.display = ''
             self._message(outcome['message'])
         else:
             self._message(outcome['message']+'\nEs wurde kein Bild geändert.')
+            if outcome['status']=='control' and outcome.get('action')=='reset':
+                self.result_view.value=b''
+                self.result_view.layout.display='none'
         with self.details:
             self.details.clear_output(wait=True)
-            print(json.dumps(dict(text=outcome.get('text'), decision=outcome['decision'],
-                                  timings=outcome['timings']), ensure_ascii=False, indent=2))
+            print(json.dumps(dict(text=outcome.get('text'), decision=outcome.get('decision'),
+                                  timings=outcome.get('timings'),dialogue=outcome.get('dialogue')), ensure_ascii=False, indent=2))
 
     async def _apply(self, text):
         started = time.perf_counter()
