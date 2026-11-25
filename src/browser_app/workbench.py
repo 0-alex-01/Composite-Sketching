@@ -14,6 +14,8 @@ from PIL import Image, ImageChops
 
 from src.edit_demo.session import EditSession
 from src.llm_edit.catalog import CATALOG, FEATURES, TITLES, spec_for
+from src.llm_edit.dialogue import PROMPT_VERSION
+from src.landmarks.mapping import FEATURES as AUTO_FEATURES
 from src.llm_edit.runner import load_annotations
 from src.warping.common.artifacts import run_path
 from src.warping.common.editor import save_run
@@ -96,10 +98,12 @@ class Workbench:
     def upload(self, content, filename):
         ident = uuid4().hex
         session = EditSession(self.engine, self.workspace/ident, detector_factory=self.detector_factory,
-                              prompt_version='edit-demo-v1-image-sides')
+                              prompt_version=PROMPT_VERSION,dialogue=True,iterative=True)
         session.set_image(content, filename)
+        manual=EditSession(DisconnectedInterpreter(),self.workspace/ident/'manual',detector_factory=self.detector_factory)
+        manual.set_image(content,filename)
         with self.lock:
-            self.sessions[ident] = dict(session=session, busy=False)
+            self.sessions[ident] = dict(session=session,manual=manual,busy=False)
         return dict(image_id=ident, size=list(session.original.size), filename=session.filename)
 
     def get(self, ident):
@@ -121,7 +125,7 @@ class Workbench:
             return dict(job)
 
     def _run(self, entry, job, kind, payload, engine):
-        session = entry['session']
+        session = entry['manual'] if kind in ('manual','manual_reference') else entry['session']
         try:
             job['status'] = 'running'
             if kind == 'text':
@@ -134,18 +138,48 @@ class Workbench:
                     if session._recipes is None:
                         session._detect()
                     session._phase('done')
+                    entry['manual']._recipes=dict(session._recipes)
+                    entry['manual']._failures=dict(session._failures)
                 outcome = dict(status='prepared', message='Gesichtsmerkmale vorbereitet.')
+            elif kind in ('undo','reset','cancel'):
+                outcome=session.control(kind)
+            elif kind=='manual_reference':
+                source=payload.get('source_result')
+                if source:
+                    selected=self.results.get(source)
+                    if selected is None or selected['image_id']!=job['image_id']:
+                        raise ValueError('Der Schritt gehört nicht zu diesem Bild.')
+                    image=selected['folder']/'original.png'
+                else:
+                    image=entry['session'].image_path
+                session.set_image(image.read_bytes(),image.name)
+                if source:
+                    recipe_path=selected['folder']/'edit.json'
+                    annotations=load_annotations(session.original,[recipe_path])
+                    feature=next(iter(annotations))
+                    if feature in AUTO_FEATURES:session._detect()
+                    if session._recipes is None:session._recipes={}
+                    session._recipes[feature]=recipe_path
+                else:
+                    session._detect()
+                outcome=dict(status='prepared',message='Eingabebild des ausgewählten Schritts als manuelle Referenz übernommen.' if source else
+                    'Upload-Original als manuelle Referenz wiederhergestellt.')
             else:
                 raise ValueError('Unbekannter Auftrag.')
             response = dict(outcome)
-            if kind == 'text':
+            if kind == 'text' and session.engine.decision is not None:
                 response['interpretation'] = dict(decision=session.engine.decision, details=session.engine.details)
             if outcome['status'] == 'edited':
                 result_id = uuid4().hex
                 details = inspect_result(outcome, session.original)
                 with self.lock:
-                    self.results[result_id] = dict(folder=Path(outcome['folder']), image_id=job['image_id'])
+                    self.results[result_id] = dict(folder=Path(outcome['folder']), image_id=job['image_id'],response=response)
                 response.update(result_id=result_id, details=details)
+            if outcome['status']=='control':
+                response['restored']=next((item['response'] for item in self.results.values()
+                    if session.last_edit and item['folder']==Path(session.last_edit['folder'])),None)
+            if kind not in ('manual','manual_reference'):
+                response.update(entry['session'].dialogue_status())
             job.update(status='done', outcome=response)
         except Exception as error:
             session.record_error(error, 'browser_'+kind)
@@ -160,12 +194,14 @@ class Workbench:
             if job_id not in self.jobs:
                 raise ValueError('Auftrag nicht gefunden.')
             job = dict(self.jobs[job_id])
-            job['progress'] = dict(self.get(job['image_id'])['session'].progress)
+            entry=self.get(job['image_id'])
+            session=entry['manual'] if job['kind'] in ('manual','manual_reference') else entry['session']
+            job['progress'] = dict(session.progress)
             job['elapsed'] = round(time.time()-job['created'],1)
             return job
 
     def catalog(self, ident):
-        session = self.get(ident)['session']
+        session = self.get(ident)['manual']
         recipes = session._recipes or {}
         features = []
         for feature in FEATURES:
@@ -183,7 +219,7 @@ class Workbench:
             entry = self.get(ident)
             if entry['busy']:
                 raise ValueError('Bitte die laufende Bearbeitung abwarten.')
-            session = entry['session']
+            session = entry['manual']
             path = session.image_path.parent/('import_'+uuid4().hex+'.json')
             path.write_text(json.dumps(recipe, allow_nan=False), encoding='utf-8')
             try:
@@ -245,7 +281,7 @@ class Workbench:
             return outcome
 
     def artifact(self, result_id, name):
-        if name not in ('result.png','original.png','difference.png','comparison.png','instruction.json','run.json','edit.json','llm_request.json'):
+        if name not in ('result.png','original.png','uploaded_original.png','difference.png','comparison.png','instruction.json','run.json','edit.json','llm_request.json','dialogue.json'):
             raise ValueError('Unbekannte Ergebnisdatei.')
         return self.results[result_id]['folder']/name
 

@@ -4,9 +4,13 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import secrets
 import threading
+from src.llm_edit.dialogue import PROMPT_VERSION
 
 
 def start_service(engine, port=8787, token=None):
+    version=getattr(engine,'payload',{}).get('prompt_version') or engine.metadata.get('prompt_version')
+    if version!=PROMPT_VERSION:
+        raise ValueError('Veralteter LLM-Prompt. Bitte das aktuelle browser_llm_service.ipynb verwenden.')
     token = token or secrets.token_urlsafe(32)
     if len(token)<20:
         raise ValueError('Verbindungscode ist zu kurz.')
@@ -36,7 +40,7 @@ def start_service(engine, port=8787, token=None):
                 return
             if self.path != '/health':
                 return self.reply(404,dict(error='Not found'))
-            self.reply(200,dict(service='composite-llm-v1',model=engine.metadata))
+            self.reply(200,dict(service='composite-llm-v1',prompt_version=version,protocol='face-dialogue-v1',model=engine.metadata))
 
         def do_POST(self):
             if not self.authenticated():
@@ -45,14 +49,14 @@ def start_service(engine, port=8787, token=None):
                 return self.reply(404,dict(error='Not found'))
             try:
                 length = int(self.headers.get('Content-Length','0'))
-                if not 0<length<=24000:
+                if not 0<length<=65000:
                     raise ValueError('Ungültige Anfragegröße.')
                 payload = json.loads(self.rfile.read(length))
                 if not isinstance(payload,dict) or set(payload) != {'text'}:
                     raise ValueError('Nur text ist erlaubt; keine Bilder oder weiteren Felder.')
                 text = payload['text']
-                if not isinstance(text,str) or not text.strip() or len(text)>4000:
-                    raise ValueError('Text muss 1 bis 4000 Zeichen haben.')
+                if not isinstance(text,str) or not text.strip() or len(text)>10000:
+                    raise ValueError('Dialogkontext muss 1 bis 10000 Zeichen haben.')
             except (ValueError,TypeError) as error:
                 return self.reply(400,dict(error=str(error)))
             if not lock.acquire(blocking=False):

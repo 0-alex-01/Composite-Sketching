@@ -71,10 +71,16 @@ def create_server(workbench, port=8765):
                     entry = workbench.get(parts[2])
                     if parts[3]=='original.png':
                         return self.file(entry['session'].image_path)
+                    if parts[3]=='manual.png':
+                        return self.file(entry['manual'].image_path)
+                    if parts[3]=='conversation':
+                        return self.send(200,entry['session'].dialogue_status())
                     if parts[3]=='catalog':
                         return self.send(200,workbench.catalog(parts[2]))
                     if parts[3]=='diagnostics.zip':
                         return self.file(diagnostic_archive(entry['session']),download=True)
+                    if parts[3]=='manual-diagnostics.zip':
+                        return self.file(diagnostic_archive(entry['manual']),download=True)
                 if len(parts)==4 and parts[:2]==['api','results']:
                     if parts[3]=='bundle.zip':
                         return self.file(workbench.archive(parts[2]),download=True)

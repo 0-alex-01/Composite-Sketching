@@ -2,7 +2,7 @@
 const $ = id => document.getElementById(id);
 const state = {mode:location.pathname==='/manual'?'manual':'text', image:null, busy:false,
   connected:false, catalog:[], params:{}, results:{text:null,manual:null}, responses:{text:null,manual:null}, history:[], source:null,
-  view:{zoom:1,x:.5,y:.5}, pictures:{}, loadVersion:0};
+  view:{zoom:1,x:.5,y:.5}, pictures:{}, loadVersion:0, dialogueStatus:null};
 const json = value => JSON.stringify(value,null,2);
 const esc = value => String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt = value => typeof value==='number'?Number(value.toFixed(5)).toString():String(value);
@@ -27,6 +27,10 @@ function buttons() {
   $('feature').disabled=state.busy; $('side').disabled=state.busy;
   $('connect').disabled=state.busy;
   $('transfer').disabled=state.busy||!state.results[state.mode]?.details?.resolved_parameters;
+  $('undo').disabled=state.busy||!state.dialogueStatus?.can_undo;
+  $('reset-image').disabled=state.busy||!state.image;
+  $('cancel-question').disabled=state.busy||!state.dialogueStatus?.dialogue?.pending?.length;
+  document.querySelectorAll('#reply-options button').forEach(el=>el.disabled=state.busy||!state.connected);
   document.querySelectorAll('#sliders input,#sliders select').forEach(el=>el.disabled=state.busy);
   document.querySelector('.status-box').classList.toggle('busy',state.busy);
 }
@@ -57,6 +61,8 @@ function setMode(mode, push=true) {
   $('nav-text').classList.toggle('active',mode==='text'); $('nav-manual').classList.toggle('active',mode==='manual');
   $('text-panel').hidden=mode!=='text'; $('manual-panel').hidden=mode!=='manual';
   $('connection-card').hidden=mode!=='text';
+  $('reference-note').textContent=mode==='text'?'Textwünsche verändern das aktuelle Ergebnis schrittweise. Links und rechts meinen die Bildansicht.':'Manuelle Regler beziehen sich auf das ausgewählte Referenzbild. Der Textdialog bleibt dabei unverändert.';
+  $('diagnostics').href=state.image?`/api/images/${state.image.image_id}/${mode==='manual'?'manual-':''}diagnostics.zip`:'';
   $('title').textContent=mode==='text'?'Gesichter per Text bearbeiten':'Warping mit manuellen Reglern';
   $('subtitle').textContent=mode==='text'?'Beschreibe eine Änderung und verfolge den Weg vom Wunsch bis zum Bild.':'Untersuche die Wirkung einzelner Regler am unveränderten Original.';
   renderOutcome(); buttons();
@@ -73,7 +79,7 @@ $('upload').onchange=async event=>{
   try {
     state.busy=true; buttons(); message('Bild wird lokal geladen …');
     state.image=await api('images',{filename:file.name,content:(await readFile(file)).split(',')[1]});
-    state.results={text:null,manual:null};state.responses={text:null,manual:null};state.params={};state.source=null;state.history=[];
+    state.results={text:null,manual:null};state.responses={text:null,manual:null};state.params={};state.source=null;state.history=[];state.dialogueStatus=null;renderDialogue();
     $('history').innerHTML='<p class="muted">Deine Tests erscheinen hier.</p>';
     $('manual-source').textContent='';state.catalog=[];
     $('image-info').textContent=`${file.name} · ${state.image.size.join(' × ')} px`;
@@ -100,9 +106,11 @@ async function runJob(kind,payload) {
       if(current.status==='done'){
         if(state.image?.image_id!==imageId)return null;
         const outcome=current.outcome;
-        if(kind!=='prepare')state.responses[kind==='text'?'text':'manual']=outcome;
+        const mode=['manual','manual_reference'].includes(kind)?'manual':'text';
+        if(kind!=='prepare')state.responses[mode]=outcome;
+        if(outcome.dialogue){state.dialogueStatus=outcome;renderDialogue();}
+        if(outcome.status==='control'&&outcome.action!=='cancel')state.results.text=outcome.restored||null;
         if(outcome.status==='edited'){
-          const mode=kind==='text'?'text':'manual';
           state.results[mode]=outcome;
           state.history.unshift({mode,outcome});state.history=state.history.slice(0,12);renderHistory();
         }
@@ -117,8 +125,21 @@ async function runJob(kind,payload) {
 }
 $('text-apply').onclick=async()=>{
   const text=$('prompt').value.trim();if(!text){message('Bitte einen Änderungswunsch eingeben.',true);return;}
-  try{await runJob('text',{text});await refreshCatalog();}catch(error){message(error.message,true);}
+  try{await runJob('text',{text});$('prompt').value='';$('prompt').focus();await refreshCatalog();}catch(error){message(error.message,true);}
 };
+for(const [id,kind] of [['undo','undo'],['reset-image','reset'],['cancel-question','cancel']])$(id).onclick=async()=>{
+  try{await runJob(kind,{});}catch(error){message(error.message,true);}
+};
+function renderDialogue(){
+  const dialogue=state.dialogueStatus?.dialogue, turns=dialogue?.messages||[];
+  $('conversation').innerHTML=turns.length?turns.map(turn=>`<div class="dialogue-turn ${turn.role==='user'?'user':'assistant'}"><small>${turn.role==='user'?'Du':'Assistent'}</small><p>${esc(turn.text)}</p></div>`).join(''):'<p class="muted">Starte mit einer Änderung. Danach kannst du „noch etwas schmaler“ schreiben oder eine Rückfrage beantworten.</p>';
+  $('conversation').scrollTop=$('conversation').scrollHeight;
+  $('revision').textContent=state.dialogueStatus?`Bildstand ${state.dialogueStatus.revision}`:'Noch keine Änderung';
+  $('reply-options').innerHTML='';
+  const question=dialogue?.pending?.at(-1)?.question;
+  const options=question==='side'?['Bildlinks','Bildrechts']:question==='axis'?['Horizontal','Vertikal']:[];
+  for(const option of options){const button=document.createElement('button');button.className='secondary';button.textContent=option;button.onclick=()=>{$('prompt').value=option;$('text-apply').click();};$('reply-options').append(button);}
+}
 $('prompt').onkeydown=event=>{if(event.ctrlKey&&event.key==='Enter'&&!$('text-apply').disabled)$('text-apply').click();};
 
 async function refreshCatalog() {
@@ -192,14 +213,15 @@ $('recipe-upload').onchange=async event=>{
 };
 $('transfer').onclick=async()=>{
   const outcome=state.results[state.mode];if(!outcome?.details?.resolved_parameters)return;
-  await refreshCatalog();
+  try{await runJob('manual_reference',{source_result:outcome.result_id});}catch(error){message(error.message,true);return;}
+  state.params={};await refreshCatalog();
   const feature=outcome.decision?.instruction?.region||outcome.details.instruction.feature;
   const definition=state.catalog.find(f=>f.name===feature);
   state.params[feature]={...neutralParams(definition),...structuredClone(outcome.details.resolved_parameters)};state.source=outcome.result_id;
   $('feature').value=feature;renderSides();
   const names=Object.keys(outcome.details.resolved_parameters);$('side').value=names.length===1?names[0]:'all';renderSliders();
   state.results.manual=outcome;state.responses.manual=outcome;setMode('manual');
-  $('manual-source').textContent='Werte aus der ausgewählten Bearbeitung übernommen. Alle weiteren Änderungen sind separate manuelle Tests.';
+  $('manual-source').textContent='Eingabebild und Werte dieses Schritts übernommen. Manuelle Tests verändern den Textdialog nicht.';
   message('Reglerwerte übernommen. Du kannst ihre Wirkung jetzt einzeln untersuchen.');
 };
 
@@ -212,6 +234,7 @@ function renderHistory(){
 function renderOutcome(){
   const outcome=state.results[state.mode];const details=outcome?.details;
   const latest=state.responses[state.mode]||outcome;
+  $('original-reference').textContent=state.mode==='text'?'Upload-Original':state.source?'Eingabe des untersuchten Schritts':'Manuelles Referenzbild';
   loadPictures(outcome);
   $('result-label').textContent=outcome?(state.mode==='text'?'Textbearbeitung':'Manuelles Warping'):'Noch kein Ergebnis';
   $('focus').disabled=!details?.difference?.bbox;
@@ -247,7 +270,8 @@ function bridgeTable(outcome){
 
 async function loadPictures(outcome){
   const version=++state.loadVersion;
-  const paths={original:state.image?`/api/images/${state.image.image_id}/original.png`:null,result:outcome?`/api/results/${outcome.result_id}/result.png`:null,difference:outcome?`/api/results/${outcome.result_id}/difference.png`:null};
+  const reference=state.mode==='manual'?(outcome?`/api/results/${outcome.result_id}/original.png`:`/api/images/${state.image?.image_id}/manual.png`):`/api/images/${state.image?.image_id}/original.png`;
+  const paths={original:state.image?reference:null,result:outcome?`/api/results/${outcome.result_id}/result.png`:null,difference:outcome?`/api/results/${outcome.result_id}/difference.png`:null};
   await Promise.all(Object.entries(paths).map(async([key,path])=>{
     if(!path){state.pictures[key]=null;return;}
     try{const image=new Image();image.src=path;await image.decode();if(version===state.loadVersion)state.pictures[key]=image;}
