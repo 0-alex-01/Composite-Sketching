@@ -220,6 +220,7 @@ __marimo__/
 .streamlit/secrets.toml
 
 # Generated Colab transfer bundle and notebook outputs
+composite_edit_demo/
 notebooks/flux_colab_inputs.zip
 flux_live_inputs/
 flux_live_results/

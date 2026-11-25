@@ -2,6 +2,11 @@
 
 ## Textanweisungen mit LLM und Warping
 
+Der [interaktive Colab-Prototyp](notebooks/edit_demo/README.md) verbindet
+Bild-Upload, Textwunsch, Qwen3-14B, Validierung und Warping direkt im Notebook.
+Die Oberfläche liegt separat unter [src/edit_demo](src/edit_demo/README.md).
+Das Modell wird wiederverwendet; ein manueller JSON-Transfer entfällt.
+
 Die [LLM-Anbindung](src/llm_edit/README.md) übersetzt deutsche Änderungswünsche
 mit einem lokal ausgeführten Qwen-Modell in validierte Warping-Anweisungen.
 Einzelne Regler unterstützen leicht, mittel und stark; Bild und bildgebundene

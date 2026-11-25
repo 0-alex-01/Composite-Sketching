@@ -2,6 +2,11 @@
 
 Stand: 22. November 2026.
 
+Der neue [interaktive Colab-Prototyp](../edit_demo/README.md) verbindet Bild,
+Texteingabe, geladene Qwen3-14B-Inferenz und Warping in einer Notebook-Oberfläche.
+Die Modell- und Warping-Logik wird aus diesem Bereich wiederverwendet; die
+Oberfläche liegt separat unter `src/edit_demo`.
+
 Neu vom 23. November: Die [Anbindung der Colab-JSON-Ausgabe an das Warping](WARPING_ANBINDUNG.md)
 ist implementiert. `--instruction DATEI.json --image BILD` verarbeitet eine
 exportierte Entscheidung ohne lokalen LLM-Start; unterstützte Landmarken werden
