@@ -130,10 +130,62 @@ class EditDemoTests(unittest.TestCase):
 
     def test_missing_image_is_rejected_before_inference(self):
         engine = ExampleEngine()
-        session = EditSession(engine, '.')
-        with self.assertRaisesRegex(ValueError, 'Bild hochladen'):
-            session.apply('Nase schmaler')
+        with tempfile.TemporaryDirectory() as folder:
+            session = EditSession(engine, folder)
+            with self.assertRaisesRegex(ValueError, 'Bild hochladen'):
+                session.apply('Nase schmaler')
         self.assertEqual(engine.calls, [])
+
+    def test_processing_error_archive_preserves_traceback_without_images(self):
+        from src.edit_demo.diagnostics import diagnostic_archive
+        engine = ExampleEngine()
+        with tempfile.TemporaryDirectory() as folder:
+            session = EditSession(engine, folder)
+            session.set_image(picture()[1])
+            with patch.object(engine,'interpret',side_effect=RuntimeError('controlled inference failure')):
+                with self.assertRaisesRegex(RuntimeError,'controlled inference failure'):
+                    session.apply('Nase schmaler')
+            self.assertEqual(session.progress['phase'],'error')
+            with ZipFile(diagnostic_archive(session)) as archive:
+                self.assertEqual(set(archive.namelist()), {'events.jsonl','status.json'})
+                status=json.loads(archive.read('status.json'))
+                self.assertEqual(status['last_error']['source'],'processing')
+                self.assertIn('controlled inference failure',status['last_error']['traceback'])
+                events=[json.loads(line) for line in archive.read('events.jsonl').decode('utf-8').splitlines()]
+                self.assertTrue(any(e['event']=='error' for e in events))
+                self.assertTrue(any(e['event']=='request' and e['text']=='Nase schmaler' for e in events))
+
+    @unittest.skipUnless(importlib.util.find_spec('IPython'), 'Native display requires a notebook environment')
+    def test_direct_run_shows_native_result_and_phases_without_widgets(self):
+        from src.edit_demo.diagnostics import run_direct
+        with tempfile.TemporaryDirectory() as folder, \
+             patch('src.edit_demo.session.build_annotations',return_value=(REGION,{})):
+            session=EditSession(ExampleEngine(),folder,detector_factory=Detector)
+            session.set_image(picture()[1])
+            with patch('IPython.display.display') as display, redirect_stdout(io.StringIO()) as output:
+                result=run_direct(session,'Nase schmaler')
+            self.assertEqual(result['status'],'edited')
+            self.assertIn('Textverständnis / LLM',output.getvalue())
+            self.assertIn('Warping und Bilddateien speichern',output.getvalue())
+            self.assertEqual(display.call_count,1)
+            self.assertIsNone(session.phase_callback)
+
+    @unittest.skipUnless(importlib.util.find_spec('IPython'), 'Native display requires a notebook environment')
+    def test_direct_run_failure_is_printed_and_exported(self):
+        from src.edit_demo.diagnostics import run_direct
+        engine=ExampleEngine()
+        with tempfile.TemporaryDirectory() as folder:
+            session=EditSession(engine,folder)
+            session.set_image(picture()[1])
+            with patch.object(engine,'interpret',side_effect=ValueError('controlled direct failure')), \
+                 redirect_stdout(io.StringIO()) as output:
+                result=run_direct(session,'Nase schmaler')
+            self.assertIsNone(result)
+            self.assertIn('FEHLER IM DIREKTTEST',output.getvalue())
+            self.assertIn('controlled direct failure',output.getvalue())
+            self.assertTrue(list((Path(folder)/'diagnostics').glob('edit_demo_diagnostics_*.zip')))
+            self.assertEqual(session.last_error['source'],'direct_cell')
+            self.assertIsNone(session.phase_callback)
 
     def test_bundle_is_source_only_and_uses_a_separate_side_convention(self):
         import hashlib
@@ -158,6 +210,86 @@ class EditDemoTests(unittest.TestCase):
 
 @unittest.skipUnless(importlib.util.find_spec('ipywidgets'), 'Notebook widgets are an optional Colab dependency')
 class NotebookUITests(unittest.IsolatedAsyncioTestCase):
+    async def test_direct_notebook_cell_populates_widget_and_downloads_existing_result(self):
+        from src.edit_demo.notebook_ui import NotebookEditor
+        from src.edit_demo.diagnostics import snapshot
+        cells = [''.join(c['source']) for c in build_notebook()['cells'] if c['cell_type']=='code']
+        direct = next(c for c in cells if 'direct_outcome = run_direct' in c)
+        download = next(c for c in cells if 'result_zip = session.result_archive()' in c)
+        downloads = []
+        with tempfile.TemporaryDirectory() as folder, \
+             patch('src.edit_demo.session.build_annotations',return_value=(REGION,{})), \
+             patch('IPython.display.display') as display, redirect_stdout(io.StringIO()):
+            session = EditSession(ExampleEngine(), folder, detector_factory=Detector)
+            session.set_image(picture()[1])
+            editor = NotebookEditor(session, widget_upload=False)
+            namespace = dict(session=session, editor=editor)
+            exec(compile(direct, 'direct-cell', 'exec'), namespace)
+            self.assertFalse(editor.busy)
+            self.assertFalse(editor.download_button.disabled)
+            self.assertEqual(editor.result_view.layout.display, '')
+            self.assertGreater(len(editor.result_view.value), 100)
+            self.assertTrue(snapshot(session,editor)['result_file']['pixels_differ'])
+            self.assertEqual(display.call_args.args[0].data[:8], b'\x89PNG\r\n\x1a\n')
+            native = SimpleNamespace(download=lambda path: downloads.append(Path(path)))
+            with patch.dict('sys.modules', {'google.colab':SimpleNamespace(files=native)}):
+                exec(compile(download,'result-download-cell','exec'),namespace)
+            self.assertEqual(len(session.engine.calls), 1)  # No new inference on download.
+            with ZipFile(downloads[0]) as archive:
+                self.assertIn('result.png', archive.namelist())
+            editor.close()
+
+    async def test_missing_result_file_is_reported_in_diagnostics(self):
+        from src.edit_demo.diagnostics import result_file_status
+        with tempfile.TemporaryDirectory() as folder:
+            session = EditSession(ExampleEngine(), folder)
+            session.last_edit = {'result':str(Path(folder)/'missing.png')}
+            report = result_file_status(session)
+            self.assertFalse(report['exists'])
+            self.assertFalse(report['readable'])
+            self.assertIn('error', report)
+
+    async def test_finished_processing_but_failed_render_is_distinguished(self):
+        from src.edit_demo.notebook_ui import NotebookEditor
+        from src.edit_demo.diagnostics import snapshot
+        with tempfile.TemporaryDirectory() as folder, \
+             patch('src.edit_demo.session.build_annotations',return_value=(REGION,{})):
+            session=EditSession(ExampleEngine(),folder,detector_factory=Detector)
+            session.set_image(picture()[1])
+            with redirect_stdout(io.StringIO()):
+                editor=NotebookEditor(session)
+                editor.text.value='Nase schmaler'
+                with patch('src.edit_demo.notebook_ui.preview_bytes',side_effect=ValueError('controlled preview failure')):
+                    editor._clicked(None)
+                    await asyncio.wait_for(editor.task,timeout=10)
+            status=snapshot(session,editor)
+            self.assertTrue(status['ui']['task']['done'])
+            self.assertTrue(status['landmark_features'])
+            self.assertIsNotNone(status['last_edit'])
+            self.assertEqual(status['last_error']['source'],'result_display')
+            self.assertIn('controlled preview failure',status['last_error']['traceback'])
+            self.assertFalse(editor.busy)
+            editor.close()
+
+    async def test_notebook_diagnostic_cell_downloads_report_even_without_result(self):
+        from src.edit_demo.notebook_ui import NotebookEditor
+        source=next(''.join(c['source']) for c in build_notebook()['cells']
+                    if c['cell_type']=='code' and 'diagnostic_zip = diagnostic_archive' in ''.join(c['source']))
+        downloads=[]
+        native=SimpleNamespace(download=lambda path:downloads.append(Path(path)))
+        with tempfile.TemporaryDirectory() as folder, redirect_stdout(io.StringIO()):
+            session=EditSession(ExampleEngine(),folder)
+            session.set_image(picture()[1])
+            editor=NotebookEditor(session)
+            with patch.dict('sys.modules',{'google.colab':SimpleNamespace(files=native)}):
+                exec(compile(source,'diagnostic-export-cell','exec'),dict(session=session,editor=editor,json=json))
+            self.assertEqual(len(downloads),1)
+            with ZipFile(downloads[0]) as archive:
+                status=json.loads(archive.read('status.json'))
+                self.assertIsNone(status['last_edit'])
+                self.assertIsNone(status['last_error'])
+            editor.close()
+
     async def test_preloaded_image_enables_button_and_has_a_valid_preview(self):
         from src.edit_demo.notebook_ui import NotebookEditor
         session = SimpleNamespace(original=picture()[0], last_edit=None)

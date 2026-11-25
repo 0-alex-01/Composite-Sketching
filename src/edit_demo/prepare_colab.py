@@ -47,7 +47,7 @@ def source_files():
         'llm_edit': ('__init__.py', 'catalog.py', 'interpreter.py', 'rules.py',
                      'semantic.py', 'local_model.py', 'runner.py', 'colab_runtime.py'),
         'landmarks': ('__init__.py', 'model.py', 'detector.py', 'mapping.py'),
-        'edit_demo': ('__init__.py', 'session.py', 'notebook_ui.py'),
+        'edit_demo': ('__init__.py', 'session.py', 'notebook_ui.py', 'diagnostics.py'),
     }.items():
         files.extend(ROOT/'src'/area/name for name in names)
     return sorted(files)
@@ -82,13 +82,17 @@ def build_notebook():
             cell.update(execution_count=None, outputs=[])
         cells.append(cell)
 
-    add('markdown', '# Interaktiv: Text → Gesichtsänderung\n\n'
+    add('markdown', '# Interaktiv: Text → Gesichtsänderung mit Fehlerdiagnose\n\n'
         '**Bild hochladen, Wunsch eingeben, Ergebnis ansehen – ohne JSON-Dateien zu übertragen.**\n\n'
         '1. Unter **Laufzeit → Laufzeittyp ändern** eine GPU wählen (T4 mit 16 GB oder größer).\n'
         '2. **Alle ausführen** wählen und warten, bis die Oberfläche erscheint. '
         'Das Modell wird einmal geladen; der erste Download umfasst ungefähr 30 GB.\n'
         '3. Im Colab-Uploaddialog ein Bild auswählen; danach eine einzelne Änderung '
         'in der Oberfläche eingeben.\n\n'
+        '**Diese Version führt außerdem einmal automatisch einen Direkttest '
+        '„Oberlippe vertikal deutlich schmaler.“ aus und zeigt dessen Ergebnis '
+        'als normale Zellenausgabe. Anschließend wird eine Diagnose-ZIP '
+        'heruntergeladen. Bei einem Fehler diese ZIP zur Auswertung bereitstellen.**\n\n'
         'Für diese Demo werden das ausgewählte Bild und der Text in deiner Colab-Laufzeit '
         'verarbeitet. Ohne Auswahl wird kein persönliches Bild hochgeladen. '
         'Das Notebook enthält nur den benötigten Projektcode, keine Beispielbilder, '
@@ -171,6 +175,58 @@ def build_notebook():
         'filename, content = next(iter(uploaded.items()))\n'
         'session.set_image(content, filename)\n'
         'editor = NotebookEditor(session, widget_upload=False).display()\n')
+    add('markdown', '## Direkttest ohne Widget-Button\n\n'
+        'Diese Zelle verwendet dieselbe Session und dasselbe geladene Modell, '
+        'läuft aber direkt als normale Notebook-Zelle. Jede Phase wird sofort '
+        'ausgegeben. Dadurch lässt sich ein Fehler bei Inferenz/Geometrie von '
+        'einem Widget- oder Anzeigefehler unterscheiden. Der Text ist hier '
+        'änderbar. Bei sehr langer Verarbeitung die letzte angezeigte Phase '
+        'beachten; gegebenenfalls die Zellenausführung unterbrechen und danach '
+        'die Diagnosezelle ausführen. Kein Modellneuladen nötig.')
+    add('code', 'from src.edit_demo.diagnostics import run_direct\n'
+        "DIRECT_TEST_TEXT = 'Oberlippe vertikal deutlich schmaler.'\n"
+        'if editor.busy:\n'
+        "    print('Es läuft bereits eine Anfrage. Keine zweite Anfrage gestartet.')\n"
+        'else:\n'
+        '    editor._set_busy(True)\n'
+        "    editor._message('Direkttest läuft; Phasen und Ergebnis erscheinen unter dieser Zelle.')\n"
+        '    try:\n'
+        '        direct_outcome = run_direct(session, DIRECT_TEST_TEXT)\n'
+        '        if direct_outcome is None:\n'
+        "            editor._message('Der Direkttest meldet einen Fehler. Details stehen in der Zellenausgabe und Diagnose-ZIP.')\n"
+        '        else:\n'
+        '            editor.show_outcome(direct_outcome)\n'
+        '    finally:\n'
+        '        editor._set_busy(False)\n')
+    add('markdown', '## Gespeichertes Ergebnis anzeigen und herunterladen\n\n'
+        'Diese Zelle zeigt das letzte gespeicherte Ergebnis ausdrücklich als PNG '
+        'an und lädt das Ergebnisarchiv herunter. Sie ruft weder das LLM noch '
+        'Warping erneut auf. Nach weiteren Button-Anfragen kann sie erneut '
+        'ausgeführt werden. Auch bei einer leeren Widget-Vorschau lässt sich '
+        'das Bild so direkt herunterladen. Die Ausgabe prüft zusätzlich, ob '
+        'die Datei lesbar ist und sich ihre Pixel vom Original unterscheiden.')
+    add('code', 'from src.edit_demo.diagnostics import show_saved_result\n'
+        'show_saved_result(session)\n'
+        'if session.last_edit is not None:\n'
+        '    result_zip = session.result_archive()\n'
+        "    print('Ergebnis-ZIP:', result_zip)\n"
+        '    from google.colab import files\n'
+        '    files.download(str(result_zip))\n')
+    add('markdown', '## Diagnose sichern – auch ohne erfolgreiches Ergebnis\n\n'
+        'Diese Zelle lässt sich nach einem Fehler oder einer langen Anfrage '
+        'erneut ausführen. Die ZIP enthält Phasenprotokoll, JSON-Antworten, '
+        'Zeiten, Fehler samt Traceback, Bildgröße, Paket-/Modellstand und '
+        'Taskzustand. **Keine Bilddateien, Modellgewichte oder Umgebungsvariablen** '
+        'werden beigefügt. Die eingegebenen Textwünsche stehen im Protokoll. '
+        'Falls der automatische Download blockiert wird, die ausgegebene ZIP '
+        'im Colab-Dateibereich herunterladen.')
+    add('code', 'from src.edit_demo.diagnostics import diagnostic_archive, snapshot\n'
+        'status = snapshot(session, editor)\n'
+        "print(json.dumps({key: status[key] for key in ('image_size','progress','landmark_features','result_file','last_error','ui')}, ensure_ascii=False, indent=2))\n"
+        'diagnostic_zip = diagnostic_archive(session, editor)\n'
+        "print('Diagnose-ZIP:', diagnostic_zip)\n"
+        'from google.colab import files\n'
+        'files.download(str(diagnostic_zip))\n')
     add('markdown', '## Technischer Stand\n\n'
         f'Diese Demo enthält {len(manifest["files"])} Quell-/Snapshotdateien mit Hashprüfung. '
         'Die LLM-Inferenz verwendet die vorhandene Colab-Anbindung, die Validierung '

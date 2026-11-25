@@ -1,6 +1,6 @@
 # Interaktiver Colab-Prototyp: Text bis zum bearbeiteten Bild
 
-Stand: 23. November 2026. Einstieg:
+Stand: 25. November 2026. Einstieg:
 [interactive_edit.ipynb](../../notebooks/edit_demo/interactive_edit.ipynb).
 
 Ein Bild auswählen, eine einzelne Änderung beschreiben und das Ergebnis direkt
@@ -25,11 +25,17 @@ also bewusst in Colab hochgeladen und dort verarbeitet.
 4. Der native Colab-Dateiupload erscheint vor der Oberfläche. Dort genau ein
    PNG/JPEG/WebP mit einem gut sichtbaren Gesicht wählen und die Übertragung
    abwarten. Erst danach erscheint die Oberfläche mit Vorschau und aktivem Button.
-5. Einen Wunsch eingeben, beispielsweise „Nase leicht schmaler“,
+5. Die nächste Zelle testet automatisch **„Oberlippe vertikal deutlich schmaler.“**
+   direkt ohne Widget-Button. Phasen, Laufzeiten und Ergebnis erscheinen in der
+   normalen Zellenausgabe und in der Ergebnisvorschau. Danach werden das
+   Ergebnisarchiv und eine Diagnose-ZIP zum Download angeboten.
+   Bei einem Fehler diese ZIP zur Auswertung weitergeben.
+6. Einen Wunsch eingeben, beispielsweise „Nase leicht schmaler“,
    „Oberlippe deutlich dünner“ oder „Das rechte Auge mittel größer“, dann
    **Änderung anwenden** drücken. Für weitere Wünsche nur dieses Eingabefeld
    und den Button verwenden, nicht erneut das gesamte Notebook ausführen.
-6. Mit **Ergebnis herunterladen** das letzte erfolgreiche Ergebnis als ZIP sichern.
+7. Mit **Ergebnis herunterladen** das letzte erfolgreiche Ergebnis als ZIP sichern.
+   **Diagnose herunterladen** funktioniert auch ohne erfolgreiches Ergebnis.
 
 Es sind keine API-Schlüssel, Google-Drive-Freigaben oder zusätzlichen ZIP-Uploads
 nötig. Es wird kein öffentlicher Server gestartet und kein Tunnel geöffnet.
@@ -105,6 +111,7 @@ Modelllogik selbst:
 | --- | --- |
 | `src/edit_demo/session.py` | Bildauswahl, Wiederverwendung von Modell/Landmarken, validierter Aufruf, Ergebnisarchiv |
 | `src/edit_demo/notebook_ui.py` | Notebook-Widgets, asynchrone Bedienung, Bildanzeige und Download |
+| `src/edit_demo/diagnostics.py` | Persistentes Fehlerprotokoll, Zustandsaufnahme, Diagnose-ZIP und Direkttest |
 | `src/edit_demo/prepare_colab.py` | Eigenständiges Notebook samt geprüftem Quellpaket erzeugen |
 | `src/llm_edit/colab_runtime.py` | Bereits getestete Qwen3-14B-Inferenz, unverändert wiederverwendet |
 | `src/llm_edit/catalog.py` und `runner.py` | Validierung/Zuordnung zu Zahlenwerten und vorhandene Warping-Ausführung |
@@ -153,13 +160,74 @@ Notebook nach Codeänderungen neu erzeugen:
 
 ## Tatsächlicher Prüfstand
 
-**30 automatisierte Tests bestehen.** Die Demo-Prüfungen decken echte
+**37 automatisierte Tests bestehen.** Die Demo-Prüfungen decken echte
 Warping-Ausgaben aus der Session, Wiederverwendung von Modell und Landmarken,
 Bezug aufs Original, Rückfragen ohne neue Bildausgabe, ungültige Antworten,
 nicht verfügbare Bereiche, Quellpaket/Prompttrennung sowie asynchrone
 Notebook-Bedienung mit Doppelklickschutz ab. Auch das Schließen einer alten
 Oberfläche und das Verhindern eines Neustarts während der Verarbeitung werden
 geprüft. Die GPU-Inferenz wird in diesen Tests kontrolliert ersetzt.
+
+Fünf zusätzliche Regressionstests prüfen persistierte Inferenzfehler samt
+Traceback, den direkten Test mit echter synthetischer Bildverformung, dessen
+Fehlerpfad, einen Anzeigefehler nach bereits erfolgreicher Verarbeitung sowie
+die ausführbare Diagnosezelle ohne erfolgreiches Ergebnis. Damit wird auch die
+gemeldete Kombination „Task fertig, Landmarken vorhanden“ abgedeckt; die
+tatsächliche Ursache in der betroffenen Colab-Sitzung ist weiterhin offen.
+Zwei weitere Tests führen die tatsächlichen Direkttest-/Ergebniszellen mit
+kontrollierter Inferenz aus: gültige PNG-Ausgabe, gefüllte Widget-Vorschau,
+nachweislich veränderte Pixel und Ergebnisdownload ohne erneute Inferenz.
+Auch eine verschwundene Ergebnisdatei wird gezielt geprüft.
+
+### Auswertung der Diagnose-ZIP vom 25. November
+
+`data/edit_demo_diagnostics_45054a6d64054e17987cea80b834805b.zip` enthält drei
+erfolgreiche Verarbeitungen mit Status `edited`, gespeicherten Ergebnispfaden
+und ohne protokollierte Fehler. Der erste Oberlippen-Direkttest benötigte
+17,327 Sekunden, die beiden folgenden Anfragen 8,693 und 8,631 Sekunden.
+Das widerspricht einem weiterhin laufenden Warping. Die ZIP enthält keine
+Bilder; tatsächliche Bildinhalte oder die Browserdarstellung lassen sich daraus
+nicht unabhängig überprüfen.
+
+Eine konkrete Lücke im Notebook wurde behoben: Der Direkttest hatte bisher
+nur die normale Zellenausgabe angestoßen und die rechte Widget-Vorschau nicht
+aktualisiert. Beide Aufrufwege verwenden jetzt `show_outcome`. Für die normale
+Zellenausgabe wird PNG explizit über `IPython.display.Image` ausgegeben, statt
+von der Registrierung einer PIL-Bilddarstellung abhängig zu sein. Dass dies
+die übrigen Browserprobleme vollständig löst, muss der nächste Colab-Lauf zeigen.
+
+Eine eigene Ergebniszelle zeigt die gespeicherte Datei erneut an und lädt das
+Ergebnisarchiv herunter, ohne eine neue Inferenz zu starten. Die Diagnose
+erfasst jetzt zusätzlich Existenz, Lesbarkeit, Dateigröße, SHA256 und
+Pixelunterschied zum Original sowie Größe/Sichtbarkeit der Widget-Vorschau.
+So sind Dateierzeugung, Pixeländerung und Übertragung an die Anzeige getrennt
+nachprüfbar. Diese Prüfungen übertragen keine Bilddateien in die Diagnose-ZIP.
+
+### Automatische Fehlererfassung im neuen Notebook
+
+Nach dem Upload läuft ein direkter Test in einer normalen Notebook-Zelle.
+Er verwendet dieselbe Session und dasselbe Modell, umgeht aber den
+Widget-Callback. Die jeweilige Phase wird sofort ausgegeben. Damit lässt sich
+feststellen, ob die Verarbeitung selbst scheitert oder nur die Widget-Anzeige.
+Fehler in Verarbeitung und Oberfläche erhalten eine sichtbare Ausgabe und
+einen vollständigen Traceback; Anzeigefehler nach fertigem Warping werden als
+`result_display` erfasst. Der Direkttest hat keinen automatischen Zeitabbruch.
+
+Die anschließende Diagnosezelle erstellt und lädt eine ZIP herunter, auch wenn
+kein Ergebnisbild existiert. Diese Zelle kann später erneut ausgeführt werden;
+zusätzlich steht in der Oberfläche **Diagnose herunterladen** bereit.
+Bei einem hängenden Direkttest die letzte ausgegebene Phase beachten, die
+Zellenausführung gegebenenfalls unterbrechen und danach die Diagnosezelle
+ausführen. Das Modell muss dafür nicht neu geladen werden.
+
+Unter `workspace/diagnostics/<Sitzungskennung>/events.jsonl` bleiben Ereignisse
+fortlaufend erhalten. Der Export enthält ausschließlich `events.jsonl` und
+`status.json`: Textwünsche, Modellantworten, Phasen, Laufzeiten, Fehler,
+Bildgröße, Paket-/Modellstand und Taskzustand. Bilddateien, Modellgewichte und
+Umgebungsvariablen werden nicht beigefügt. Eine Zustandsaufnahme wartet nicht
+auf die Verarbeitungssperre und kann deshalb auch während einer Anfrage erstellt
+werden. Die folgenden älteren Reparaturhinweise dokumentieren den bisherigen
+Fehlersuchverlauf; das aktuelle Notebook benötigt diese Zusatzschnipsel nicht.
 
 ### Korrektur nach dem ersten Browserversuch
 

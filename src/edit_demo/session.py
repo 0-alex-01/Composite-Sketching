@@ -17,6 +17,7 @@ from src.llm_edit.interpreter import validate_decision
 from src.llm_edit.runner import execute
 from src.llm_edit.semantic import decode_semantic
 from src.warping.common.editor import fingerprint
+from .diagnostics import DiagnosticLog, error_details
 
 
 class EditSession:
@@ -34,19 +35,36 @@ class EditSession:
         self._recipes = None
         self._failures = {}
         self.progress = dict(phase='idle', started=None, phase_started=None)
+        self.diagnostics = DiagnosticLog(self.workspace)
+        self.last_error = None
+        self.phase_callback = None
 
     def _phase(self, phase):
         now = time.perf_counter()
         self.progress = dict(phase=phase, started=self.progress['started'], phase_started=now)
+        self.diagnostics.emit('phase', **self.progress)
+        if self.phase_callback is not None:
+            self.phase_callback(phase)
+
+    def record_error(self, error, source):
+        self.last_error = error_details(error, source)
+        self.diagnostics.emit('error', **self.last_error)
 
     @contextmanager
     def _processing(self):
         started = time.perf_counter()
         self.progress = dict(phase='llm', started=started, phase_started=started)
+        self.last_error = None
+        self._phase('llm')
         try:
             yield started
-        except Exception:
+        except Exception as error:
+            self.record_error(error, 'processing')
             self._phase('error')
+            raise
+        except KeyboardInterrupt as error:
+            self.record_error(error, 'processing')
+            self._phase('interrupted')
             raise
 
     def set_image(self, content, filename='image'):
@@ -65,6 +83,8 @@ class EditSession:
             self._recipes = None
             self._failures = {}
             self.progress = dict(phase='idle', started=None, phase_started=None)
+            self.last_error = None
+            self.diagnostics.emit('image_loaded', size=list(image.size))
             return image.copy()
 
     def _detect(self):
@@ -103,8 +123,10 @@ class EditSession:
                 raise ValueError('Bitte einen Änderungswunsch mit 1 bis 4000 Zeichen eingeben.')
             landmark_seconds = 0.
             warp_seconds = 0.
+            self.diagnostics.emit('request', text=text)
             decision, details = self.engine.interpret(text)
             interpreted = time.perf_counter()
+            self.diagnostics.emit('model_response', decision=decision, details=details)
             self._phase('validate')
             if decision is None:
                 raise ValueError(details.get('error', 'Keine vollständige Modellantwort. Bitte erneut versuchen.'))
@@ -148,6 +170,7 @@ class EditSession:
                 total_seconds=round(time.perf_counter()-started, 3))
             outcome['text'] = text
             self.last_response = outcome
+            self.diagnostics.emit('response', outcome=outcome)
             self._phase('done')
             return outcome
 
