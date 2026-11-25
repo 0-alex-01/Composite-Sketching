@@ -1,0 +1,286 @@
+'use strict';
+const $ = id => document.getElementById(id);
+const state = {mode:location.pathname==='/manual'?'manual':'text', image:null, busy:false,
+  connected:false, catalog:[], params:{}, results:{text:null,manual:null}, responses:{text:null,manual:null}, history:[], source:null,
+  view:{zoom:1,x:.5,y:.5}, pictures:{}, loadVersion:0};
+const json = value => JSON.stringify(value,null,2);
+const esc = value => String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = value => typeof value==='number'?Number(value.toFixed(5)).toString():String(value);
+let autoTimer;
+
+async function api(path, payload) {
+  const response = await fetch('/api/'+path,payload===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json','X-Workbench':'1'},body:JSON.stringify(payload)});
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error||`HTTP ${response.status}`);
+  return data;
+}
+function message(text, error=false, progress='') {
+  $('message').textContent=text; $('progress').textContent=progress;
+  document.querySelector('.status-box').classList.toggle('error',error);
+  $('status-icon').textContent=error?'!':state.busy?'◌':'○';
+}
+function buttons() {
+  $('text-apply').disabled=state.busy||!state.image||!state.connected;
+  $('upload').disabled=state.busy; $('recipe-upload').disabled=state.busy||!state.image;
+  $('manual-apply').disabled=state.busy||!currentFeature()?.available;
+  $('reset').disabled=state.busy||!currentFeature()?.available;
+  $('feature').disabled=state.busy; $('side').disabled=state.busy;
+  $('connect').disabled=state.busy;
+  $('transfer').disabled=state.busy||!state.results[state.mode]?.details?.resolved_parameters;
+  document.querySelectorAll('#sliders input,#sliders select').forEach(el=>el.disabled=state.busy);
+  document.querySelector('.status-box').classList.toggle('busy',state.busy);
+}
+async function connectionStatus() {
+  const info = await api('status'); setConnection(info);
+  if (!info.landmark_model_present) message('Landmarkenmodell fehlt. Bitte zuerst python -m src.landmarks.setup ausführen.',true);
+}
+function setConnection(info) {
+  state.connected=info.connected;
+  $('connection-dot').classList.toggle('connected',info.connected);
+  $('connection-status').textContent=info.connected?`Verbunden · ${info.model.model}`:'Noch nicht verbunden.';
+  $('model-label').textContent=info.connected?`Textmodell: ${info.model.model}`:'Manuelles Warping funktioniert ohne LLM.';
+  buttons();
+}
+$('connect').onclick=async()=>{
+  $('connect').disabled=true; $('connection-status').textContent='Verbindung wird geprüft …';
+  try {
+    const info=await api('connect',{url:$('service-url').value.trim(),token:$('service-token').value.trim()});
+    setConnection(info); $('service-token').value=''; $('connection-details').open=false;
+    message('Colab ist verbunden. Du kannst jetzt Textwünsche testen.');
+  } catch(error) { $('connection-status').textContent=error.message; message(error.message,true); }
+  finally { buttons(); }
+};
+
+function setMode(mode, push=true) {
+  clearTimeout(autoTimer); state.mode=mode;
+  if(push) history.pushState({},'',mode==='manual'?'/manual':'/text');
+  $('nav-text').classList.toggle('active',mode==='text'); $('nav-manual').classList.toggle('active',mode==='manual');
+  $('text-panel').hidden=mode!=='text'; $('manual-panel').hidden=mode!=='manual';
+  $('connection-card').hidden=mode!=='text';
+  $('title').textContent=mode==='text'?'Gesichter per Text bearbeiten':'Warping mit manuellen Reglern';
+  $('subtitle').textContent=mode==='text'?'Beschreibe eine Änderung und verfolge den Weg vom Wunsch bis zum Bild.':'Untersuche die Wirkung einzelner Regler am unveränderten Original.';
+  renderOutcome(); buttons();
+}
+for(const mode of ['text','manual']) $('nav-'+mode).onclick=event=>{event.preventDefault();setMode(mode);};
+window.onpopstate=()=>setMode(location.pathname==='/manual'?'manual':'text',false);
+
+function readFile(file) {
+  return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(new Error('Datei konnte nicht gelesen werden.'));reader.readAsDataURL(file);});
+}
+$('upload').onchange=async event=>{
+  const file=event.target.files[0]; if(!file)return;
+  if(file.size>20_000_000){message('Bitte ein Bild bis 20 MB wählen.',true);return;}
+  try {
+    state.busy=true; buttons(); message('Bild wird lokal geladen …');
+    state.image=await api('images',{filename:file.name,content:(await readFile(file)).split(',')[1]});
+    state.results={text:null,manual:null};state.responses={text:null,manual:null};state.params={};state.source=null;state.history=[];
+    $('history').innerHTML='<p class="muted">Deine Tests erscheinen hier.</p>';
+    $('manual-source').textContent='';state.catalog=[];
+    $('image-info').textContent=`${file.name} · ${state.image.size.join(' × ')} px`;
+    $('diagnostics').hidden=false;$('diagnostics').href=`/api/images/${state.image.image_id}/diagnostics.zip`;
+    resetView();renderOutcome();
+    state.busy=false;await runJob('prepare',{});
+    await refreshCatalog();message('Bild geladen. Du kannst jetzt Änderungen vergleichen.');
+  } catch(error){message(error.message,true);}
+  finally{state.busy=false;buttons();event.target.value='';}
+};
+const phaseLabels={llm:'Textverständnis / LLM',validate:'JSON prüfen',landmarks_start:'Gesichtserkennung vorbereiten',landmarks_detect:'Gesichtsmerkmale erkennen',landmarks_map:'Reglergeometrie vorbereiten',warp:'Bild bearbeiten und speichern',save:'Protokoll speichern',done:'Abgeschlossen',error:'Fehler'};
+async function runJob(kind,payload) {
+  if(!state.image)throw new Error('Zuerst ein Bild auswählen.');
+  if(state.busy)throw new Error('Bitte die laufende Bearbeitung abwarten.');
+  const imageId=state.image.image_id;
+  state.busy=true;buttons();message('Bearbeitung startet …');
+  try {
+    const job=await api('jobs',{...payload,image_id:imageId,kind});
+    for(;;){
+      const current=await api('jobs/'+job.id);
+      if(current.status==='error'){
+        $('full-json').textContent=json(current);throw new Error(current.error);
+      }
+      if(current.status==='done'){
+        if(state.image?.image_id!==imageId)return null;
+        const outcome=current.outcome;
+        if(kind!=='prepare')state.responses[kind==='text'?'text':'manual']=outcome;
+        if(outcome.status==='edited'){
+          const mode=kind==='text'?'text':'manual';
+          state.results[mode]=outcome;
+          state.history.unshift({mode,outcome});state.history=state.history.slice(0,12);renderHistory();
+        }
+        renderOutcome();
+        message(outcome.message,false,outcome.timings?`Gesamt: ${outcome.timings.total_seconds}s · LLM: ${outcome.timings.llm_seconds??'–'}s · Warping: ${outcome.timings.warp_seconds??'–'}s`:'');
+        return outcome;
+      }
+      message('Deine Änderung wird verarbeitet …',false,`${phaseLabels[current.progress.phase]||'Vorbereitung'} · ${current.elapsed}s`);
+      await new Promise(resolve=>setTimeout(resolve,400));
+    }
+  } finally {state.busy=false;buttons();}
+}
+$('text-apply').onclick=async()=>{
+  const text=$('prompt').value.trim();if(!text){message('Bitte einen Änderungswunsch eingeben.',true);return;}
+  try{await runJob('text',{text});await refreshCatalog();}catch(error){message(error.message,true);}
+};
+$('prompt').onkeydown=event=>{if(event.ctrlKey&&event.key==='Enter'&&!$('text-apply').disabled)$('text-apply').click();};
+
+async function refreshCatalog() {
+  if(!state.image)return;
+  const previous=$('feature').value;
+  const data=await api(`images/${state.image.image_id}/catalog`);state.catalog=data.features;
+  $('feature').innerHTML=state.catalog.map(f=>`<option value="${esc(f.name)}">${esc(f.title)}${f.available?'':' · Annotation nötig'}</option>`).join('');
+  if(state.catalog.some(f=>f.name===previous))$('feature').value=previous;
+  renderSides();buttons();
+}
+function currentFeature(){return state.catalog.find(f=>f.name===$('feature').value);}
+function neutralParams(feature) {
+  return Object.fromEntries(Object.entries(feature.sides).map(([side,controls])=>[side,Object.fromEntries(controls.map(c=>[c.name,c.neutral]))]));
+}
+function renderSides() {
+  const feature=currentFeature();const previous=$('side').value;
+  $('side').innerHTML='<option value="all">Alle verfügbaren Seiten</option>'+Object.keys(feature?.sides||{}).map(side=>`<option value="${esc(side)}">${side==='image-left'?'Bildlinks':side==='image-right'?'Bildrechts':esc(feature.title)}</option>`).join('');
+  if([...$('side').options].some(o=>o.value===previous))$('side').value=previous;
+  if(feature?.available&&!state.params[feature.name])state.params[feature.name]=neutralParams(feature);
+  renderSliders();
+}
+function selectedSides(){const f=currentFeature();return Object.keys(f?.sides||{}).filter(s=>$('side').value==='all'||$('side').value===s);}
+function renderSliders() {
+  const feature=currentFeature();
+  if(!feature?.available){$('sliders').innerHTML='<p class="muted">Keine gültige Annotation verfügbar. Für diesen Bereich eine passende edit.json importieren oder ein anderes Bild versuchen.</p>';buttons();return;}
+  const sides=selectedSides(), controls=feature.sides[sides[0]];
+  $('sliders').innerHTML='';
+  for(const control of controls){
+    const bounds=sides.map(side=>feature.sides[side].find(c=>c.name===control.name));
+    const low=Math.max(...bounds.map(c=>c.low)),high=Math.min(...bounds.map(c=>c.high));
+    const values=sides.map(side=>state.params[feature.name][side][control.name]??control.neutral);
+    const mixed=values.some(v=>v!==values[0]);
+    const step=control.unit==='px'?.01:control.name==='tilt_deg'?.1:.001;
+    const row=document.createElement('div');row.className='slider-row';
+    row.innerHTML=`<label><span>${esc(control.label)}${mixed?' (verschieden)':''}</span><input type="number" aria-label="${esc(control.label)} als Zahl" min="${low}" max="${high}" step="${step}" value="${values[0]}"></label><input aria-label="${esc(control.label)}" type="range" min="${low}" max="${high}" step="${step}" value="${values[0]}"><div class="range-label"><span>${fmt(low)}</span><span>Neutral ${fmt(control.neutral)} · ${esc(control.unit)}</span><span>${fmt(high)}</span></div>`;
+    const number=row.querySelector('[type=number]'),slider=row.querySelector('[type=range]');
+    function update(source){
+      const value=Number(source.value);if(!Number.isFinite(value)||value<low||value>high)return false;
+      number.value=slider.value=value;
+      for(const side of sides)state.params[feature.name][side][control.name]=value;
+      return true;
+    }
+    slider.oninput=()=>update(slider);number.oninput=()=>update(number);
+    slider.onchange=()=>{if(update(slider))autoApply();};number.onchange=()=>{if(update(number))autoApply();};
+    $('sliders').append(row);
+  }
+  if(feature.name==='eyes'){
+    const row=document.createElement('div');row.innerHTML='<label>Iris-Verhalten<select aria-label="Iris-Verhalten"><option value="follow">Mitführen</option><option value="fixed">Fixieren</option><option value="free">Frei</option></select></label>';
+    const select=row.querySelector('select');select.value=state.params[feature.name][sides[0]].iris_mode||'follow';
+    select.onchange=()=>{for(const side of sides)state.params[feature.name][side].iris_mode=select.value;autoApply();};$('sliders').append(row);
+  }
+  buttons();
+}
+$('feature').onchange=()=>{clearTimeout(autoTimer);renderSides();};$('side').onchange=()=>{clearTimeout(autoTimer);renderSliders();};
+function autoApply(){clearTimeout(autoTimer);if($('auto-apply').checked)autoTimer=setTimeout(()=>applyManual(),250);}
+async function applyManual(){
+  clearTimeout(autoTimer);if(state.busy)return;
+  const feature=currentFeature();if(!feature?.available)return;
+  const parameters=Object.fromEntries(selectedSides().map(side=>[side,{...state.params[feature.name][side]}]));
+  try{await runJob('manual',{feature:feature.name,parameters,source_result:state.source});}catch(error){message(error.message,true);}
+}
+$('manual-apply').onclick=applyManual;
+$('reset').onclick=()=>{const feature=currentFeature();state.params[feature.name]=neutralParams(feature);state.source=null;$('manual-source').textContent='';renderSliders();autoApply();};
+$('recipe-upload').onchange=async event=>{
+  const file=event.target.files[0];if(!file||!state.image)return;
+  try{
+    if(file.size>2_000_000)throw new Error('Annotation ist zu groß.');
+    const response=await api('annotations',{image_id:state.image.image_id,recipe:JSON.parse(await file.text())});
+    state.params[response.feature]=null;await refreshCatalog();$('feature').value=response.feature;renderSides();message(response.message);
+  }catch(error){message(error.message,true);}finally{event.target.value='';}
+};
+$('transfer').onclick=async()=>{
+  const outcome=state.results[state.mode];if(!outcome?.details?.resolved_parameters)return;
+  await refreshCatalog();
+  const feature=outcome.decision?.instruction?.region||outcome.details.instruction.feature;
+  const definition=state.catalog.find(f=>f.name===feature);
+  state.params[feature]={...neutralParams(definition),...structuredClone(outcome.details.resolved_parameters)};state.source=outcome.result_id;
+  $('feature').value=feature;renderSides();
+  const names=Object.keys(outcome.details.resolved_parameters);$('side').value=names.length===1?names[0]:'all';renderSliders();
+  state.results.manual=outcome;state.responses.manual=outcome;setMode('manual');
+  $('manual-source').textContent='Werte aus der ausgewählten Bearbeitung übernommen. Alle weiteren Änderungen sind separate manuelle Tests.';
+  message('Reglerwerte übernommen. Du kannst ihre Wirkung jetzt einzeln untersuchen.');
+};
+
+function renderHistory(){
+  $('history').innerHTML='';state.history.forEach(({mode,outcome})=>{
+    const button=document.createElement('button');button.textContent=`${mode==='text'?'Text':'Manuell'} · ${outcome.text||outcome.message}`;
+    button.onclick=()=>{state.results[mode]=outcome;state.responses[mode]=outcome;setMode(mode);message(outcome.message);};$('history').append(button);
+  });
+}
+function renderOutcome(){
+  const outcome=state.results[state.mode];const details=outcome?.details;
+  const latest=state.responses[state.mode]||outcome;
+  loadPictures(outcome);
+  $('result-label').textContent=outcome?(state.mode==='text'?'Textbearbeitung':'Manuelles Warping'):'Noch kein Ergebnis';
+  $('focus').disabled=!details?.difference?.bbox;
+  $('difference-info').textContent=details?`${fmt(details.difference.percent)} % der Pixel verändert · ${details.difference.changed_pixels.toLocaleString('de-DE')} Pixel`:'Gemeinsamer Zoom · zum Verschieben im Bild ziehen';
+  $('full-json').textContent=latest?json(latest):'Noch keine Bearbeitung.';
+  $('llm-json').textContent=latest?.interpretation?json(latest.interpretation):details?.llm?json({raw:details.llm.raw,decision:details.llm.decision}):state.mode==='manual'?'Manuelle Bearbeitung ohne LLM.':'Noch keine Textanfrage.';
+  $('geometry-json').textContent=details?json(details.metrics):'Noch keine Geometriedaten.';
+  $('geometry').innerHTML=details?`<p class="muted">Bewegungsfaktor: ${fmt(details.metrics.motion_scale)} · Außerhalb der Maske unverändert: ${details.metrics.outside_edit_mask_identical?'ja':'nein'}. Effektive Geometrie wird unten vollständig ausgegeben. Begrenzungen verändern Zielpunkte; daraus folgt kein einzelner neuer Reglerwert.</p>`:'';
+  $('bridge').innerHTML=details?bridgeTable(outcome):'<p class="muted">Die angeforderten Werte und ihre Neutralstellungen erscheinen hier.</p>';
+  const downloads=$('download-links');downloads.innerHTML='';
+  if(outcome){for(const [file,label] of [['result.png','Ergebnis PNG'],['comparison.png','Vergleich'],['difference.png','Differenz'],['bundle.zip','Alles als ZIP']]){
+    const link=document.createElement('a');link.href=`/api/results/${outcome.result_id}/${file}`;link.download=file;link.textContent=label;downloads.append(link);
+  }}else downloads.innerHTML='<span class="muted">Nach der ersten Bearbeitung verfügbar.</span>';
+  buttons();
+}
+function bridgeTable(outcome){
+  const details=outcome.details, feature=outcome.decision?.instruction?.region||details.instruction.feature;
+  const definition=state.catalog.find(f=>f.name===feature);
+  let rows='';
+  for(const [side,params] of Object.entries(details.resolved_parameters||{})){
+    for(const [key,value] of Object.entries(params)){
+      const control=definition?.sides[side]?.find(c=>c.name===key);
+      const neutral=control?.neutral??(key==='iris_mode'?'follow':null),changed=neutral!==null&&value!==neutral;
+      rows+=`<tr class="${changed?'changed':''}"><td>${esc(side)}</td><td>${esc(control?.label||key)}<br><small>${esc(key)}</small></td><td>${esc(neutral===null?'–':fmt(neutral))}</td><td class="${changed?'changed':''}">${esc(fmt(value))}</td><td>${changed?'geändert':'neutral'}</td></tr>`;
+    }
+  }
+  const intent=outcome.decision?.instruction;
+  const mapping=details.mapping;
+  return (intent?`<p class="muted">${esc(intent.region)} · ${esc(intent.operation)} · ${esc(intent.direction)} · ${esc(intent.intensity)}</p>`:'<p class="muted">Explizite manuelle Parameter, ohne Sprachinterpretation.</p>')+
+    (mapping?`<p class="muted">Leicht ${fmt(mapping.levels.small)} · Mittel ${fmt(mapping.levels.medium)} · Stark ${fmt(mapping.levels.strong)}<br>Gewählt: ${fmt(mapping.selected)} · ${esc(mapping.conversion)}. Die endgültigen Reglerwerte stehen unten.</p>`:'')+
+    `<div class="table-scroll"><table><thead><tr><th>Region</th><th>Regler</th><th>Neutral</th><th>Angefordert</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+
+async function loadPictures(outcome){
+  const version=++state.loadVersion;
+  const paths={original:state.image?`/api/images/${state.image.image_id}/original.png`:null,result:outcome?`/api/results/${outcome.result_id}/result.png`:null,difference:outcome?`/api/results/${outcome.result_id}/difference.png`:null};
+  await Promise.all(Object.entries(paths).map(async([key,path])=>{
+    if(!path){state.pictures[key]=null;return;}
+    try{const image=new Image();image.src=path;await image.decode();if(version===state.loadVersion)state.pictures[key]=image;}
+    catch(error){if(version===state.loadVersion){state.pictures[key]=null;message(`Bildanzeige konnte ${key} nicht laden. Die Dateien sind über die Download-Buttons erreichbar.`,true);}}
+  }));
+  if(version===state.loadVersion)drawAll();
+}
+function drawAll(){
+  for(const key of ['original','result','difference']){
+    const canvas=$(key), image=state.pictures[key], rect=canvas.getBoundingClientRect(),dpr=window.devicePixelRatio||1;
+    canvas.width=Math.round(rect.width*dpr);canvas.height=Math.round(rect.height*dpr);
+    canvas.parentElement.classList.toggle('has-image',!!image);
+    if(!image)continue;
+    const ctx=canvas.getContext('2d'),v=state.view,scale=Math.min(canvas.width/image.width,canvas.height/image.height)*v.zoom;
+    ctx.filter=key==='difference'?`brightness(${Number($('gain').value)/4})`:'none';
+    ctx.drawImage(image,canvas.width/2-v.x*image.width*scale,canvas.height/2-v.y*image.height*scale,image.width*scale,image.height*scale);
+  }
+}
+function resetView(){state.view={zoom:1,x:.5,y:.5};$('zoom').value=1;drawAll();}
+$('zoom').oninput=()=>{state.view.zoom=Number($('zoom').value);drawAll();};$('fit').onclick=resetView;
+$('gain').oninput=()=>{$('gain-value').textContent=$('gain').value;drawAll();};
+$('focus').onclick=()=>{
+  const bbox=state.results[state.mode]?.details?.difference?.bbox;if(!bbox||!state.image)return;
+  const [w,h]=state.image.size;state.view.x=(bbox[0]+bbox[2])/(2*w);state.view.y=(bbox[1]+bbox[3])/(2*h);
+  state.view.zoom=Math.min(8,Math.max(1,Math.min(w/(bbox[2]-bbox[0]+30),h/(bbox[3]-bbox[1]+30))*.8));
+  $('zoom').value=state.view.zoom;drawAll();
+};
+for(const key of ['original','result','difference']){
+  const canvas=$(key);let drag=null;
+  canvas.onpointerdown=event=>{if(!state.pictures[key])return;canvas.setPointerCapture(event.pointerId);drag={x:event.clientX,y:event.clientY,v:{...state.view}};};
+  canvas.onpointermove=event=>{if(!drag)return;const image=state.pictures[key],rect=canvas.getBoundingClientRect(),scale=Math.min(rect.width/image.width,rect.height/image.height)*state.view.zoom;
+    state.view.x=Math.min(1,Math.max(0,drag.v.x-(event.clientX-drag.x)/(image.width*scale)));state.view.y=Math.min(1,Math.max(0,drag.v.y-(event.clientY-drag.y)/(image.height*scale)));drawAll();};
+  canvas.onpointerup=canvas.onpointercancel=()=>drag=null;
+}
+new ResizeObserver(drawAll).observe(document.querySelector('.image-grid'));
+setMode(state.mode,false);connectionStatus().catch(error=>message(error.message,true));

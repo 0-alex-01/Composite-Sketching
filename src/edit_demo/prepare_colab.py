@@ -53,8 +53,8 @@ def source_files():
     return sorted(files)
 
 
-def build_bundle():
-    content = {p.relative_to(ROOT).as_posix(): p.read_bytes() for p in source_files()}
+def build_bundle(extra_files=()):
+    content = {p.relative_to(ROOT).as_posix(): p.read_bytes() for p in [*source_files(), *extra_files]}
     payload = demo_payload()
     content['demo_payload.json'] = json.dumps(payload, ensure_ascii=False, indent=2).encode('utf-8')
     manifest = dict(schema_version=1, prompt_version=DEMO_PROMPT_VERSION,
@@ -69,8 +69,8 @@ def build_bundle():
     return buffer.getvalue(), manifest
 
 
-def build_notebook():
-    bundle, manifest = build_bundle()
+def build_notebook(extra_files=()):
+    bundle, manifest = build_bundle(extra_files)
     bundle_hash = hashlib.sha256(bundle).hexdigest()
     encoded = base64.b64encode(bundle).decode('ascii')
     cells = []

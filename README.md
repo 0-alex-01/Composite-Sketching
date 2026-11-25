@@ -2,6 +2,16 @@
 
 ## Textanweisungen mit LLM und Warping
 
+Die neue [Browser-Testoberfläche](src/browser_app/README.md) bietet zwei getrennte
+Seiten für Textwünsche und manuelle Warping-Regler. Original, Ergebnis und
+Differenz stehen nebeneinander; JSON, Intensitätszuordnung und wirksame Geometrie
+sind einsehbar. Bilder werden lokal verarbeitet, Qwen3-14B läuft als Textdienst
+in [Colab](notebooks/browser_app/browser_llm_service.ipynb).
+
+```powershell
+.venv/Scripts/python.exe -m src.browser_app
+```
+
 Der [interaktive Colab-Prototyp](notebooks/edit_demo/README.md) verbindet
 Bild-Upload, Textwunsch, Qwen3-14B, Validierung und Warping direkt im Notebook.
 Die Oberfläche liegt separat unter [src/edit_demo](src/edit_demo/README.md).
