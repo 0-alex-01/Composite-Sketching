@@ -1,5 +1,26 @@
 # Composite-Sketching
 
+## Textanweisungen mit LLM und Warping
+
+Der [interaktive Colab-Prototyp](notebooks/edit_demo/README.md) verbindet
+Bild-Upload, Textwunsch, Qwen3-14B, Validierung und Warping direkt im Notebook.
+Die Oberfläche liegt separat unter [src/edit_demo](src/edit_demo/README.md).
+Das Modell wird wiederverwendet; ein manueller JSON-Transfer entfällt.
+
+Die [LLM-Anbindung](src/llm_edit/README.md) übersetzt deutsche Änderungswünsche
+mit einem lokal ausgeführten Qwen-Modell in validierte Warping-Anweisungen.
+Einzelne Regler unterstützen leicht, mittel und stark; Bild und bildgebundene
+Landmarken werden lokal verarbeitet.
+Einrichtung, Startbefehle, Modellwahl und der genaue Teststand stehen in der Anleitung.
+Der größere [Qwen3-14B-Vergleich über Google Colab](notebooks/llm_edit/README.md)
+erreicht 18/20 korrekte Antworten; zwei erforderliche Rückfragen fehlen weiterhin.
+Die [Warping-Anbindung](src/llm_edit/WARPING_ANBINDUNG.md) übernimmt die
+exportierte LLM-JSON-Datei lokal und erkennt unterstützte Landmarken automatisch:
+
+```powershell
+.venv/Scripts/python.exe -m src.llm_edit --instruction .cache/warping_instruction.json --image data/segmentation_test/05333.png
+```
+
 ## Automatische Landmarken und Warping
 
 MediaPipe-Erkennung, Kontrollansicht und Export für die vorhandenen Warping-Editoren
