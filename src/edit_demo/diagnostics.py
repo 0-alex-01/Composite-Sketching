@@ -70,6 +70,7 @@ def snapshot(session, editor=None):
         packages=versions, model=getattr(session.engine, 'metadata', {}),
         prompt_version=session.prompt_version, bundle_sha256=session.bundle_sha256,
         image_size=None if session.original is None else list(session.original.size),
+        conversation=session.dialogue_status() if hasattr(session,'dialogue_status') else None,
         progress=dict(session.progress), landmark_features=sorted(session._recipes or {}),
         landmark_failures=session._failures, last_response=session.last_response,
         last_edit=session.last_edit, last_error=session.last_error, threads=threads,
@@ -151,7 +152,7 @@ def run_direct(session, text):
     try:
         outcome = session.apply(text)
         print(outcome['message'], flush=True)
-        print('Laufzeiten:', json.dumps(outcome['timings'], ensure_ascii=False), flush=True)
+        print('Laufzeiten:', json.dumps(outcome.get('timings',{}), ensure_ascii=False), flush=True)
         if outcome['status'] == 'edited':
             print('Ergebnis:', outcome['result'], flush=True)
             show_saved_result(session)
