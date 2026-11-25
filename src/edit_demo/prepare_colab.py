@@ -1,7 +1,6 @@
 """Build a single uploadable notebook containing the interactive demo's source."""
 import argparse
 import base64
-import copy
 import hashlib
 from io import BytesIO
 import json
@@ -9,35 +8,16 @@ from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 from src.llm_edit.colab_runtime import MODEL_ID, MODEL_REVISION, PACKAGES, digest
-from src.llm_edit.prepare_colab import ROOT, build_payload
+from src.llm_edit.prepare_colab import ROOT
+from src.llm_edit.dialogue_payload import build_dialogue_payload
+from src.llm_edit.dialogue import PROMPT_VERSION
 
-DEMO_PROMPT_VERSION = 'edit-demo-v1-image-sides'
+DEMO_PROMPT_VERSION = PROMPT_VERSION
 DEMO_PACKAGES = (*PACKAGES, 'mediapipe==1.2.3', 'ipywidgets==8.1.8', 'numpy', 'pillow', 'matplotlib')
 
 
 def demo_payload():
-    original, _ = build_payload()
-    payload = copy.deepcopy(original)
-    old = ('Explicit image-left or\n'
-           'image-right selects that side; anatomical left/right without image convention\n'
-           '=> clarify.ambiguous_side.')
-    new = ('Left and right always mean the viewer\'s image-left and image-right in this application,\n'
-           'including ordinary German "linkes/rechtes Auge". Do not ask for clarification\n'
-           'solely because the word "Bild" is omitted. Explicit anatomical/person-relative\n'
-           'side requests => clarify.ambiguous_side; do not silently reinterpret them.')
-    if payload['system_prompt'].count(old) != 1:
-        raise ValueError('Seitenregel im Ursprungsprompt verändert; Demo-Prompt bewusst aktualisieren.')
-    payload['system_prompt'] = payload['system_prompt'].replace(old, new) + (
-        '\nApplication availability: this automatic image demo supports only nose, eyes, '
-        'eyebrows, lips, upper_lip, lower_lip, mouth. Other regions in the catalog '
-        'cannot be executed here; return clarify.unsupported for those requests.\n')
-    payload['prompt_version'] = DEMO_PROMPT_VERSION
-    for key in payload['integrity']:
-        value = payload[key]
-        payload['integrity'][key] = digest(value if isinstance(value, str) else json.dumps(value, sort_keys=True))
-    # The demo is not an evaluation against the old side convention.
-    payload.pop('baselines')
-    return payload
+    return build_dialogue_payload(('nose','eyes','eyebrows','lips','upper_lip','lower_lip','mouth'))
 
 
 def source_files():
@@ -45,7 +25,7 @@ def source_files():
              if not {'.venv', '__pycache__'}.intersection(p.parts)]
     for area, names in {
         'llm_edit': ('__init__.py', 'catalog.py', 'interpreter.py', 'rules.py',
-                     'semantic.py', 'local_model.py', 'runner.py', 'colab_runtime.py'),
+                     'semantic.py', 'local_model.py', 'runner.py', 'colab_runtime.py', 'dialogue.py'),
         'landmarks': ('__init__.py', 'model.py', 'detector.py', 'mapping.py'),
         'edit_demo': ('__init__.py', 'session.py', 'notebook_ui.py', 'diagnostics.py'),
     }.items():
@@ -99,8 +79,8 @@ def build_notebook():
         'Zugangsdaten oder Modellgewichte. Kein API-Schlüssel, Google-Drive-Zugriff '
         'oder zusätzlicher Webserver nötig.\n\n'
         'Nach dem Start arbeitet die Texteingabe mit demselben geladenen Modell. '
-        'Jede Änderung wird auf das hochgeladene Original angewendet; ein mehrstufiger '
-        'Rückfragedialog und aufeinander aufbauende Bearbeitungen sind noch nicht enthalten.')
+        'Rückfragen behalten den offenen Wunsch. Weitere Änderungen beziehen sich auf das aktuelle Ergebnis. '
+        '`/undo`, `/reset` und `/cancel` machen einen Schritt rückgängig, setzen auf das Original zurück oder brechen eine Rückfrage ab.')
     add('code', 'import os, subprocess, sys\n'
         "os.environ.setdefault('MPLBACKEND', 'Agg')\n"
         "os.environ.setdefault('TF_FORCE_GPU_ALLOW_GROWTH', 'true')\n"
@@ -139,14 +119,13 @@ def build_notebook():
         'Ein bereits in dieser Sitzung geladenes passendes `engine`-Objekt wird '
         'weiterverwendet. Der Modellvergleich muss nicht erneut ausgeführt werden.')
     add('code', 'from src.landmarks.model import download_model\n'
-        'from src.llm_edit.colab_runtime import ColabInterpreter, MODEL_ID, MODEL_REVISION, contract_for\n'
+        'from src.llm_edit.colab_runtime import ColabInterpreter, MODEL_ID, MODEL_REVISION, contract_for, reuse_loaded_interpreter\n'
         'download_model()\n'
         "existing = globals().get('engine')\n"
         "if existing is not None and getattr(existing, 'model', None) is not None:\n"
         "    if existing.metadata.get('model') != MODEL_ID or existing.metadata.get('model_revision') != MODEL_REVISION:\n"
         "        raise RuntimeError('Ein anderes Modell ist bereits geladen. Bitte eine frische Sitzung verwenden.')\n"
-        '    engine = existing\n    engine.payload = payload\n'
-        '    engine.contract = contract_for(payload)\n'
+        '    engine = reuse_loaded_interpreter(existing, payload)\n'
         "    print('Bereits geladenes Qwen3-14B wird wiederverwendet.')\n"
         'else:\n    engine = ColabInterpreter(payload).load()\n'
         "print('Bereit. Bei weiteren Wünschen nur die Oberfläche verwenden.')\n")
@@ -167,7 +146,7 @@ def build_notebook():
         "previous_editor = globals().get('editor')\n"
         'if previous_editor is not None:\n    previous_editor.close()\n'
         "session = EditSession(engine, demo_root/'workspace',\n"
-        "    prompt_version=payload['prompt_version'], bundle_sha256=BUNDLE_SHA256)\n"
+        "    prompt_version=payload['prompt_version'], bundle_sha256=BUNDLE_SHA256, dialogue=True, iterative=True)\n"
         'from google.colab import files\n'
         'uploaded = files.upload()\n'
         'if len(uploaded) != 1:\n'

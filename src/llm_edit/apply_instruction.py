@@ -19,6 +19,12 @@ def apply_instruction(request, image_path=None, annotations=(), *, output=None):
     image = Path(image_path).resolve()
     if not image.is_file():
         raise ValueError('Eingabebild nicht gefunden: '+str(image))
+    if request.reference_sha256:
+        from PIL import Image, ImageOps
+        from src.warping.common.editor import fingerprint
+        with Image.open(image) as opened:
+            if fingerprint(ImageOps.exif_transpose(opened).convert('RGB'))!=request.reference_sha256:
+                raise ValueError('Diese Anweisung gehört zu einem anderen Bearbeitungsstand. Das zugehörige original.png aus dem Schritt verwenden.')
     if annotations:
         return execute(decision, image, annotations, output=output, text=request.text, model=request.model)
     from src.landmarks.mapping import FEATURES, UNSUPPORTED

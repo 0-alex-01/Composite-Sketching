@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 from contextlib import contextmanager
 from io import BytesIO
 import json
+import copy
 from pathlib import Path
 import threading
 import time
@@ -16,12 +17,14 @@ from src.llm_edit.catalog import TITLES
 from src.llm_edit.interpreter import validate_decision
 from src.llm_edit.runner import execute
 from src.llm_edit.semantic import decode_semantic
+from src.llm_edit.dialogue import DialogueState, decode_dialogue
 from src.warping.common.editor import fingerprint
 from .diagnostics import DiagnosticLog, error_details
 
 
 class EditSession:
-    def __init__(self, engine, workspace, *, detector_factory=None, prompt_version=None, bundle_sha256=None):
+    def __init__(self, engine, workspace, *, detector_factory=None, prompt_version=None, bundle_sha256=None,
+                 dialogue=False, iterative=False):
         self.engine = engine
         self.workspace = Path(workspace).resolve()
         self.detector_factory = detector_factory
@@ -38,6 +41,59 @@ class EditSession:
         self.diagnostics = DiagnosticLog(self.workspace)
         self.last_error = None
         self.phase_callback = None
+        self.dialogue = DialogueState() if dialogue else None
+        self.iterative = iterative
+        self.current = None
+        self.current_path = None
+        self.versions = []
+        self.revision = 0
+
+    @property
+    def reference_image(self):
+        return self.current if self.iterative else self.original
+
+    @property
+    def reference_path(self):
+        return self.current_path if self.iterative else self.image_path
+
+    def dialogue_status(self):
+        return dict(revision=self.revision, can_undo=len(self.versions)>1,
+                    reference='current' if self.iterative else 'original',
+                    dialogue=None if self.dialogue is None else self.dialogue.snapshot())
+
+    def control(self, action):
+        with self._lock:
+            if action=='cancel':
+                if self.dialogue:self.dialogue.clear_pending()
+                message='Offener Änderungswunsch abgebrochen. Das Bild bleibt unverändert.'
+            elif action in ('undo','reset'):
+                if not self.iterative or self.original is None:
+                    raise ValueError('Für diese Sitzung ist kein iterativer Bildverlauf verfügbar.')
+                if action=='undo':
+                    if len(self.versions)<2:raise ValueError('Es gibt keine Änderung zum Rückgängigmachen.')
+                    self.versions.pop()
+                else:
+                    self.versions=self.versions[:1]
+                version=self.versions[-1]
+                self.current_path=Path(version['path'])
+                with Image.open(self.current_path) as image:self.current=image.convert('RGB').copy()
+                self.last_edit=version['outcome']
+                self.last_response=self.last_edit
+                self._recipes=None
+                self._failures={}
+                self.revision+=1
+                if self.dialogue:
+                    self.dialogue.clear_pending()
+                    self.dialogue.last_edit=copy.deepcopy(version['last_intent'])
+                message='Letzte Änderung rückgängig gemacht.' if action=='undo' else 'Auf das hochgeladene Original zurückgesetzt.'
+            else:
+                raise ValueError('Unbekannte Dialogaktion.')
+            if self.dialogue:
+                self.dialogue.messages.append(dict(role='assistant',text=message))
+                self.dialogue.messages=self.dialogue.messages[-100:]
+            self.diagnostics.emit('dialogue_control',action=action,revision=self.revision)
+            self._phase('done')
+            return dict(status='control',action=action,message=message,**self.dialogue_status())
 
     def _phase(self, phase):
         now = time.perf_counter()
@@ -77,6 +133,11 @@ class EditSession:
             image.save(path)
             self.image_path = path
             self.original = image
+            self.current = image.copy()
+            self.current_path = path
+            self.revision = 0
+            self.versions = [dict(path=str(path),outcome=None,last_intent=None)]
+            if self.dialogue:self.dialogue=DialogueState()
             self.filename = Path(filename).name
             self.last_edit = None
             self.last_response = None
@@ -96,17 +157,18 @@ class EditSession:
             factory = self.detector_factory
         with factory() as detector:
             self._phase('landmarks_detect')
-            detection = detector.detect(self.original)
+            detection = detector.detect(self.reference_image)
         self._phase('landmarks_map')
-        annotations, failures = build_annotations(detection['pixel_xy'], self.original.size, FEATURES)
-        folder = self.image_path.parent
+        annotations, failures = build_annotations(detection['pixel_xy'], self.reference_image.size, FEATURES)
+        folder = (self.workspace/'annotations'/fingerprint(self.reference_image)) if self.iterative else self.image_path.parent
+        folder.mkdir(parents=True,exist_ok=True)
         (folder/'landmarks.json').write_text(json.dumps(detection, ensure_ascii=False,
                                                        indent=2, allow_nan=False), encoding='utf-8')
         recipes = {}
         for feature, regions in annotations.items():
             path = folder/(feature+'.json')
-            recipe = dict(schema_version=1, feature=feature, image_size=list(self.original.size),
-                image_sha256=fingerprint(self.original),
+            recipe = dict(schema_version=1, feature=feature, image_size=list(self.reference_image.size),
+                image_sha256=fingerprint(self.reference_image),
                 landmark_source=dict(provider='mediapipe', mapping_version=MAPPING_VERSION,
                                      model_sha256=detection['model']['sha256'],
                                      face_index=detection['face_index'], requires_visual_review=True))
@@ -116,6 +178,8 @@ class EditSession:
         self._recipes, self._failures = recipes, failures
 
     def apply(self, text):
+        if self.dialogue and isinstance(text,str) and text.strip() in ('/cancel','/undo','/reset'):
+            return self.control(text.strip()[1:])
         with self._lock, self._processing() as started:
             if self.original is None:
                 raise ValueError('Bitte zuerst ein Bild hochladen.')
@@ -124,14 +188,16 @@ class EditSession:
             landmark_seconds = 0.
             warp_seconds = 0.
             self.diagnostics.emit('request', text=text)
-            decision, details = self.engine.interpret(text)
+            model_request = self.dialogue.request(text) if self.dialogue else text
+            decision, details = self.engine.interpret(model_request)
             interpreted = time.perf_counter()
             self.diagnostics.emit('model_response', decision=decision, details=details)
             self._phase('validate')
             if decision is None:
                 raise ValueError(details.get('error', 'Keine vollständige Modellantwort. Bitte erneut versuchen.'))
             decision = validate_decision(decision)
-            if decode_semantic(details.get('raw')) != decision:
+            decode = decode_dialogue if self.dialogue else decode_semantic
+            if decode(details.get('raw')) != decision:
                 raise ValueError('Rohantwort und Modellentscheidung widersprechen sich; nichts geändert.')
             model = dict(self.engine.metadata, demo_prompt_version=self.prompt_version,
                          demo_bundle_sha256=self.bundle_sha256)
@@ -154,16 +220,40 @@ class EditSession:
                                          +(reasons or 'Bitte ein anderes Bild verwenden.'))
                     self._phase('warp')
                     warp_started = time.perf_counter()
-                    outcome = execute(decision, self.image_path, [self._recipes[feature]],
+                    reference_path=self.reference_path
+                    reference_sha256=fingerprint(self.reference_image)
+                    outcome = execute(decision, reference_path, [self._recipes[feature]],
                         output=self.workspace/'results', text=text, model=model)
                     warp_seconds = time.perf_counter()-warp_started
                     self._phase('save')
                     request = dict(schema_version=1, type='warping_request', text=text,
                         model=model, decision=decision, raw=details['raw'],
+                        model_request=model_request, reference_sha256=reference_sha256,
+                        reference_image=str(reference_path),
                         created_utc=datetime.now(timezone.utc).isoformat())
                     (Path(outcome['folder'])/'llm_request.json').write_text(
                         json.dumps(request, ensure_ascii=False, indent=2, allow_nan=False), encoding='utf-8')
+                    if self.iterative:
+                        with Image.open(outcome['result']) as opened:
+                            next_image=opened.convert('RGB').copy()
+                        self.original.save(Path(outcome['folder'])/'uploaded_original.png')
+                        self.current=next_image
+                        self.current_path=Path(outcome['result'])
+                        self._recipes=None
+                        self._failures={}
+                        self.revision+=1
                     self.last_edit = outcome
+            if self.dialogue:
+                response=self.dialogue.observe(text,decision,details['raw'],applied=outcome['status']=='edited',message=outcome['message'])
+                if response:outcome['message']=response
+                outcome.update(self.dialogue_status())
+                if outcome['status']=='edited':
+                    (Path(outcome['folder'])/'dialogue.json').write_text(
+                        json.dumps(self.dialogue.snapshot(),ensure_ascii=False,indent=2),encoding='utf-8')
+            if self.iterative and outcome['status']=='edited':
+                self.versions.append(dict(path=str(self.current_path),outcome=outcome,
+                    last_intent=copy.deepcopy(self.dialogue.last_edit) if self.dialogue else None))
+                if self.dialogue:outcome.update(self.dialogue_status())
             outcome['timings'] = dict(llm_seconds=round(interpreted-started, 3),
                 image_seconds=round(time.perf_counter()-interpreted, 3),
                 landmark_seconds=round(landmark_seconds, 3), warp_seconds=round(warp_seconds, 3),
