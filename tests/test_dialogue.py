@@ -35,6 +35,19 @@ class ScriptedEngine:
 
 
 class DialogueTests(unittest.TestCase):
+    def test_reusing_loaded_weights_upgrades_runtime_without_reloading_model(self):
+        from types import SimpleNamespace
+        from src.llm_edit.colab_runtime import MODEL_ID,MODEL_REVISION,ColabInterpreter,reuse_loaded_interpreter
+        previous=SimpleNamespace(model=object(),tokenizer=object(),tokenizer_data=object(),
+            metadata=dict(model=MODEL_ID,model_revision=MODEL_REVISION))
+        with patch.object(ColabInterpreter,'load',side_effect=AssertionError('No second GPU load')):
+            current=reuse_loaded_interpreter(previous,build_dialogue_payload())
+        self.assertIsInstance(current,ColabInterpreter)
+        self.assertIs(current.model,previous.model)
+        self.assertIs(current.tokenizer_data,previous.tokenizer_data)
+        self.assertTrue(hasattr(current.contract,'schema_for_request'))
+        self.assertEqual(current.dialogue_protocol,'face-dialogue-v1')
+
     def test_explicit_sides_constrain_the_grammar_not_the_decision_after_generation(self):
         for text,expected in [('Das rechte Auge leicht größer','image-right'),
                               ('Das bildrechte Auge größer','image-right'),
@@ -56,6 +69,8 @@ class DialogueTests(unittest.TestCase):
         self.assertEqual(context['pending'][0]['text'],'Das Auge deutlich größer')
         self.assertEqual(side_hint(json.dumps(context)),'image-right')
         self.assertEqual(context['request'],'bildrechts')
+        context['pending'][-1]['question']='axis'
+        self.assertIsNone(side_hint(json.dumps(context)))
 
     def test_frozen_contract_and_dialogue_contract_are_separate(self):
         from src.llm_edit.prepare_colab import build_payload

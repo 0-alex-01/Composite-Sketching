@@ -48,6 +48,10 @@ def read_instruction(path):
     if decode_raw(data['raw']) != decision:
         raise ValueError('Rohantwort und Bearbeitungsanweisung widersprechen sich.')
     reference=data.get('reference_sha256')
+    if 'model_request' in data and (not isinstance(data['model_request'],str) or len(data['model_request'])>10000):
+        raise ValueError('Ungültiger Dialogkontext in der Anweisung.')
+    if 'reference_image' in data and not isinstance(data['reference_image'],str):
+        raise ValueError('Ungültige Referenzbild-Metadaten.')
     if reference is not None and (not isinstance(reference,str) or len(reference)!=64 or any(c not in '0123456789abcdef' for c in reference)):
         raise ValueError('Ungültiger Referenzbild-Fingerabdruck.')
     return ImportedInstruction(decision, data['text'], data['model'], reference)

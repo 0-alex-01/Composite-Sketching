@@ -95,13 +95,24 @@ Der neue Prompt unterscheidet horizontale und vertikale Lippeneingriffe. Es gibt
 derzeit keinen isolierten Oberlippen-Breitenregler. Eine horizontale Oberlippen-
 Änderung darf daher nicht still durch die gesamte Mundbreite ersetzt werden.
 
-Die acht neuen Kerntests prüfen Kontext/Antwort, Seitengrammatik, unveränderten
+Die neun neuen Kerntests prüfen Kontext/Antwort, Seitengrammatik, unveränderten
 Benchmarkvertrag, widersprüchliche Fragen, echte wiederholte Verformung am
 jeweiligen Vorgängerbild, neue Landmarken, Undo/Reset/Abbruch, Referenzbindung
 beim Import sowie fehlgeschlagene Bearbeitung und Bildwechsel.
-Insgesamt bestehen mit den bisherigen Prüfungen im `llm`-Branch 45 Tests.
+Insgesamt bestehen mit den bisherigen Prüfungen im `llm`-Branch 46 Tests.
 Die Inferenz wird dabei kontrolliert ersetzt. Dies ist kein Nachweis einer
 neuen Qwen3-14B-Erfolgsquote; der neue Prompt muss in Colab live geprüft werden.
+
+Eine bereits geladene Modellinstanz wird in die aktuelle Interpreterklasse
+übernommen: Modell, Tokenizer und Vokabulardaten bleiben dieselben Objekte,
+Inferenzmethode und Grammatikvertrag werden aktualisiert. Nur `payload` an einer
+alten Python-Instanz zu ersetzen würde ihre alte `interpret`-Methode behalten.
+Der Dienst prüft deshalb sowohl Promptversion als auch Laufzeitprotokoll.
+Der zusätzliche Test weist nach, dass diese Umstellung keinen zweiten Modell-
+Ladevorgang startet. Mit dem vorhandenen Qwen-Tokenizer benötigt eine einfache
+Produktivanfrage rund 2.400 Tokens bei 4.096 Tokens Kontext. Der tatsächliche
+`lm-format-enforcer`-Parser wurde offline auf erlaubte/verbotene Seiten und die
+vier JSON-Felder geprüft. Auch das ersetzt keinen neuen GPU-Sprachqualitätstest.
 
 ```powershell
 .venv/Scripts/python.exe -m unittest tests.test_dialogue tests.test_edit_demo tests.test_instruction_bridge tests.test_llm_edit tests.test_semantic_llm

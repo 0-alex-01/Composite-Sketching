@@ -147,7 +147,7 @@ class NotebookEditor:
             self._message(outcome['message'])
         else:
             self._message(outcome['message']+'\nEs wurde kein Bild geändert.')
-            if outcome['status']=='control' and outcome.get('action')=='reset':
+            if outcome['status']=='control' and outcome.get('action') in ('reset','undo'):
                 self.result_view.value=b''
                 self.result_view.layout.display='none'
         with self.details:

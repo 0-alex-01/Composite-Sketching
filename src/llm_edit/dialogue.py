@@ -61,7 +61,8 @@ def side_hint(request):
         if re.fullmatch(r'\s*(?:das |die |nur |bitte )?(?:bild)?'+stem+r'(?:s|e|en|es|er|em)?[.! ]*',text):
             pending = context.get('pending')
             previous = context.get('last_edit') or {}
-            if pending or previous.get('instruction',{}).get('region') in ('eyes','ears','eyebrows'):
+            side_question = isinstance(pending,list) and pending and pending[-1].get('question')=='side'
+            if side_question or (not pending and previous.get('instruction',{}).get('region') in ('eyes','ears','eyebrows')):
                 hints.add(side)
         if re.search(r'\bbild'+stem+r's\b',text) and re.search(r'\b'+paired+r'\b',text):
             if not re.search(r'\b(?:nach|richtung)\s+bild'+stem+r's\b',text):
