@@ -79,7 +79,6 @@ def build_notebook():
         'Zugangsdaten oder Modellgewichte. Kein API-Schlüssel, Google-Drive-Zugriff '
         'oder zusätzlicher Webserver nötig.\n\n'
         'Nach dem Start arbeitet die Texteingabe mit demselben geladenen Modell. '
-        'Jede Änderung wird auf das hochgeladene Original angewendet; ein mehrstufiger '
         'Rückfragen behalten den offenen Wunsch. Weitere Änderungen beziehen sich auf das aktuelle Ergebnis. '
         '`/undo`, `/reset` und `/cancel` machen einen Schritt rückgängig, setzen auf das Original zurück oder brechen eine Rückfrage ab.')
     add('code', 'import os, subprocess, sys\n'
@@ -120,14 +119,13 @@ def build_notebook():
         'Ein bereits in dieser Sitzung geladenes passendes `engine`-Objekt wird '
         'weiterverwendet. Der Modellvergleich muss nicht erneut ausgeführt werden.')
     add('code', 'from src.landmarks.model import download_model\n'
-        'from src.llm_edit.colab_runtime import ColabInterpreter, MODEL_ID, MODEL_REVISION, contract_for\n'
+        'from src.llm_edit.colab_runtime import ColabInterpreter, MODEL_ID, MODEL_REVISION, contract_for, reuse_loaded_interpreter\n'
         'download_model()\n'
         "existing = globals().get('engine')\n"
         "if existing is not None and getattr(existing, 'model', None) is not None:\n"
         "    if existing.metadata.get('model') != MODEL_ID or existing.metadata.get('model_revision') != MODEL_REVISION:\n"
         "        raise RuntimeError('Ein anderes Modell ist bereits geladen. Bitte eine frische Sitzung verwenden.')\n"
-        '    engine = existing\n    engine.payload = payload\n'
-        '    engine.contract = contract_for(payload)\n'
+        '    engine = reuse_loaded_interpreter(existing, payload)\n'
         "    print('Bereits geladenes Qwen3-14B wird wiederverwendet.')\n"
         'else:\n    engine = ColabInterpreter(payload).load()\n'
         "print('Bereit. Bei weiteren Wünschen nur die Oberfläche verwenden.')\n")

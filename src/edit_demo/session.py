@@ -88,7 +88,9 @@ class EditSession:
                 message='Letzte Änderung rückgängig gemacht.' if action=='undo' else 'Auf das hochgeladene Original zurückgesetzt.'
             else:
                 raise ValueError('Unbekannte Dialogaktion.')
-            if self.dialogue:self.dialogue.messages.append(dict(role='assistant',text=message))
+            if self.dialogue:
+                self.dialogue.messages.append(dict(role='assistant',text=message))
+                self.dialogue.messages=self.dialogue.messages[-100:]
             self.diagnostics.emit('dialogue_control',action=action,revision=self.revision)
             self._phase('done')
             return dict(status='control',action=action,message=message,**self.dialogue_status())

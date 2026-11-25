@@ -33,6 +33,7 @@ def contract_for(payload):
 
 
 class ColabInterpreter:
+    dialogue_protocol = 'face-dialogue-v1'
     def __init__(self, payload):
         self.payload = payload
         self.contract = contract_for(payload)
@@ -140,6 +141,19 @@ class ColabInterpreter:
         except (ValueError, TypeError) as error:
             return None, dict(details, error=str(error))
         return decision, details
+
+
+def reuse_loaded_interpreter(existing, payload):
+    """Keep model/tensors, but use CURRENT inference code and schema constraints."""
+    if existing.metadata.get('model')!=MODEL_ID or existing.metadata.get('model_revision')!=MODEL_REVISION:
+        raise ValueError('Ein anderes Modell ist geladen. Bitte eine passende Sitzung verwenden.')
+    engine=ColabInterpreter(payload)
+    for attribute in ('model','tokenizer','tokenizer_data','metadata'):
+        if not hasattr(existing,attribute):
+            raise ValueError('Geladene Laufzeit ist unvollständig: '+attribute)
+        setattr(engine,attribute,getattr(existing,attribute))
+    engine.metadata=dict(engine.metadata,prompt_version=payload['prompt_version'])
+    return engine
 
 
 def save_report(report, path):
