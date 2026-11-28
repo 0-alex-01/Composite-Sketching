@@ -25,13 +25,16 @@ def build_notebook():
         notebook['cells'].append(cell)
 
     add('markdown','## Kurze Prüfung mit dem echten geladenen Modell\n\n'
-        'Vier kurze Textanfragen prüfen die gemeldeten Lippenwünsche, einen Themenwechsel '
-        'und die Antwort Bildrechts. Kein Modell wird neu geladen, kein Bild verändert. '
-        'Diese Prüfung benötigt normalerweise einige zusätzliche Sekunden pro Anfrage. '
+        '13 Textanfragen prüfen auch die tatsächlich gemeldeten Formulierungen: Unterlippe dicker, '
+        'rechtes Auge höher, Nasenflügel, Brauenwinkel und echte Rückfrageantworten. '
+        'Kein Modell wird neu geladen, kein Bild verändert. '
+        'Die Prüfung kann auf einer T4 ein bis zwei Minuten benötigen. '
         'Die Rohantworten und Sollwerte bleiben unter `dialogue_check` im Arbeitsspeicher. '
         'FEHLER bezeichnet eine tatsächliche Abweichung und keine bestandene Modellprüfung.')
     add('code','from src.llm_edit.dialogue_check import check_dialogue_engine\n'
-        'dialogue_check = check_dialogue_engine(engine)\n')
+        'dialogue_check = check_dialogue_engine(engine)\n'
+        "if dialogue_check['passed'] != dialogue_check['total']:\n"
+        "    print('Nicht alle Sprachtests bestanden. Bitte diese Abweichungen vor dem manuellen Bildtest prüfen.')\n")
 
     add('markdown','## Textdienst starten\n\n'
         'Der bestehende Interpreter wird wiederverwendet. Es wird kein zweites Modell geladen. '

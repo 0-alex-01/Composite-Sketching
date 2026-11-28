@@ -19,18 +19,19 @@ from src.browser_app.remote import RemoteInterpreter
 from src.browser_app.server import create_server
 from src.browser_app.workbench import Workbench
 from tests.test_edit_demo import ExampleEngine as BaseEngine, Detector, REGION, picture
-from src.llm_edit.dialogue import PROMPT_VERSION, decode_dialogue
+from src.llm_edit.dialogue import PROMPT_VERSION, decode_dialogue,QUESTION_MESSAGES
 from src.warping.common.editor import fingerprint
 
 
 class ExampleEngine(BaseEngine):
-    dialogue_protocol='face-dialogue-v2'
+    dialogue_protocol='face-dialogue-v3'
     metadata=dict(model='controlled-browser-dialogue',prompt_version=PROMPT_VERSION)
     def interpret(self,text):
         self.calls.append(text)
         question={'clarify.multiple_changes':'single_change','clarify.ambiguous':'axis',
                   'clarify.ambiguous_side':'side'}.get(self.action,'none')
-        raw=json.dumps(dict(action=self.action,intensity=self.intensity,selection='all',question=question))
+        raw=json.dumps(dict(action=self.action,intensity=self.intensity,selection='all',question=question,
+            clarification=QUESTION_MESSAGES.get(question) if self.action.startswith('clarify.') else None))
         return decode_dialogue(raw),dict(raw=raw)
 
 

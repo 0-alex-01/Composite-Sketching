@@ -11,7 +11,8 @@ from PIL import Image
 
 from src.edit_demo.session import EditSession
 from src.llm_edit.dialogue import (PROMPT_VERSION, DialogueState, decode_dialogue, schema_for_request,
-    side_hint, request_regions, validate_for_request, prompt_for_request, system_prompt)
+    side_hint, request_regions, validate_for_request, prompt_for_request, system_prompt,
+    QUESTION_MESSAGES,axis_hint,messages_for_request)
 from src.llm_edit.dialogue_payload import build_dialogue_payload
 from src.llm_edit.colab_runtime import contract_for
 from src.llm_edit.instruction_file import read_instruction
@@ -21,7 +22,8 @@ from tests.test_edit_demo import Detector, REGION, picture
 
 
 def reply(action='nose.width.decrease', intensity='small', selection='all', question='none'):
-    raw=json.dumps(dict(action=action,intensity=intensity,selection=selection,question=question))
+    raw=json.dumps(dict(action=action,intensity=intensity,selection=selection,question=question,
+        clarification=QUESTION_MESSAGES.get(question) if action.startswith('clarify.') else None))
     return decode_dialogue(raw),dict(raw=raw)
 
 
@@ -47,7 +49,7 @@ class DialogueTests(unittest.TestCase):
         self.assertIs(current.model,previous.model)
         self.assertIs(current.tokenizer_data,previous.tokenizer_data)
         self.assertTrue(hasattr(current.contract,'schema_for_request'))
-        self.assertEqual(current.dialogue_protocol,'face-dialogue-v2')
+        self.assertEqual(current.dialogue_protocol,'face-dialogue-v3')
 
     def test_explicit_sides_constrain_the_grammar_not_the_decision_after_generation(self):
         for text,expected in [('Das rechte Auge leicht größer','image-right'),
@@ -132,15 +134,78 @@ class DialogueTests(unittest.TestCase):
             if 'nose.width.decrease' in branch['properties']['action']['enum']:
                 self.assertEqual(branch['properties']['selection']['enum'],['all'])
 
-    def test_live_check_uses_existing_engine_and_reports_actual_outputs(self):
+    def test_answered_axis_is_forbidden_and_presented_as_real_conversation(self):
+        state=DialogueState();decision,details=reply('clarify.ambiguous',question='axis')
+        state.observe('Oberlippe mittel schmaler',decision,details['raw'])
+        request=state.request('Vertikal')
+        self.assertEqual(axis_hint(request),'vertical')
+        with self.assertRaises(ValueError):validate_for_request(request,details['raw'])
+        messages=messages_for_request(system_prompt(),request)
+        self.assertEqual([message['role'] for message in messages],['system','user','assistant','user'])
+        self.assertEqual(messages[1]['content'],'Oberlippe mittel schmaler')
+        self.assertEqual(messages[-1]['content'],'Vertikal')
+        self.assertNotIn('face_dialogue_v1',messages[-1]['content'])
+        self.assertIn('vertical',messages[0]['content'])
+
+    def test_explicit_lip_thickness_cannot_trigger_axis_question(self):
+        for text in ('Die Unterlippe ist deutlich dicker','Oberlippe etwas dünner'):
+            invalid=reply('clarify.ambiguous',question='axis')
+            with self.assertRaises(ValueError):validate_for_request(text,invalid[1]['raw'])
+
+    def test_noun_fragment_keeps_the_previous_eye_wish(self):
+        state=DialogueState();decision,details=reply('clarify.ambiguous',question='change')
+        state.observe('Das rechte Auge war höher',decision,details['raw'])
+        context=json.loads(state.request('Die Höhe des rechten Auges'))
+        self.assertEqual(context['pending'][0]['text'],'Das rechte Auge war höher')
+        self.assertEqual(request_regions(json.dumps(context)),['eyes'])
+
+    def test_model_question_is_shown_verbatim_and_legacy_exports_remain_readable(self):
+        data=dict(action='clarify.ambiguous',intensity='small',selection='all',question='change',
+            clarification='Sollen die Nasenflügel breiter werden oder höher liegen?')
+        raw=json.dumps(data);state=DialogueState()
+        self.assertEqual(state.observe('Nasenflügel größer',decode_dialogue(raw),raw),data['clarification'])
+        legacy=json.dumps({key:value for key,value in data.items() if key!='clarification'})
+        self.assertEqual(decode_dialogue(legacy),decode_dialogue(raw))
+        with self.assertRaisesRegex(ValueError,'Veraltete'):validate_for_request('Nasenflügel größer',legacy)
+
+    def test_pending_history_retains_original_wish_at_limit(self):
+        state=DialogueState();decision,details=reply('clarify.ambiguous',question='change')
+        for text in ('Oberlippe schmaler','Was meinst du?','Bitte anders fragen','Noch unklar','Weiter erklären'):
+            state.observe(text,decision,details['raw'])
+        self.assertEqual(state.pending[0]['text'],'Oberlippe schmaler')
+        self.assertEqual(len(state.pending),4)
+
+    def test_quality_check_never_counts_failed_inference_or_missing_context_as_success(self):
+        from contextlib import redirect_stdout
+        from io import StringIO
         from src.llm_edit.dialogue_check import check_dialogue_engine
-        engine=ScriptedEngine(reply('clarify.ambiguous_side',question='side'),
-            reply('upper_lip.upper_thickness.increase',intensity='strong'),
-            reply('clarify.unsupported',question='unsupported'),reply('eyes.size.increase',intensity='strong',selection='image-right'))
-        report=check_dialogue_engine(engine)
-        self.assertEqual(report['passed'],4)
-        self.assertFalse(engine.requests[1]['pending'])
-        self.assertTrue(engine.requests[-1]['pending'])
+        engine=ScriptedEngine(*[ValueError('offline') for _ in range(13)])
+        with redirect_stdout(StringIO()):report=check_dialogue_engine(engine)
+        self.assertEqual(report['passed'],0)
+        self.assertEqual(report['total'],13)
+        self.assertTrue(report['complete'])
+        self.assertTrue(all('error' in record for record in report['results']))
+
+    def test_bundle_upgrade_retires_only_known_code_and_keeps_weights(self):
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+        from src.llm_edit.colab_runtime import retire_previous_bundle
+        with tempfile.TemporaryDirectory() as folder:
+            root=Path(folder);previous=root/'old';previous.mkdir()
+            (previous/'bundle_manifest.json').write_text('{}')
+            model=object();service=Mock();namespace=dict(engine=SimpleNamespace(model=model),llm_service=service)
+            unrelated=object()
+            modules={'src':object(),'src.llm_edit.dialogue':SimpleNamespace(__file__=str(previous/'src/llm_edit/dialogue.py')),
+                     'transformers':unrelated}
+            self.assertTrue(retire_previous_bundle(root/'new',namespace,modules))
+            self.assertEqual(modules,{'transformers':unrelated})
+            self.assertIs(namespace['engine'].model,model)
+            self.assertIsNone(namespace['llm_service'])
+            service.shutdown.assert_called_once();service.server_close.assert_called_once()
+            modules={'src.llm_edit.dialogue':SimpleNamespace(__file__=str(root.parent/'unrelated.py'))}
+            with self.assertRaisesRegex(RuntimeError,'anderen Ordner'):
+                retire_previous_bundle(root/'new',namespace,modules)
+            self.assertIn('src.llm_edit.dialogue',modules)
 
     def test_new_feature_discards_pending_even_when_model_fails(self):
         engine=ScriptedEngine(reply('clarify.ambiguous_side',question='side'),ValueError('offline'))

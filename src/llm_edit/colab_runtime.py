@@ -33,7 +33,7 @@ def contract_for(payload):
 
 
 class ColabInterpreter:
-    dialogue_protocol = 'face-dialogue-v2'
+    dialogue_protocol = 'face-dialogue-v3'
     def __init__(self, payload):
         self.payload = payload
         self.contract = contract_for(payload)
@@ -92,7 +92,9 @@ class ColabInterpreter:
             packages={name: importlib.metadata.version(name)
                       for name in ('transformers', 'accelerate', 'bitsandbytes',
                                    'lm-format-enforcer', 'huggingface-hub', 'tokenizers')},
-            settings=dict(n_ctx=4096, do_sample=False, seed=42, max_tokens=128,
+            prompt_version=self.payload['prompt_version'],
+            settings=dict(n_ctx=4096, do_sample=False, seed=42,
+                          max_tokens=256 if hasattr(self.contract,'messages_for_request') else 128,
                           repeat_penalty=1., enable_thinking=False),
             chat_template_sha256=digest(self.tokenizer.chat_template))
         print('Modell geladen. Es findet kein Training statt.', flush=True)
@@ -113,17 +115,20 @@ class ColabInterpreter:
             system_prompt=self.contract.prompt_for_request(system_prompt,text)
         messages = [{'role': 'system', 'content': system_prompt},
                     {'role': 'user', 'content': text}]
+        if hasattr(self.contract,'messages_for_request'):
+            messages=self.contract.messages_for_request(system_prompt,text)
         prompt = self.tokenizer.apply_chat_template(messages, tokenize=False,
                     add_generation_prompt=True, enable_thinking=False)
         inputs = self.tokenizer(prompt, return_tensors='pt', add_special_tokens=False).to('cuda:0')
         length = inputs['input_ids'].shape[-1]
-        if length + 128 > 4096:
+        max_tokens=256 if hasattr(self.contract,'messages_for_request') else 128
+        if length + max_tokens > 4096:
             raise ValueError('Anweisung überschreitet den Vergleichskontext; kein Abschneiden.')
         # A new parser per independent request; no state from the previous answer.
         schema = self.contract.schema_for_request(text) if hasattr(self.contract, 'schema_for_request') else self.payload['schema']
         prefix = build_transformers_prefix_allowed_tokens_fn(self.tokenizer_data, JsonSchemaParser(schema))
         eos = self.model.generation_config.eos_token_id
-        config = GenerationConfig(do_sample=False, max_new_tokens=128,
+        config = GenerationConfig(do_sample=False, max_new_tokens=max_tokens,
             repetition_penalty=1., use_cache=True, eos_token_id=eos,
             pad_token_id=self.tokenizer.pad_token_id or self.tokenizer.eos_token_id)
         torch.cuda.synchronize()
@@ -135,6 +140,8 @@ class ColabInterpreter:
         ids = generated[0, length:].tolist()
         raw = self.tokenizer.decode(ids, skip_special_tokens=True)
         details = dict(raw=raw, input_tokens=length, output_tokens=len(ids),
+                       prompt_version=self.payload['prompt_version'],message_roles=[message['role'] for message in messages],
+                       system_prompt_sha256=digest(messages[0]['content']),
                        generation_seconds=round(time.perf_counter()-start, 3))
         eos_ids = eos if isinstance(eos, list) else [eos]
         if not ids or ids[-1] not in eos_ids:
@@ -157,7 +164,47 @@ def reuse_loaded_interpreter(existing, payload):
             raise ValueError('Geladene Laufzeit ist unvollständig: '+attribute)
         setattr(engine,attribute,getattr(existing,attribute))
     engine.metadata=dict(engine.metadata,prompt_version=payload['prompt_version'])
+    if 'settings' in engine.metadata:
+        engine.metadata['settings']=dict(engine.metadata['settings'],
+            max_tokens=256 if hasattr(engine.contract,'messages_for_request') else 128)
     return engine
+
+
+def retire_previous_bundle(root, namespace, modules=None):
+    """Retire known notebook code, keeping loaded model tensors for safe rebinding.
+
+    Never discard modules from an unrelated checkout. Stop the text service
+    before changing class definitions; don't interrupt a running widget edit.
+    """
+    import sys
+    root=Path(root).resolve()
+    modules=sys.modules if modules is None else modules
+    outdated=[]
+    for name,module in list(modules.items()):
+        if not name.startswith('src.') or not getattr(module,'__file__',None):continue
+        path=Path(module.__file__).resolve()
+        if path.is_relative_to(root):continue
+        if not path.is_relative_to(root.parent):
+            raise RuntimeError('Projektcode aus einem anderen Ordner ist geladen. Bitte eine frische Laufzeit verwenden.')
+        previous=root.parent/path.relative_to(root.parent).parts[0]
+        if not (previous/'bundle_manifest.json').is_file():
+            raise RuntimeError('Unbekannte Projektquelle. Bitte eine frische Laufzeit verwenden.')
+        outdated.append(name)
+    if not outdated:return False
+    editor=namespace.get('editor')
+    if editor is not None:
+        task=getattr(editor,'task',None)
+        if task is not None and not task.done():
+            raise RuntimeError('Eine Bildbearbeitung läuft noch. Vor dem Codewechsel bitte deren Ende abwarten.')
+        editor.close()
+    service=namespace.get('llm_service')
+    if service is not None:
+        service.shutdown();service.server_close()
+        namespace['llm_service']=None
+    for name in list(modules):
+        if name=='src' or name.startswith('src.'):modules.pop(name)
+    print('Älteren Notebook-Code abgelöst. Geladene Modellgewichte bleiben für die nächste Zelle erhalten.',flush=True)
+    return True
 
 
 def save_report(report, path):

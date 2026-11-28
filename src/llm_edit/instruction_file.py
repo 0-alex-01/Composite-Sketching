@@ -28,7 +28,8 @@ def read_instruction(path):
     data = json.loads(path.read_text(encoding='utf-8-sig'))
     if not isinstance(data, dict):
         raise ValueError('Die Anweisungsdatei muss ein einzelnes JSON-Objekt enthalten.')
-    if set(data) in ({'action','intensity','selection'},{'action','intensity','selection','question'}):
+    if set(data) in ({'action','intensity','selection'},{'action','intensity','selection','question'},
+                     {'action','intensity','selection','question','clarification'}):
         return ImportedInstruction(decode_raw(json.dumps(data)))
     if set(data) == {'status', 'instruction', 'reason'}:
         return ImportedInstruction(validate_decision(data))

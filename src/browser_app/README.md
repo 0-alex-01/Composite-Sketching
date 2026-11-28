@@ -8,8 +8,12 @@ einem Inferenzfehler. `noch etwas mehr` übernimmt die letzte erfolgreiche
 Anweisung als kleinen weiteren Schritt ohne erneuten LLM-Aufruf. Der Inspector
 kennzeichnet diese Herkunft. Details, Gründe, Grenzen und Prüfnachweise:
 [Dialogkorrektur vom 28. November](../llm_edit/DIALOG_FIX_2026-11-28.md).
-Das aktuelle Dienst-Notebook enthält vier kurze Prüfungen mit dem echten
-geladenen Modell; ihre Ergebnisse erscheinen vor dem Start des Textdiensts.
+**Aktuell: Dialog v3.** Die tatsächlichen Nutzerprotokolle zeigten weitere
+semantische Fehler und eine wiederholte Achsenfrage. Die neue Übergabe verwendet
+echte Gesprächsrollen, konkrete Modellfragen und gesperrte bereits beantwortete
+Achsenfragen. Das Dienst-Notebook prüft jetzt 13 tatsächliche Modellantworten.
+Eine neue Sprachqualität ist erst durch diesen Colab-Lauf nachgewiesen:
+[Ursachen und Prüfgrenzen](../llm_edit/DIALOG_QUALITY_2026-11-28.md).
 
 **Aktuell: iterativer Dialog.** Der gemeinsame Kern wurde im Branch `llm`
 entwickelt und in `ui` übernommen. Textwünsche verändern jetzt das aktuelle
@@ -22,7 +26,8 @@ Zum Umstieg den lokalen Server neu starten und das aktualisierte
 `browser_llm_service.ipynb` in Colab ausführen. Alte Dienste werden beim
 Verbindungsaufbau abgewiesen: So kann die alte `semantic-v1`-Seitenregel nicht
 unbemerkt weiterlaufen. Ein geladenes kompatibles Qwen3-14B wird vom Notebook
-weiterverwendet, wenn es innerhalb derselben passenden Quellumgebung läuft.
+weiterverwendet. Ein bekanntes älteres Notebook-Bundle wird vorher abgelöst;
+fremde Projektpfade werden weiterhin abgewiesen.
 
 Beispiel: „Das Auge deutlich größer“ → Bildseite wählen → „Bildrechts“.
 Oder „Oberlippe mittel schmaler“ → „Vertikal“ → „Noch etwas dünner“.
@@ -232,7 +237,7 @@ laufenden Auftrag nicht; `Strg+C` im Server beendet nach laufenden Aufträgen.
 
 ## Tatsächlich geprüft
 
-**67 automatisierte Tests bestehen**, darunter 16 Dialogkerntests und 15
+**73 automatisierte Tests bestehen**, darunter 22 Dialogkerntests und 15
 Browser-/Diensttests. Die aktuellen Regressionen sind im oben verlinkten
 Korrekturbericht erklärt.
 Sie prüfen vollständigen HTTP-Upload → Textdienstvertrag → echte synthetische

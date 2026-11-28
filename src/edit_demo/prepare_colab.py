@@ -105,10 +105,9 @@ def build_notebook(extra_files=()):
         "manifest = json.loads((demo_root/'bundle_manifest.json').read_text(encoding='utf-8'))\n"
         "for name, expected in manifest['files'].items():\n"
         '    assert hashlib.sha256((demo_root/name).read_bytes()).hexdigest() == expected, name\n'
-        'for name, module in list(sys.modules.items()):\n'
-        "    if name.startswith('src.') and getattr(module, '__file__', None):\n"
-        '        if not Path(module.__file__).resolve().is_relative_to(demo_root):\n'
-        "            raise RuntimeError('Projektcode aus einem anderen Ordner ist bereits geladen. Bitte eine frische Laufzeit verwenden.')\n"
+        'import runpy\n'
+        "bootstrap = runpy.run_path(str(demo_root/'src/llm_edit/colab_runtime.py'))\n"
+        "bootstrap['retire_previous_bundle'](demo_root, globals())\n"
         'if str(demo_root) not in sys.path:\n    sys.path.insert(0, str(demo_root))\n'
         "payload = json.loads((demo_root/'demo_payload.json').read_text(encoding='utf-8'))\n"
         "from src.llm_edit.colab_runtime import contract_for\ncontract_for(payload)\n"

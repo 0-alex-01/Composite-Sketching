@@ -11,7 +11,7 @@ def start_service(engine, port=8787, token=None):
     version=getattr(engine,'payload',{}).get('prompt_version') or engine.metadata.get('prompt_version')
     if version!=PROMPT_VERSION:
         raise ValueError('Veralteter LLM-Prompt. Bitte das aktuelle browser_llm_service.ipynb verwenden.')
-    if getattr(engine,'dialogue_protocol',None)!='face-dialogue-v2':
+    if getattr(engine,'dialogue_protocol',None)!='face-dialogue-v3':
         raise ValueError('Veraltete Inferenz-Laufzeit ohne Zielbereichsgrammatik. Bitte die Modellzelle des aktuellen Notebooks erneut ausführen.')
     token = token or secrets.token_urlsafe(32)
     if len(token)<20:

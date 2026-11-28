@@ -1,5 +1,10 @@
 # Dialogkorrektur vom 28. November 2026
 
+**Historischer Stand v2:** Diese Schutzmaßnahmen reichten für das tatsächliche
+Sprachverständnis nicht aus. Der nachfolgende Nutzerlauf und die aktuelle
+Korrektur sind in [DIALOG_QUALITY_2026-11-28.md](DIALOG_QUALITY_2026-11-28.md)
+beschrieben. Frühere technische Testergebnisse sind keine Qwen-Erfolgsquote.
+
 ## Nachgewiesener Fehler
 
 Die lokalen Laufzeitprotokolle vom 28. November enthalten für „Die rechte

@@ -1,49 +1,59 @@
-"""Small semantic regression check against an already loaded production model.
-
-No training, weight reload, image editing or automatic file persistence.
-This is deliberately separate from the frozen semantic-v1 benchmark.
-"""
+"""Semantic regression checks using the existing model; no images or training."""
 import json
 
-from .dialogue import DialogueState, PROMPT_VERSION, decode_dialogue, validate_for_request
+from .dialogue import DialogueState, PROMPT_VERSION, validate_for_request
 
 
 def check_dialogue_engine(engine):
     report=dict(prompt_version=PROMPT_VERSION,model=engine.metadata,results=[])
-    state=DialogueState()
+    contexts={}
 
-    def check(text,expected,context):
-        request=context.request(text)
+    def check(text,expected,*,context=None,store=None,question_terms=()):
+        state=contexts.get(context) if context else DialogueState()
+        record=dict(text=text,expected=list(expected),passed=False)
         try:
+            if state is None:
+                raise ValueError('Vorherige tatsächliche Modell-Rückfrage fehlte; Folgetest nicht ausführbar.')
+            request=state.request(text)
             decision,details=engine.interpret(request)
-            actual=json.loads(details['raw'])
-            valid=validate_for_request(request,details['raw'])
-            passed=decision==valid and actual==expected
-            record=dict(text=text,request=json.loads(request),expected=expected,actual=actual,
-                        details=details,passed=passed)
+            record.update(request=json.loads(request),details=details)
+            if decision is None:
+                raise ValueError(details.get('error','Keine vollständige Modellantwort.'))
+            valid=validate_for_request(request,details.get('raw'))
+            raw=json.loads(details['raw'])
+            actual=[raw[key] for key in ('action','intensity','selection','question')]
+            specific=not question_terms or any(term in (raw.get('clarification') or '').lower() for term in question_terms)
+            record.update(actual=actual,decision=decision,clarification=raw.get('clarification'),
+                          passed=decision==valid and actual==list(expected) and specific)
+            if not specific:record['error']='Rückfrage nennt den zu klärenden Formaspekt nicht.'
+            if decision==valid and decision['status']=='clarify':
+                state.observe(text,decision,details['raw'])
+                if store:contexts[store]=state
         except Exception as error:
-            record=dict(text=text,expected=expected,passed=False,error=str(error))
+            record['error']=str(error)
         report['results'].append(record)
         print(('OK: ' if record['passed'] else 'FEHLER: ')+text+' -> '+
-              json.dumps(record.get('actual',record.get('error')),ensure_ascii=False),flush=True)
-        return record
+              json.dumps({key:record[key] for key in ('actual','clarification','error') if key in record},
+                         ensure_ascii=False),flush=True)
 
-    side=dict(action='clarify.ambiguous_side',intensity='small',selection='all',question='side')
-    first=check('Das Auge deutlich größer',side,state)
-    if first['passed']:
-        state.observe('Das Auge deutlich größer',decode_dialogue(json.dumps(side)),json.dumps(side))
-    # Test the reported topic change using the ACTUAL preceding clarification.
-    pending=state.snapshot()['pending']
+    check('Die Augenbrauen waren angewinkelter',('clarify.ambiguous','small','all','change'),
+          question_terms=('bogen','dreh','knick','winkel'))
+    check('Der Nasenrücken ist schmaler',('nose.bridge_width.decrease','small','all','none'))
+    check('Die Nasenflügel sind deutlich größer',('clarify.ambiguous','small','all','change'),
+          question_terms=('breit','höher','anheb'))
+    check('Die Nasenflügel sind deutlich breiter',('nose.alar_width.increase','strong','all','none'))
+    check('Nase breiter',('nose.width.increase','small','all','none'))
+    check('Das rechte Auge war höher',('eyes.shift_y.decrease','small','image-right','none'))
+    check('Die unterlippe ist deutlich dicker',('lower_lip.lower_thickness.increase','strong','all','none'))
+    check('Oberlippe mittel schmaler',('clarify.ambiguous','small','all','axis'),store='lip')
+    check('Vertikal',('upper_lip.upper_thickness.decrease','medium','all','none'),context='lip')
+    check('Das Auge deutlich größer',('clarify.ambiguous_side','small','all','side'),store='eye')
+    check('Bildrechts',('eyes.size.increase','strong','image-right','none'),context='eye')
     check('Die Oberlippen dicke ist deutlich dicker',
-          dict(action='upper_lip.upper_thickness.increase',intensity='strong',selection='all',question='none'),state)
-    check('Die rechte Unterlippenhälfte war etwas mehr offen',
-          dict(action='clarify.unsupported',intensity='small',selection='all',question='unsupported'),state)
-    if pending:
-        state.pending=pending
-        check('Bildrechts',dict(action='eyes.size.increase',intensity='strong',selection='image-right',question='none'),state)
-    else:
-        report['results'].append(dict(text='Bildrechts',passed=False,error='Vorherige Modell-Rückfrage fehlte; Kontexttest übersprungen.'))
+          ('upper_lip.upper_thickness.increase','strong','all','none'),context='eye')
+    check('Die rechte Unterlippenhälfte war etwas mehr offen',('clarify.unsupported','small','all','unsupported'))
     report['passed']=sum(item['passed'] for item in report['results'])
     report['total']=len(report['results'])
+    report['complete']=True
     print(f"Dialogprüfung: {report['passed']}/{report['total']}. Kein Bild verändert.",flush=True)
     return report

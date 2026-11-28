@@ -2,10 +2,11 @@
 
 Stand: 28. November 2026. Dialogkern im Branch `llm`, Browserintegration im Branch `ui`.
 
-Die aktuelle Korrektur der Lippen-/Seitenfragen, Themenwechsel und kurzen
-Fortsetzungen ist in [DIALOG_FIX_2026-11-28.md](DIALOG_FIX_2026-11-28.md)
-mit Belegen und Prüfgrenzen beschrieben. Der Produktivvertrag heißt
-`dialogue-v2-scoped-followups`, das Laufzeitprotokoll `face-dialogue-v2`.
+Die aktuelle Korrektur des Sprachverständnisses und wiederholter Rückfragen steht
+in [DIALOG_QUALITY_2026-11-28.md](DIALOG_QUALITY_2026-11-28.md).
+Der Produktivvertrag heißt `dialogue-v3-conversation`, das Laufzeitprotokoll
+`face-dialogue-v3`. Der vorherige Fix ist historisch unter
+[DIALOG_FIX_2026-11-28.md](DIALOG_FIX_2026-11-28.md) dokumentiert.
 
 ## Ursache des bisherigen Verhaltens
 
@@ -23,14 +24,15 @@ oder eigenes Training ist dafür nicht erforderlich.
 
 ## Dialogvertrag
 
-Das Modell gibt vier Felder aus:
+Das Modell gibt fünf Felder aus:
 
 ```json
 {
   "action": "eyes.size.increase",
   "intensity": "small",
   "selection": "image-right",
-  "question": "none"
+  "question": "none",
+  "clarification": null
 }
 ```
 
@@ -38,7 +40,8 @@ Der bestehende validierte Warping-Auftrag behält seine bisherige Struktur.
 `question` steuert ausschließlich die Rückfrage, niemals einen zusätzlichen
 Warping-Regler. Erlaubt sind `none`, `side`, `axis`, `change`, `single_change`,
 `unsupported` und `metaphor`. Frage und Entscheidung müssen zusammenpassen:
-Ein Edit mit `question=axis` wird beispielsweise abgelehnt.
+Ein Edit mit `question=axis` wird beispielsweise abgelehnt. `clarification`
+enthält bei einer Rückfrage deren konkreten Text, sonst `null`.
 
 Der Kontext enthält nur die neue Nutzernachricht, die letzten vier offenen
 Rückfragebeiträge und die letzte erfolgreiche Anweisung. Maximal 100 Nachrichten
@@ -118,7 +121,7 @@ Ladevorgang startet. Eine einfache Produktivanfrage benötigte im ersten
 Dialogprompt rund 2.400 Tokens; die aktuelle Bereichsbegrenzung verkürzt den
 Katalog. Es gelten weiterhin 4.096 Tokens Kontext. Der tatsächliche
 `lm-format-enforcer`-Parser wurde offline auf erlaubte/verbotene Seiten und die
-vier JSON-Felder geprüft. Auch das ersetzt keinen neuen GPU-Sprachqualitätstest.
+JSON-Vertragsfelder geprüft. Auch das ersetzt keinen neuen GPU-Sprachqualitätstest.
 
 ```powershell
 .venv/Scripts/python.exe -m unittest tests.test_dialogue tests.test_edit_demo tests.test_instruction_bridge tests.test_llm_edit tests.test_semantic_llm
