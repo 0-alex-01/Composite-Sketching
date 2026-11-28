@@ -47,8 +47,8 @@ class RemoteInterpreter:
         response = self._request('/health')
         if response.get('service') != 'composite-llm-v1' or not isinstance(response.get('model'), dict):
             raise ValueError('Die Adresse gehört nicht zum erwarteten LLM-Dienst.')
-        if response.get('prompt_version')!=PROMPT_VERSION or response.get('protocol')!='face-dialogue-v1':
-            raise ValueError('Colab verwendet einen veralteten Prompt ohne Dialog/Bildseitenvertrag. Bitte das aktuelle browser_llm_service.ipynb ausführen und neu verbinden.')
+        if response.get('prompt_version')!=PROMPT_VERSION or response.get('protocol')!='face-dialogue-v2':
+            raise ValueError('Colab verwendet einen veralteten Prompt oder Dialogvertrag. Bitte das aktuelle browser_llm_service.ipynb ausführen und neu verbinden.')
         self.metadata = response['model']
         return self
 

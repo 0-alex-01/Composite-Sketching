@@ -1,6 +1,15 @@
 # Browser-Testoberfläche für Textbearbeitung und manuelles Warping
 
-Stand: 25. November 2026. Entwicklung im bereits ausgewählten Branch `ui`.
+Stand: 28. November 2026. Entwicklung im bereits ausgewählten Branch `ui`.
+
+**Lippen-/Seitenfehler korrigiert:** Benannte Lippen lassen keine Seitenfrage
+mehr zu; ein neuer vollständiger Wunsch verwirft alte Rückfragen auch bei
+einem Inferenzfehler. `noch etwas mehr` übernimmt die letzte erfolgreiche
+Anweisung als kleinen weiteren Schritt ohne erneuten LLM-Aufruf. Der Inspector
+kennzeichnet diese Herkunft. Details, Gründe, Grenzen und Prüfnachweise:
+[Dialogkorrektur vom 28. November](../llm_edit/DIALOG_FIX_2026-11-28.md).
+Das aktuelle Dienst-Notebook enthält vier kurze Prüfungen mit dem echten
+geladenen Modell; ihre Ergebnisse erscheinen vor dem Start des Textdiensts.
 
 **Aktuell: iterativer Dialog.** Der gemeinsame Kern wurde im Branch `llm`
 entwickelt und in `ui` übernommen. Textwünsche verändern jetzt das aktuelle
@@ -223,8 +232,9 @@ laufenden Auftrag nicht; `Strg+C` im Server beendet nach laufenden Aufträgen.
 
 ## Tatsächlich geprüft
 
-**57 automatisierte Tests bestehen**, davon neun Dialogkerntests und elf
-Browser-/Diensttests zusätzlich zu den bisherigen 37 Prüfungen.
+**67 automatisierte Tests bestehen**, darunter 16 Dialogkerntests und 15
+Browser-/Diensttests. Die aktuellen Regressionen sind im oben verlinkten
+Korrekturbericht erklärt.
 Sie prüfen vollständigen HTTP-Upload → Textdienstvertrag → echte synthetische
 Verformung → Differenz → ZIP; Übernahme derselben Parameter in manuelles
 Warping mit identischem Differenzergebnis; Neutralstellung; ungültige Werte;
@@ -257,10 +267,10 @@ sind bei einer explizit benannten Seite ausgeschlossen. Die neue Produktiv-
 Anfrage wurde mit dem vorhandenen Qwen-Tokenizer auf ungefähr 2.400 Tokens
 gemessen, innerhalb des 4.096-Token-Kontexts. Längere Dialoge werden begrenzt.
 
-**Noch nicht live geprüft:** der öffentliche Tunnel aus einer neuen Colab-GPU-
-Sitzung bis zum lokalen Browser. Das Modell-/Quantisierungsladen wird aus der
-bereits getesteten Colab-Anbindung wiederverwendet. Tunnel und Colab können
-aus dieser lokalen Umgebung nicht als laufende GPU-Sitzung verifiziert werden.
+**Diese Promptkorrektur ist noch nicht mit dem echten Colab-Modell geprüft.**
+Die vorhandenen Nutzerprotokolle belegen Antworten des vorherigen Modells über
+den Dienst. Die neue Prüfung erfolgt im aktualisierten Notebook und darf
+nicht aus den kontrollierten Browserantworten abgeleitet werden.
 
 Tests / Notebook neu erzeugen:
 

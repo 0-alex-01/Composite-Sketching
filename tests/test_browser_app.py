@@ -24,7 +24,7 @@ from src.warping.common.editor import fingerprint
 
 
 class ExampleEngine(BaseEngine):
-    dialogue_protocol='face-dialogue-v1'
+    dialogue_protocol='face-dialogue-v2'
     metadata=dict(model='controlled-browser-dialogue',prompt_version=PROMPT_VERSION)
     def interpret(self,text):
         self.calls.append(text)
@@ -92,6 +92,45 @@ class BrowserAppTests(unittest.TestCase):
             start_service(engine,port=0)
         client=RemoteInterpreter('https://test.example','x'*32)
         with patch.object(client,'_request',return_value=dict(service='composite-llm-v1',model={'model':'old'})):
+            with self.assertRaisesRegex(ValueError,'veralteten Prompt'):client.connect()
+
+    def test_short_repeat_preserves_provenance_and_does_not_call_remote_again(self):
+        with tempfile.TemporaryDirectory() as folder,patch('src.edit_demo.session.build_annotations',return_value=(REGION,{})):
+            workbench=Workbench(folder,detector_factory=Detector);engine=ExampleEngine();workbench.engine=engine
+            try:
+                ident=workbench.upload(picture()[1],'test.png')['image_id']
+                first=wait_job(workbench,workbench.submit(ident,'text',{'text':'Nase schmaler'})['id'])
+                second=wait_job(workbench,workbench.submit(ident,'text',{'text':'Noch etwas mehr'})['id'])
+                self.assertEqual(second['status'],'done',second)
+                outcome=second['outcome']
+                self.assertEqual(len(engine.calls),1)
+                self.assertEqual(outcome['interpretation']['source'],'dialogue_repeat')
+                self.assertEqual(outcome['details']['llm']['resolution_source'],'dialogue_repeat')
+                self.assertEqual(outcome['revision'],2)
+                self.assertEqual(outcome['decision'],first['outcome']['decision'])
+            finally:workbench.close()
+
+    def test_new_topic_error_returns_cleared_pending_and_actual_bad_raw_output(self):
+        with tempfile.TemporaryDirectory() as folder:
+            workbench=Workbench(folder);engine=ExampleEngine();engine.action='clarify.ambiguous_side';workbench.engine=engine
+            try:
+                ident=workbench.upload(picture()[1],'test.png')['image_id']
+                first=wait_job(workbench,workbench.submit(ident,'text',{'text':'Das Auge größer'})['id'])
+                self.assertEqual(first['outcome']['dialogue']['pending'][-1]['question'],'side')
+                second=wait_job(workbench,workbench.submit(ident,'text',{'text':'Die Oberlippen dicke ist deutlich dicker'})['id'])
+                self.assertEqual(second['status'],'error',second)
+                self.assertFalse(second['dialogue_status']['dialogue']['pending'])
+                self.assertEqual(second['interpretation']['source'],'llm')
+                self.assertIn('clarify.ambiguous_side',second['interpretation']['details']['raw'])
+                self.assertEqual(second['dialogue_status']['revision'],0)
+            finally:workbench.close()
+
+    def test_current_prompt_with_obsolete_runtime_is_also_rejected(self):
+        engine=ExampleEngine();engine.dialogue_protocol='face-dialogue-v1'
+        with self.assertRaisesRegex(ValueError,'Veraltete Inferenz'):start_service(engine,port=0)
+        client=RemoteInterpreter('https://test.example','x'*32)
+        with patch.object(client,'_request',return_value=dict(service='composite-llm-v1',model={'model':'old'},
+                          prompt_version=PROMPT_VERSION,protocol='face-dialogue-v1')):
             with self.assertRaisesRegex(ValueError,'veralteten Prompt'):client.connect()
 
     def test_clarification_exposes_latest_raw_reply_and_keeps_previous_image(self):

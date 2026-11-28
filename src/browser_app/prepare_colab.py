@@ -24,6 +24,15 @@ def build_notebook():
         if kind=='code':cell.update(execution_count=None,outputs=[])
         notebook['cells'].append(cell)
 
+    add('markdown','## Kurze Prüfung mit dem echten geladenen Modell\n\n'
+        'Vier kurze Textanfragen prüfen die gemeldeten Lippenwünsche, einen Themenwechsel '
+        'und die Antwort Bildrechts. Kein Modell wird neu geladen, kein Bild verändert. '
+        'Diese Prüfung benötigt normalerweise einige zusätzliche Sekunden pro Anfrage. '
+        'Die Rohantworten und Sollwerte bleiben unter `dialogue_check` im Arbeitsspeicher. '
+        'FEHLER bezeichnet eine tatsächliche Abweichung und keine bestandene Modellprüfung.')
+    add('code','from src.llm_edit.dialogue_check import check_dialogue_engine\n'
+        'dialogue_check = check_dialogue_engine(engine)\n')
+
     add('markdown','## Textdienst starten\n\n'
         'Der bestehende Interpreter wird wiederverwendet. Es wird kein zweites Modell geladen. '
         'Parallele Inferenz wird abgelehnt. Jede Anfrage benötigt den Verbindungscode. '

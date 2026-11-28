@@ -35,6 +35,7 @@ class EditSession:
         self.original = None
         self.last_edit = None
         self.last_response = None
+        self.last_interpretation = None
         self._recipes = None
         self._failures = {}
         self.progress = dict(phase='idle', started=None, phase_started=None)
@@ -141,6 +142,7 @@ class EditSession:
             self.filename = Path(filename).name
             self.last_edit = None
             self.last_response = None
+            self.last_interpretation = None
             self._recipes = None
             self._failures = {}
             self.progress = dict(phase='idle', started=None, phase_started=None)
@@ -188,10 +190,12 @@ class EditSession:
             landmark_seconds = 0.
             warp_seconds = 0.
             self.diagnostics.emit('request', text=text)
+            self.last_interpretation=None
             model_request = self.dialogue.request(text) if self.dialogue else text
             repeated=self.dialogue.repeat(text) if self.dialogue else None
             decision, details = repeated if repeated else self.engine.interpret(model_request)
             details=dict(details,source='dialogue_repeat' if repeated else 'llm')
+            self.last_interpretation=dict(source=details['source'],decision=decision,details=details)
             interpreted = time.perf_counter()
             self.diagnostics.emit('model_response', decision=decision, details=details)
             self._phase('validate')

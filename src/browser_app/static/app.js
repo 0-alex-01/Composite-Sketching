@@ -103,6 +103,12 @@ async function runJob(kind,payload) {
     for(;;){
       const current=await api('jobs/'+job.id);
       if(current.status==='error'){
+        if(state.image?.image_id===imageId&&kind==='text'){
+          if(current.dialogue_status){state.dialogueStatus=current.dialogue_status;renderDialogue();}
+          state.responses.text={status:'error',message:current.error,interpretation:current.interpretation||
+            {source:'llm',decision:null,details:{error:current.error}}};
+          state.currentResponse=state.responses.text;renderOutcome();
+        }
         $('full-json').textContent=json(current);throw new Error(current.error);
       }
       if(current.status==='done'){
@@ -137,7 +143,7 @@ for(const [id,kind] of [['undo','undo'],['reset-image','reset'],['cancel-questio
 };
 function renderDialogue(){
   const dialogue=state.dialogueStatus?.dialogue, turns=dialogue?.messages||[];
-  $('conversation').innerHTML=turns.length?turns.map(turn=>`<div class="dialogue-turn ${turn.role==='user'?'user':'assistant'}"><small>${turn.role==='user'?'Du':'Assistent'}</small><p>${esc(turn.text)}</p></div>`).join(''):'<p class="muted">Starte mit einer Änderung. Danach kannst du „noch etwas schmaler“ schreiben oder eine Rückfrage beantworten.</p>';
+  $('conversation').innerHTML=turns.length?turns.map(turn=>`<div class="dialogue-turn ${turn.role==='user'?'user':'assistant'}"><small>${turn.role==='user'?'Du':'Assistent'}</small><p>${esc(turn.text)}</p></div>`).join(''):'<p class="muted">Starte mit einer Änderung. Danach kannst du „noch etwas mehr“ schreiben oder eine Rückfrage beantworten.</p>';
   $('conversation').scrollTop=$('conversation').scrollHeight;
   $('revision').textContent=state.dialogueStatus?`Bildstand ${state.dialogueStatus.revision}`:'Noch keine Änderung';
   $('reply-options').innerHTML='';
@@ -248,6 +254,8 @@ function renderOutcome(){
   $('difference-info').textContent=details?`${fmt(difference.percent)} % der Pixel verändert · ${difference.changed_pixels.toLocaleString('de-DE')} Pixel · ${state.mode==='text'?'zum Upload-Original':'zum Eingabebild dieses Schritts'}`:'Gemeinsamer Zoom · zum Verschieben im Bild ziehen';
   $('full-json').textContent=latest?json(latest):'Noch keine Bearbeitung.';
   $('llm-json').textContent=latest?.interpretation?json(latest.interpretation):details?.llm?json({raw:details.llm.raw,decision:details.llm.decision}):state.mode==='manual'?'Manuelle Bearbeitung ohne LLM.':'Noch keine Textanfrage.';
+  const source=latest?.interpretation?.source||details?.llm?.resolution_source;
+  $('interpretation-origin').textContent=source==='dialogue_repeat'?'Fortsetzung der letzten erfolgreichen Änderung · kein erneuter LLM-Aufruf.':source==='llm'?'Vom LLM erzeugt; Entscheidung und Rohantwort stehen unten.':'';
   $('geometry-json').textContent=details?json(details.metrics):'Noch keine Geometriedaten.';
   $('geometry').innerHTML=details?`<p class="muted">Bewegungsfaktor: ${fmt(details.metrics.motion_scale)} · Außerhalb der Maske unverändert: ${details.metrics.outside_edit_mask_identical?'ja':'nein'}. Effektive Geometrie wird unten vollständig ausgegeben. Begrenzungen verändern Zielpunkte; daraus folgt kein einzelner neuer Reglerwert.</p>`:'';
   $('bridge').innerHTML=details?bridgeTable(outcome):'<p class="muted">Die angeforderten Werte und ihre Neutralstellungen erscheinen hier.</p>';

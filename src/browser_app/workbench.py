@@ -175,7 +175,7 @@ class Workbench:
             else:
                 raise ValueError('Unbekannter Auftrag.')
             response = dict(outcome)
-            if kind == 'text' and session.engine.decision is not None:
+            if kind == 'text' and 'interpretation' not in response and session.engine.decision is not None:
                 response['interpretation'] = dict(decision=session.engine.decision, details=session.engine.details)
             if outcome['status'] == 'edited':
                 result_id = uuid4().hex
@@ -193,6 +193,8 @@ class Workbench:
             session.record_error(error, 'browser_'+kind)
             session._phase('error')
             job.update(status='error', error=str(error), traceback=traceback.format_exc())
+            if kind=='text':
+                job.update(dialogue_status=session.dialogue_status(),interpretation=session.last_interpretation)
         finally:
             with self.lock:
                 entry['busy'] = False
