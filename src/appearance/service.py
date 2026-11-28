@@ -117,7 +117,7 @@ class AppearanceService:
     def submit(self, payload):
         ident = payload.get('image_id')
         entry = self.entry(ident)
-        if payload.get('action') not in ('mask', 'color', 'adopt', 'reset'):
+        if payload.get('action') not in ('mask', 'color', 'adopt', 'reset', 'export_inpaint', 'import_inpaint'):
             raise ValueError('Unbekannte Bearbeitung.')
         with self.lock:
             if entry['busy']:raise ValueError('Bitte den laufenden Auftrag abwarten.')
@@ -161,6 +161,37 @@ class AppearanceService:
                     validate_mask(mask, entry['base'].size).save(entry['folder'] / 'mask.png')
                     entry['mask_meta'] = dict(meta, region=region, revision=entry['revision'], mask_sha256=digest(mask))
                     outcome = dict(status='mask', mask=entry['mask_meta'], message='Maske erstellt. Bitte prüfen und bei Bedarf korrigieren.')
+                elif action == 'export_inpaint':
+                    from .packages import request_for, write_request
+                    mask = read_mask(payload.get('mask'), entry['base'].size)
+                    request = request_for(entry['base'], mask, region, payload.get('operation'),
+                        payload.get('prompt'), payload.get('parameters'), payload.get('negative_prompt', ''))
+                    run_id = uuid4().hex
+                    write_request(entry['folder'] / 'runs' / run_id / 'request.zip', entry['base'], mask, request)
+                    outcome = dict(status='exported', run_id=run_id, request=request,
+                        message='Testpaket bereit. In Colab hochladen; dabei wird hier kein Bildmodell geladen.')
+                elif action == 'import_inpaint':
+                    from .packages import zip_members, request_for
+                    content = base64.b64decode(payload.get('content', ''), validate=True)
+                    if len(content) > 20_000_000:raise ValueError('Ergebnis-ZIP maximal 20 MB.')
+                    data = zip_members(BytesIO(content), ('base.png','mask.png','result.png','request.json'))
+                    original = read_image(data['base.png'])
+                    result = read_image(data['result.png'])
+                    mask = read_mask(base64.b64encode(data['mask.png']).decode(), entry['base'].size)
+                    request = json.loads(data['request.json'])
+                    if not isinstance(request, dict):raise ValueError('Ungültiger Ergebnisauftrag.')
+                    expected = request_for(original, mask, request.get('region'), request.get('operation'),
+                        request.get('prompt'), request.get('parameters'), request.get('negative_prompt', ''))
+                    if any(request.get(key) != value for key, value in expected.items()):
+                        raise ValueError('Ungültige Bildbindung oder Inpainting-Metadaten.')
+                    if digest(original) != digest(entry['base']) or result.size != entry['base'].size:
+                        raise ValueError('Das Ergebnis gehört nicht zum aktuellen Arbeitsbild.')
+                    run = entry['folder'] / 'runs' / uuid4().hex
+                    metrics = save_result(run, entry['original'], entry['base'], mask, result, request,
+                        time.monotonic() - self.jobs[job_id]['started'])
+                    entry['latest'] = run
+                    outcome = dict(status='edited', run_id=run.name, metrics=metrics, request=request,
+                        message=f"Inpainting-Ergebnis importiert: {metrics['changed_pixels']} Pixel verändert.")
                 else:
                     self.jobs[job_id]['phase'] = 'Farbe und Differenz berechnen'
                     mask = read_mask(payload.get('mask'), entry['base'].size)
@@ -170,7 +201,8 @@ class AppearanceService:
                     run = entry['folder'] / 'runs' / uuid4().hex
                     request = dict(schema_version=1, backend='recolor-lab', region=region,
                         parameters=options, image_sha256=digest(entry['base']), mask_sha256=digest(mask),
-                        mask_origin=entry['mask_meta'], revision=entry['revision'])
+                        mask_origin=entry['mask_meta'], mask_manually_changed=entry['mask_meta'] is None or
+                            entry['mask_meta'].get('mask_sha256') != digest(mask), revision=entry['revision'])
                     metrics = save_result(run, entry['original'], entry['base'], mask, result, request,
                                           time.monotonic() - self.jobs[job_id]['started'])
                     entry['latest'] = run
@@ -190,7 +222,7 @@ class AppearanceService:
         if not isinstance(run_id, str) or len(run_id) != 32 or any(c not in '0123456789abcdef' for c in run_id):
             raise ValueError('Ungültiger Ergebnisverweis.')
         if name not in ('original.png', 'base.png', 'mask.png', 'result.png', 'difference.png',
-                        'step_difference.png', 'overlay.png', 'comparison.png', 'request.json', 'metrics.json', 'bundle.zip'):
+                        'step_difference.png', 'overlay.png', 'comparison.png', 'request.json', 'metrics.json', 'bundle.zip', 'request.zip'):
             raise ValueError('Datei nicht verfügbar.')
         return entry['folder'] / 'runs' / run_id / name
 

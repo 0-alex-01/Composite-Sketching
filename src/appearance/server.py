@@ -40,6 +40,8 @@ def create_server(service, port=8766):
                 self.check_host()
                 path = urlsplit(self.path).path
                 if path == '/':return self.file(STATIC / 'index.html')
+                if path == '/appearance_inpainting.ipynb':
+                    return self.file(Path(__file__).resolve().parents[2] / 'notebooks' / 'appearance' / 'appearance_inpainting.ipynb')
                 if path in ('/app.js', '/style.css'):return self.file(STATIC / path[1:])
                 parts = path.strip('/').split('/')
                 if len(parts) == 3 and parts[:2] == ['api', 'jobs']:

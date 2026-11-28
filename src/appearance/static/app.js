@@ -17,6 +17,7 @@ function encode(file){return new Promise((resolve,reject)=>{const reader=new Fil
 function image(url){return new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>reject(Error('Bild konnte nicht geladen werden.'));img.src=url;});}
 function draw(){
   if(!state.base)return;
+  if($('request-download'))$('request-download').hidden=true;
   ctx.clearRect(0,0,editor.width,editor.height);ctx.drawImage(state.base,0,0);
   if($('show-mask').checked){const pixels=ink.getImageData(0,0,mask.width,mask.height);for(let i=0;i<pixels.data.length;i+=4){const a=pixels.data[i];pixels.data[i]=240;pixels.data[i+1]=65;pixels.data[i+2]=85;pixels.data[i+3]=Math.round(a*.48);}const overlay=document.createElement('canvas');overlay.width=mask.width;overlay.height=mask.height;overlay.getContext('2d').putImageData(pixels,0,0);ctx.drawImage(overlay,0,0);}
   $('mask-download').hidden=false;$('mask-download').href=mask.toDataURL('image/png');
@@ -61,3 +62,20 @@ editor.onpointerup=editor.onpointercancel=()=>{drawing=false;last=null;};
 $('apply').onclick=async()=>{try{const outcome=await job('color',{mask:mask.toDataURL('image/png'),parameters:{color:$('color').value,amount:Number($('amount').value),brightness:Number($('brightness').value),saturation:Number($('saturation').value),preserve_luminance:$('preserve').checked}});await showResult(outcome);}catch(error){status(error.message,true);}};
 for(const action of ['adopt','reset'])$(action).onclick=async()=>{try{const outcome=await job(action);state.revision=outcome.revision;await refreshBase();if(action==='reset'){state.run=null;$('result').hidden=$('difference').hidden=true;$('downloads').replaceChildren();$('metrics').textContent='Auf Original zurückgesetzt.';$('request').textContent='Noch kein Auftrag.';}status(outcome.message);controls();}catch(error){status(error.message,true);}};
 controls();
+
+const prompts={remove_beard:'A clean-shaven face with natural skin texture. Preserve the same jaw shape, lips, facial features, lighting and photographic style.',add_beard:'A short neatly trimmed beard, realistic individual facial hairs. Preserve the same facial features, jaw shape and lighting.',hairstyle:'Short naturally textured brown hair, realistic individual strands. Preserve the face, forehead shape, lighting and photographic style.',custom:''};
+$('inpaint-operation').onchange=()=>{
+  const operation=$('inpaint-operation').value;$('inpaint-prompt').value=prompts[operation];
+  if(operation!=='custom'){$('region').value=operation==='hairstyle'?'hair':'beard';$('region').onchange();status('Aufgabe ausgewählt. Die Maske für diesen Bereich bestimmen oder einzeichnen.');}
+  $('request-download').hidden=true;
+};
+$('export-inpaint').onclick=async()=>{try{
+  const outcome=await job('export_inpaint',{mask:mask.toDataURL('image/png'),operation:$('inpaint-operation').value,prompt:$('inpaint-prompt').value,
+    negative_prompt:'different person, changed facial features, distorted face, blurry, waxy skin, artifacts',parameters:{seed:Number($('seed').value),steps:Number($('steps').value),max_side:Number($('max-side').value),strength:Number($('strength').value),guidance:Number($('guidance').value)}});
+  const link=$('request-download');link.href=path('request.zip',outcome.run_id);link.hidden=false;
+  $('request').textContent=JSON.stringify(outcome.request,null,2);status(outcome.message);link.click();
+}catch(error){status(error.message,true);}};
+$('import-inpaint').onchange=async event=>{const file=event.target.files[0];if(!file)return;try{
+  if(file.size>20_000_000)throw Error('Ergebnis-ZIP maximal 20 MB; gegebenenfalls mit einem kleineren Bild testen.');
+  const outcome=await job('import_inpaint',{content:(await encode(file)).split(',')[1]});await showResult(outcome);
+}catch(error){status(error.message,true);}finally{event.target.value='';}};

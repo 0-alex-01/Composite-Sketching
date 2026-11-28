@@ -3,6 +3,11 @@
 Stand: 28. November 2026. Eigenständige Anwendung ohne LLM, Dialog oder API-Key.
 Entwicklungsbasis ist der UI-Branch. `main` wird weder ausgecheckt noch verändert.
 
+Branches: `feature/appearance-colors` enthält die Farb-/Maskenoberfläche;
+`feature/appearance-inpainting` baut darauf auf und ergänzt Bart-/Frisurpakete,
+Colab-Notebook und Ergebnisimport. Im zweiten Branch sind beide Erweiterungen
+gemeinsam verfügbar. Anleitung: [Inpainting ohne LLM](INPAINTING.md).
+
 ## Starten
 
 Im Projektordner mit der normalen Projektumgebung starten:
