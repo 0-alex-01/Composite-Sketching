@@ -16,8 +16,10 @@ def build_dialogue_payload(available_regions=None):
     payload['contract_source']+='\n'+ '\n'.join((
         'import re', 'BASE_DECODE=decode_semantic',
         'QUESTIONS='+repr(dialogue.QUESTIONS), 'DIALOGUE_SCHEMA='+repr(dialogue.DIALOGUE_SCHEMA),
-        inspect.getsource(dialogue.decode_dialogue), inspect.getsource(dialogue.side_hint),
-        inspect.getsource(dialogue.schema_for_request), 'decode_semantic=decode_dialogue'))
+        'REGION_PATTERNS='+repr(dialogue.REGION_PATTERNS),
+        *(inspect.getsource(function) for function in (dialogue.mentioned_regions,dialogue.request_context,
+            dialogue.request_regions,dialogue.prompt_for_request,dialogue.decode_dialogue,dialogue.side_hint,
+            dialogue.schema_for_request,dialogue.validate_for_request)), 'decode_semantic=decode_dialogue'))
     payload['integrity']={key:digest(value if isinstance(value,str) else json.dumps(value,sort_keys=True))
         for key,value in payload.items() if key not in ('integrity','runtime_sha256')}
     return payload

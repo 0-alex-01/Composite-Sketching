@@ -17,7 +17,7 @@ from src.llm_edit.catalog import TITLES
 from src.llm_edit.interpreter import validate_decision
 from src.llm_edit.runner import execute
 from src.llm_edit.semantic import decode_semantic
-from src.llm_edit.dialogue import DialogueState, decode_dialogue
+from src.llm_edit.dialogue import DialogueState, validate_for_request
 from src.warping.common.editor import fingerprint
 from .diagnostics import DiagnosticLog, error_details
 
@@ -189,18 +189,20 @@ class EditSession:
             warp_seconds = 0.
             self.diagnostics.emit('request', text=text)
             model_request = self.dialogue.request(text) if self.dialogue else text
-            decision, details = self.engine.interpret(model_request)
+            repeated=self.dialogue.repeat(text) if self.dialogue else None
+            decision, details = repeated if repeated else self.engine.interpret(model_request)
+            details=dict(details,source='dialogue_repeat' if repeated else 'llm')
             interpreted = time.perf_counter()
             self.diagnostics.emit('model_response', decision=decision, details=details)
             self._phase('validate')
             if decision is None:
                 raise ValueError(details.get('error', 'Keine vollständige Modellantwort. Bitte erneut versuchen.'))
             decision = validate_decision(decision)
-            decode = decode_dialogue if self.dialogue else decode_semantic
-            if decode(details.get('raw')) != decision:
+            decoded = validate_for_request(model_request,details.get('raw')) if self.dialogue else decode_semantic(details.get('raw'))
+            if decoded != decision:
                 raise ValueError('Rohantwort und Modellentscheidung widersprechen sich; nichts geändert.')
             model = dict(self.engine.metadata, demo_prompt_version=self.prompt_version,
-                         demo_bundle_sha256=self.bundle_sha256)
+                         demo_bundle_sha256=self.bundle_sha256, resolution_source=details['source'])
             if decision['status'] != 'edit':
                 outcome = execute(decision, None, [], text=text, model=model)
             else:
@@ -228,7 +230,7 @@ class EditSession:
                     self._phase('save')
                     request = dict(schema_version=1, type='warping_request', text=text,
                         model=model, decision=decision, raw=details['raw'],
-                        model_request=model_request, reference_sha256=reference_sha256,
+                        model_request=model_request, resolution_source=details['source'], reference_sha256=reference_sha256,
                         reference_image=str(reference_path),
                         created_utc=datetime.now(timezone.utc).isoformat())
                     (Path(outcome['folder'])/'llm_request.json').write_text(
@@ -259,6 +261,7 @@ class EditSession:
                 landmark_seconds=round(landmark_seconds, 3), warp_seconds=round(warp_seconds, 3),
                 total_seconds=round(time.perf_counter()-started, 3))
             outcome['text'] = text
+            outcome['interpretation']=dict(source=details['source'],decision=decision,details=details)
             self.last_response = outcome
             self.diagnostics.emit('response', outcome=outcome)
             self._phase('done')

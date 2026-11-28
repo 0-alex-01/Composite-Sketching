@@ -33,7 +33,7 @@ def read_instruction(path):
     if set(data) == {'status', 'instruction', 'reason'}:
         return ImportedInstruction(validate_decision(data))
     fields = {'schema_version', 'type', 'text', 'model', 'decision', 'raw', 'created_utc'}
-    optional={'model_request','reference_sha256','reference_image'}
+    optional={'model_request','reference_sha256','reference_image','resolution_source'}
     if not fields<=set(data) or not set(data)<=fields|optional or type(data['schema_version']) is not int or data['schema_version'] != 1:
         raise ValueError('Unbekanntes Anweisungsformat; einzelne Warping-Anweisung statt Benchmark-Bericht verwenden.')
     if data['type'] != 'warping_request':
@@ -48,6 +48,8 @@ def read_instruction(path):
     if decode_raw(data['raw']) != decision:
         raise ValueError('Rohantwort und Bearbeitungsanweisung widersprechen sich.')
     reference=data.get('reference_sha256')
+    if 'resolution_source' in data and data['resolution_source'] not in ('llm','dialogue_repeat'):
+        raise ValueError('Unbekannte Herkunft der Anweisung.')
     if 'model_request' in data and (not isinstance(data['model_request'],str) or len(data['model_request'])>10000):
         raise ValueError('Ungültiger Dialogkontext in der Anweisung.')
     if 'reference_image' in data and not isinstance(data['reference_image'],str):
