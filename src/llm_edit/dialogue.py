@@ -5,19 +5,77 @@ import re
 
 from .semantic import SEMANTIC_SCHEMA, decode_semantic as BASE_DECODE, messages_for
 
-PROMPT_VERSION = 'dialogue-v1-image-sides'
+PROMPT_VERSION = 'dialogue-v2-scoped-followups'
 QUESTIONS = ('none', 'side', 'axis', 'change', 'single_change', 'unsupported', 'metaphor')
 DIALOGUE_SCHEMA = copy.deepcopy(SEMANTIC_SCHEMA)
 DIALOGUE_SCHEMA['properties']['question'] = {'type':'string', 'enum':list(QUESTIONS)}
 DIALOGUE_SCHEMA['required'].append('question')
 QUESTION_MESSAGES = {
-    'side':'Welches Auge bzw. welche Bildseite meinst du: bildlinks oder bildrechts?',
+    'side':'Welche Bildseite meinst du: bildlinks oder bildrechts?',
     'axis':'Meinst du horizontal schmaler (Breite) oder vertikal dünner (Dicke)?',
     'change':'Was genau soll verändert werden? Bitte nenne Merkmal und gewünschte Formänderung.',
     'single_change':'Bitte nenne zunächst eine einzelne Änderung.',
     'unsupported':'Diese Änderung wird hier noch nicht unterstützt. Welche andere Formänderung möchtest du?',
     'metaphor':'Welche konkrete Formänderung meinst du? Bitte beschreibe sie ohne Metapher.',
 }
+
+# Ground explicit object names only. These expressions never choose a form
+# operation, direction or intensity. Unknown paraphrases still reach the LLM.
+REGION_PATTERNS = {
+    'upper_lip':r'\b(?:ober\s*lippe\w*|ober(?:e|en)\s+lippe\w*)\b',
+    'lower_lip':r'\b(?:unter\s*lippe\w*|unter(?:e|en)\s+lippe\w*)\b',
+    'lips':r'\blippe[n]?\b', 'mouth':r'\bmund\w*\b',
+    'nose':r'\b(?:nase|nasen\w*)\b',
+    'eyes':r'\b(?:auge[n]?|augen(?!brau)\w*|iris\w*|pupille\w*|oberlid\w*|unterlid\w*)\b',
+    'eyebrows':r'\b(?:augenbraue\w*|braue\w*)\b', 'ears':r'\b(?:ohr|ohren|ohrläppchen)\w*\b',
+    'face':r'\b(?:gesicht\w*|kinn\w*|kiefer\w*|wange[n]?|stirn\w*)\b',
+    'neck':r'\bhals\w*\b', 'hair':r'\bhaar\w*\b',
+    'cloth':r'\b(?:kleidung\w*|kragen\w*|hemd\w*)\b',
+}
+
+
+def mentioned_regions(text):
+    regions=[region for region,pattern in REGION_PATTERNS.items() if re.search(pattern,text,re.IGNORECASE)]
+    if any(region in regions for region in ('upper_lip','lower_lip')):
+        regions=[region for region in regions if region!='lips']
+    return regions
+
+
+def request_context(request):
+    try:data=json.loads(request)
+    except (ValueError,TypeError):data=None
+    return data if isinstance(data,dict) and data.get('type')=='face_dialogue_v1' else {'request':request}
+
+
+def slot_answer(text):
+    return bool(re.fullmatch(r'\s*(?:(?:das|die|nur|bitte)\s+)?(?:'
+        r'(?:bild)?(?:links|rechts|linke\w*|rechte\w*)(?:\s+(?:auge|augenbraue|braue|ohr))?'
+        r'|(?:horizontal|vertikal|waagerecht|senkrecht)(?:\s+(?:schmaler|dünner))?)'
+        r'(?:\s+bitte)?[.! ]*',text,re.IGNORECASE))
+
+
+def request_regions(request):
+    context=request_context(request)
+    regions=mentioned_regions(str(context.get('request','')))
+    if regions:return regions
+    pending=context.get('pending') or []
+    for turn in reversed(pending):
+        regions=mentioned_regions(str(turn.get('text','')))
+        if regions:return regions
+    # Only explicit continuations may inherit a successful edit. A vague new
+    # beauty request must never inherit an arbitrary earlier target.
+    if re.search(r'\b(?:noch|mehr|weniger|stärker|davon|weiter)\b',str(context.get('request','')),re.IGNORECASE):
+        instruction=(context.get('last_edit') or {}).get('instruction') or {}
+        return [instruction['region']] if instruction.get('region') else []
+    return []
+
+
+def prompt_for_request(prompt,request):
+    regions=request_regions(request)
+    if not regions or '\nControls:\n' not in prompt:return prompt
+    rules,catalog=prompt.split('\nControls:\n',1)
+    active='\n'.join(line for line in catalog.splitlines() if any(line.startswith(region+' (') for region in regions))
+    return rules+'\nActive targets: '+', '.join(regions)+'. Do not substitute another feature.\nControls:\n'+active
 
 
 def decode_dialogue(content):
@@ -71,13 +129,42 @@ def side_hint(request):
 
 
 def schema_for_request(request):
-    schema = json.loads(json.dumps(DIALOGUE_SCHEMA))
-    side = side_hint(request)
-    if side:
-        schema['properties']['selection']['enum'] = [side]
-        schema['properties']['action']['enum'] = [action for action in schema['properties']['action']['enum']
-            if action.startswith(('eyes.','eyebrows.','ears.','noop.','clarify.')) and action!='clarify.ambiguous_side']
-    return schema
+    regions=request_regions(request)
+    paired=not regions or any(region in ('eyes','eyebrows','ears') for region in regions)
+    side=side_hint(request) if paired else None
+    actions=[action for action in DIALOGUE_SCHEMA['properties']['action']['enum']
+        if not action.startswith(('noop.','clarify.')) and (not regions or action.split('.')[0] in regions)]
+    def variant(actions,questions,intensities,selections):
+        schema=json.loads(json.dumps(DIALOGUE_SCHEMA))
+        for key,values in dict(action=actions,question=questions,intensity=intensities,selection=selections).items():
+            schema['properties'][key]['enum']=values
+        return schema
+    branches=[]
+    for paired_actions in (True,False):
+        group=[action for action in actions if (action.split('.')[0] in ('eyes','eyebrows','ears'))==paired_actions]
+        if group:
+            branches.append(variant(group,['none'],['small','medium','strong'],
+                ([side] if side else ['all','image-left','image-right']) if paired_actions else ['all']))
+    # Each no-edit action has its own consistent fields. No enum combinations
+    # can synthesize action=ambiguous with question=side anymore.
+    questions=['change']
+    if not regions or any(region in ('upper_lip','lower_lip','lips') for region in regions):questions.append('axis')
+    branches.append(variant(['clarify.ambiguous'],questions,['small'],['all']))
+    if paired and not side:
+        branches.append(variant(['clarify.ambiguous_side'],['side'],['small'],['all']))
+    for action,question in (('clarify.multiple_changes','single_change'),('clarify.unsupported','unsupported'),
+                            ('clarify.metaphor','metaphor'),('noop.no_change','none')):
+        branches.append(variant([action],[question],['small'],['all']))
+    return {'anyOf':branches}
+
+
+def validate_for_request(request,raw):
+    decision=decode_dialogue(raw)
+    data=json.loads(raw)
+    if not any(all(data[key] in branch['properties'][key]['enum'] for key in data)
+               for branch in schema_for_request(request)['anyOf']):
+        raise ValueError('Modellantwort passt nicht zum Zielbereich oder zur Bildseite der aktuellen Anfrage; nichts geändert.')
+    return decision
 
 
 def system_prompt(available_regions=None):
@@ -90,7 +177,7 @@ The user message is a JSON envelope: request is the NEW user text, pending is an
 unresolved request and clarification answers, last_edit is the last SUCCESSFUL
 edit. Use this short context to understand answers like "vertikal", "bildrechts",
 "noch etwas schmaler" or "weniger stark". A complete new request replaces the old
-topic. Do not repeat or combine previous successful edits. Each edit is relative
+topic. Execute only the new wish; never replay the history as a batch. Each edit is relative
 to the CURRENT image, which already includes successful previous changes.
 "Noch etwas schmaler" is another small decrease of the same width; "etwas breiter"
 is an increase, not another decrease. "Weniger stark" after a decrease means a
@@ -117,8 +204,13 @@ Plural or "beide Augen/Brauen/Ohren" means all. A singular eye/brow/ear with NO
 side => clarify.ambiguous_side, question=side. "Rechtes Auge nach links verschieben"
 means select image-right and decrease shift_x; movement direction is not object side.
 Other regions always use selection=all, with side-specific controls where present.
+Upper lip and lower lip are NOT paired features: never ask question=side for them.
+"Die Oberlippen dicke ist deutlich dicker" means upper_lip.upper_thickness.increase,
+strong, all. Lip thickness is already an explicit vertical operation; no axis question.
+Half-lip fullness controls change fullness, NOT mouth opening. Opening only one
+half of the lower lip is unsupported; never substitute fullness or an eye edit.
 Image sides refer to the viewer, not the person's anatomy.
-An explicit side may constrain the JSON schema: respect it also for no-edit outputs.
+An explicit side constrains EDIT selections; no-edit outputs always use all.
 
 Intensity: leicht/etwas/ein bisschen = small; mittel/moderat = medium;
 stark/deutlich/sehr = strong. Infer meaning, not just adjectives. Unspecified
@@ -140,6 +232,8 @@ Das Auge größer -> {"action":"clarify.ambiguous_side","intensity":"small","sel
 Oberlippe mittel schmaler -> {"action":"clarify.ambiguous","intensity":"small","selection":"all","question":"axis"}
 Oberlippe vertikal mittel dünner -> {"action":"upper_lip.upper_thickness.decrease","intensity":"medium","selection":"all","question":"none"}
 Nase etwas schmaler -> {"action":"nose.width.decrease","intensity":"small","selection":"all","question":"none"}
+Die Oberlippen dicke ist deutlich dicker -> {"action":"upper_lip.upper_thickness.increase","intensity":"strong","selection":"all","question":"none"}
+Die rechte Unterlippenhälfte war etwas mehr offen -> {"action":"clarify.unsupported","intensity":"small","selection":"all","question":"unsupported"}
 '''
     if available_regions:
         prompt += '\nApplication supports only these regions: '+', '.join(available_regions)+'. Other requests => clarify.unsupported, question=unsupported.\n'
@@ -155,11 +249,39 @@ class DialogueState:
     def request(self, text):
         if not isinstance(text,str) or not text.strip() or len(text)>4000:
             raise ValueError('Bitte einen Wunsch mit 1 bis 4000 Zeichen eingeben.')
-        context = dict(type='face_dialogue_v1', request=text.strip(), pending=self.pending[-4:], last_edit=self.last_edit)
+        # A fresh feature request supersedes a pending question even if inference
+        # fails. A slot answer such as "das rechte Auge" still resolves it.
+        fresh=bool(mentioned_regions(text)) and not slot_answer(text)
+        if fresh:self.clear_pending()
+        context = dict(type='face_dialogue_v1', request=text.strip(), pending=copy.deepcopy(self.pending[-4:]),
+                       last_edit=None if fresh else copy.deepcopy(self.last_edit))
         encoded = json.dumps(context,ensure_ascii=False)
         if len(encoded)>10000:
             raise ValueError('Die Rückfrage ist zu lang geworden. Bitte den offenen Wunsch abbrechen und neu formulieren.')
         return encoded
+
+    def repeat(self, text):
+        """Resolve only explicit short relative operators, without model inference.
+
+        Feature-bearing requests, negations and unresolved questions always go
+        to the model. Repeats are logged as dialogue_repeat, never as LLM output.
+        """
+        if self.pending:return None
+        value=text.strip().lower().rstrip('.! ')
+        match=re.fullmatch(r'(?:bitte\s+)?(?:(?:noch\s+)?(?:(etwas|ein bisschen|ein wenig|deutlich|viel)\s+)?'
+            r'(mehr|weniger|stärker|schwächer)(?:\s+davon)?|weniger\s+stark)(?:\s+bitte)?',value)
+        if not match:return None
+        if not self.last_edit:
+            data=dict(action='clarify.ambiguous',intensity='small',selection='all',question='change')
+        else:
+            instruction=copy.deepcopy(self.last_edit['instruction'])
+            if match.group(2) in ('weniger','schwächer') or re.search(r'\bweniger\s+stark\b',value):
+                instruction['direction']='decrease' if instruction['direction']=='increase' else 'increase'
+            instruction['intensity']='strong' if match.group(1) in ('deutlich','viel') else 'small'
+            data=dict(action='.'.join(instruction[key] for key in ('region','operation','direction')),
+                intensity=instruction['intensity'],selection=instruction['selection'],question='none')
+        raw=json.dumps(data,ensure_ascii=False)
+        return decode_dialogue(raw),dict(raw=raw,source='dialogue_repeat',generation_seconds=0.)
 
     def observe(self, text, decision, raw, *, applied=False, message=None):
         # Validate again before committing any conversation state.

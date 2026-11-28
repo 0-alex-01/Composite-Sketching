@@ -33,7 +33,7 @@ def contract_for(payload):
 
 
 class ColabInterpreter:
-    dialogue_protocol = 'face-dialogue-v1'
+    dialogue_protocol = 'face-dialogue-v2'
     def __init__(self, payload):
         self.payload = payload
         self.contract = contract_for(payload)
@@ -108,7 +108,10 @@ class ColabInterpreter:
         context_limit = 10000 if hasattr(self.contract, 'schema_for_request') else 4000
         if not isinstance(text, str) or not text.strip() or len(text) > context_limit:
             raise ValueError('Bitte eine Anweisung mit 1 bis 4000 Zeichen eingeben.')
-        messages = [{'role': 'system', 'content': self.payload['system_prompt']},
+        system_prompt=self.payload['system_prompt']
+        if hasattr(self.contract,'prompt_for_request'):
+            system_prompt=self.contract.prompt_for_request(system_prompt,text)
+        messages = [{'role': 'system', 'content': system_prompt},
                     {'role': 'user', 'content': text}]
         prompt = self.tokenizer.apply_chat_template(messages, tokenize=False,
                     add_generation_prompt=True, enable_thinking=False)
@@ -137,7 +140,8 @@ class ColabInterpreter:
         if not ids or ids[-1] not in eos_ids:
             return None, dict(details, error='Ausgabe ohne reguläres Ende; keine Bearbeitung.')
         try:
-            decision = self.contract.decode_semantic(raw)
+            decision = (self.contract.validate_for_request(text,raw) if hasattr(self.contract,'validate_for_request')
+                        else self.contract.decode_semantic(raw))
         except (ValueError, TypeError) as error:
             return None, dict(details, error=str(error))
         return decision, details

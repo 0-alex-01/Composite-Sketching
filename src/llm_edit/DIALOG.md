@@ -1,6 +1,11 @@
 # Iterativer Dialog und eindeutige Bildseiten
 
-Stand: 25. November 2026. Dialogkern im Branch `llm`, Browserintegration im Branch `ui`.
+Stand: 28. November 2026. Dialogkern im Branch `llm`, Browserintegration im Branch `ui`.
+
+Die aktuelle Korrektur der Lippen-/Seitenfragen, Themenwechsel und kurzen
+Fortsetzungen ist in [DIALOG_FIX_2026-11-28.md](DIALOG_FIX_2026-11-28.md)
+mit Belegen und Prüfgrenzen beschrieben. Der Produktivvertrag heißt
+`dialogue-v2-scoped-followups`, das Laufzeitprotokoll `face-dialogue-v2`.
 
 ## Ursache des bisherigen Verhaltens
 
@@ -12,7 +17,7 @@ Zusätzlich waren Anfragen zustandslos: „bildrechts“ konnte deshalb den zuvo
 gewünschten Eingriff nicht selbstständig vervollständigen.
 
 `semantic-v1`, seine Sollwerte und Berichte bleiben als historischer Vergleich
-erhalten. Der Produktivvertrag heißt jetzt **`dialogue-v1-image-sides`** und
+erhalten. Der Produktivvertrag (ursprünglich `dialogue-v1-image-sides`)
 liegt gemeinsam unter `dialogue.py` / `dialogue_payload.py`. Ein neues Modell
 oder eigenes Training ist dafür nicht erforderlich.
 
@@ -60,7 +65,7 @@ Rechts/links beziehen sich auf die Bildansicht. Konkrete Objektseiten wie
 nur `image-right`, keine erneute `clarify.ambiguous_side`-Antwort. Die im Modell
 generierte Rohantwort bleibt unverändert und wird erneut validiert.
 
-Diese kleine Normalisierung betrifft ausschließlich explizite Bildseiten.
+Diese Normalisierung betrifft explizite Bildseiten und benannte Zielbereiche.
 Sie wählt weder Operation noch Intensität aus und ersetzt keine Modellantwort
 durch eine erfundene Bearbeitung. Bei „rechtes Auge nach links verschieben“
 bleibt das Ziel bildrechts; „nach links“ ist die Bewegungsrichtung. Widersprüchliche

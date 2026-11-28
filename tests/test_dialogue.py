@@ -10,7 +10,8 @@ import numpy as np
 from PIL import Image
 
 from src.edit_demo.session import EditSession
-from src.llm_edit.dialogue import DialogueState, decode_dialogue, schema_for_request, side_hint
+from src.llm_edit.dialogue import (PROMPT_VERSION, DialogueState, decode_dialogue, schema_for_request,
+    side_hint, request_regions, validate_for_request, prompt_for_request, system_prompt)
 from src.llm_edit.dialogue_payload import build_dialogue_payload
 from src.llm_edit.colab_runtime import contract_for
 from src.llm_edit.instruction_file import read_instruction
@@ -25,7 +26,7 @@ def reply(action='nose.width.decrease', intensity='small', selection='all', ques
 
 
 class ScriptedEngine:
-    metadata=dict(model='controlled-dialogue-test',prompt_version='dialogue-v1-image-sides')
+    metadata=dict(model='controlled-dialogue-test',prompt_version=PROMPT_VERSION)
     def __init__(self,*replies):self.replies=list(replies);self.requests=[]
     def interpret(self,text):
         self.requests.append(json.loads(text))
@@ -46,7 +47,7 @@ class DialogueTests(unittest.TestCase):
         self.assertIs(current.model,previous.model)
         self.assertIs(current.tokenizer_data,previous.tokenizer_data)
         self.assertTrue(hasattr(current.contract,'schema_for_request'))
-        self.assertEqual(current.dialogue_protocol,'face-dialogue-v1')
+        self.assertEqual(current.dialogue_protocol,'face-dialogue-v2')
 
     def test_explicit_sides_constrain_the_grammar_not_the_decision_after_generation(self):
         for text,expected in [('Das rechte Auge leicht größer','image-right'),
@@ -55,8 +56,8 @@ class DialogueTests(unittest.TestCase):
                               ('Die bildlinke Augenbraue höher','image-left'),
                               ('Das rechte Auge nach links verschieben','image-right')]:
             schema=schema_for_request(DialogueState().request(text))
-            self.assertEqual(schema['properties']['selection']['enum'],[expected])
-            self.assertNotIn('clarify.ambiguous_side',schema['properties']['action']['enum'])
+            self.assertEqual(schema['anyOf'][0]['properties']['selection']['enum'],[expected])
+            self.assertFalse(any('clarify.ambiguous_side' in branch['properties']['action']['enum'] for branch in schema['anyOf']))
         for text in ('Das Auge nach rechts verschieben','Beide Augen größer',
                      'Aus Sicht der Person das rechte Auge größer','Rechtes und linkes Auge größer'):
             self.assertIsNone(side_hint(DialogueState().request(text)),text)
@@ -81,15 +82,17 @@ class DialogueTests(unittest.TestCase):
         raw=reply()[1]['raw']
         self.assertEqual(current.decode_semantic(raw),decode_dialogue(raw))
         with self.assertRaises(ValueError):frozen_contract.decode_semantic(raw)
-        self.assertEqual(current.schema_for_request('Das rechte Auge größer')['properties']['selection']['enum'],['image-right'])
+        self.assertEqual(current.schema_for_request('Das rechte Auge größer')['anyOf'][0]['properties']['selection']['enum'],['image-right'])
+        self.assertEqual(current.request_regions('Die Oberlippen dicke ist deutlich dicker'),['upper_lip'])
+        self.assertNotIn('nose (',current.prompt_for_request(payload['system_prompt'],'Oberlippe dicker'))
         self.assertEqual(frozen['prompt_version'],'semantic-v1')
 
     def test_inconsistent_question_cannot_trigger_an_edit(self):
         with self.assertRaises(ValueError):reply(question='axis')
         with self.assertRaises(ValueError):reply('clarify.ambiguous_side',question='none')
 
-    def test_axis_answer_and_repeated_edit_use_current_pixels_and_fresh_landmarks(self):
-        engine=ScriptedEngine(reply('clarify.ambiguous',question='axis'),reply(),reply())
+    def test_answer_and_repeated_edit_use_current_pixels_and_fresh_landmarks(self):
+        engine=ScriptedEngine(reply('clarify.ambiguous',question='change'),reply(),reply())
         with tempfile.TemporaryDirectory() as folder,patch('src.edit_demo.session.build_annotations',return_value=(REGION,{})):
             original,data=picture();session=EditSession(engine,folder,detector_factory=Detector,dialogue=True,iterative=True)
             session.set_image(data)
@@ -101,8 +104,9 @@ class DialogueTests(unittest.TestCase):
             self.assertEqual(engine.requests[1]['pending'][0]['text'],'Nase schmaler')
             self.assertTrue(first['can_undo'])
             self.assertFalse(session.dialogue.pending)
-            second=session.apply('Noch etwas schmaler')
-            self.assertEqual(engine.requests[2]['last_edit']['instruction']['operation'],'width')
+            second=session.apply('Noch etwas mehr')
+            self.assertEqual(len(engine.requests),2)
+            self.assertEqual(second['interpretation']['source'],'dialogue_repeat')
             with Image.open(first['result']) as one,Image.open(Path(second['folder'])/'original.png') as reference:
                 self.assertEqual(fingerprint(one),fingerprint(reference))
             self.assertEqual(fingerprint(session.original),fingerprint(original))
@@ -113,6 +117,72 @@ class DialogueTests(unittest.TestCase):
             exported=read_instruction(Path(second['folder'])/'llm_request.json')
             with self.assertRaisesRegex(ValueError,'Bearbeitungsstand'):
                 apply_instruction(exported,session.image_path)
+
+    def test_lips_cannot_ask_side_or_switch_to_eyes(self):
+        for text in ('Die Oberlippen dicke ist deutlich dicker','Die rechte Unterlippenhälfte war etwas mehr offen'):
+            for invalid in (reply('clarify.ambiguous_side',question='side'), reply('eyes.size.increase')):
+                with self.assertRaises(ValueError):validate_for_request(text,invalid[1]['raw'])
+        valid=reply('upper_lip.upper_thickness.increase',intensity='strong')
+        self.assertEqual(validate_for_request('Die Oberlippen dicke ist deutlich dicker',valid[1]['raw']),valid[0])
+        unsupported=reply('clarify.unsupported',question='unsupported')
+        self.assertEqual(validate_for_request('Die rechte Unterlippenhälfte war etwas mehr offen',unsupported[1]['raw']),unsupported[0])
+
+    def test_unknown_target_schema_still_keeps_unpaired_selections_consistent(self):
+        for branch in schema_for_request('Eine bisher unbekannte Umschreibung')['anyOf']:
+            if 'nose.width.decrease' in branch['properties']['action']['enum']:
+                self.assertEqual(branch['properties']['selection']['enum'],['all'])
+
+    def test_live_check_uses_existing_engine_and_reports_actual_outputs(self):
+        from src.llm_edit.dialogue_check import check_dialogue_engine
+        engine=ScriptedEngine(reply('clarify.ambiguous_side',question='side'),
+            reply('upper_lip.upper_thickness.increase',intensity='strong'),
+            reply('clarify.unsupported',question='unsupported'),reply('eyes.size.increase',intensity='strong',selection='image-right'))
+        report=check_dialogue_engine(engine)
+        self.assertEqual(report['passed'],4)
+        self.assertFalse(engine.requests[1]['pending'])
+        self.assertTrue(engine.requests[-1]['pending'])
+
+    def test_new_feature_discards_pending_even_when_model_fails(self):
+        engine=ScriptedEngine(reply('clarify.ambiguous_side',question='side'),ValueError('offline'))
+        with tempfile.TemporaryDirectory() as folder:
+            session=EditSession(engine,folder,dialogue=True,iterative=True)
+            session.set_image(picture()[1]);session.apply('Das Auge größer')
+            with self.assertRaisesRegex(ValueError,'offline'):session.apply('Die Oberlippen dicke ist deutlich dicker')
+            self.assertFalse(session.dialogue.pending)
+            self.assertFalse(engine.requests[-1]['pending'])
+            self.assertIsNone(engine.requests[-1]['last_edit'])
+
+    def test_pending_axis_keeps_target_but_new_target_replaces_it(self):
+        state=DialogueState();decision,details=reply('clarify.ambiguous',question='axis')
+        state.observe('Oberlippe mittel schmaler',decision,details['raw'])
+        self.assertEqual(request_regions(state.request('vertikal')),['upper_lip'])
+        self.assertTrue(state.pending)
+        request=state.request('Das rechte Auge größer')
+        self.assertEqual(request_regions(request),['eyes']);self.assertFalse(state.pending)
+        self.assertEqual(side_hint(request),'image-right')
+
+    def test_repeat_is_bounded_and_reuses_only_successful_intent(self):
+        state=DialogueState()
+        self.assertEqual(state.repeat('noch etwas mehr')[0]['status'],'clarify')
+        decision,details=reply('eyes.size.decrease',intensity='strong',selection='image-right')
+        state.observe('Rechtes Auge deutlich kleiner',decision,details['raw'],applied=True)
+        for text in ('noch etwas mehr','mehr davon','noch ein bisschen stärker'):
+            repeated=state.repeat(text)[0]['instruction']
+            self.assertEqual((repeated['region'],repeated['operation'],repeated['direction'],repeated['selection'],repeated['intensity']),
+                             ('eyes','size','decrease','image-right','small'))
+        self.assertEqual(state.repeat('bitte weniger stark')[0]['instruction']['direction'],'increase')
+        for text in ('nicht noch mehr','Nase noch etwas mehr','doch lieber anders'):
+            self.assertIsNone(state.repeat(text))
+        question,raw=reply('clarify.ambiguous',question='axis');state.observe('Oberlippe schmaler',question,raw['raw'])
+        self.assertIsNone(state.repeat('noch etwas mehr'))
+
+    def test_invalid_old_model_response_never_reopens_side_question_for_lips(self):
+        engine=ScriptedEngine(reply('clarify.ambiguous_side',question='side'))
+        with tempfile.TemporaryDirectory() as folder:
+            session=EditSession(engine,folder,dialogue=True,iterative=True);session.set_image(picture()[1])
+            with self.assertRaises(ValueError):session.apply('Die Oberlippen dicke ist deutlich dicker')
+            self.assertFalse(session.dialogue.pending)
+            self.assertEqual(session.revision,0)
 
     def test_undo_reset_and_cancel_do_not_run_the_model(self):
         engine=ScriptedEngine(reply(),reply(),reply('clarify.ambiguous_side',question='side'))

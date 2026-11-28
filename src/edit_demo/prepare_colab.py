@@ -25,7 +25,7 @@ def source_files():
              if not {'.venv', '__pycache__'}.intersection(p.parts)]
     for area, names in {
         'llm_edit': ('__init__.py', 'catalog.py', 'interpreter.py', 'rules.py',
-                     'semantic.py', 'local_model.py', 'runner.py', 'colab_runtime.py', 'dialogue.py'),
+                     'semantic.py', 'local_model.py', 'runner.py', 'colab_runtime.py', 'dialogue.py', 'dialogue_check.py'),
         'landmarks': ('__init__.py', 'model.py', 'detector.py', 'mapping.py'),
         'edit_demo': ('__init__.py', 'session.py', 'notebook_ui.py', 'diagnostics.py'),
     }.items():
