@@ -1,0 +1,107 @@
+# Manuelle Tests für Farbe, Iris und Masken
+
+Stand: 28. November 2026. Eigenständige Anwendung ohne LLM, Dialog oder API-Key.
+Entwicklungsbasis ist der UI-Branch. `main` wird weder ausgecheckt noch verändert.
+
+## Starten
+
+Im Projektordner mit der normalen Projektumgebung starten:
+
+```powershell
+.venv/Scripts/python.exe -m src.appearance
+```
+
+Die Seite öffnet sich unter **http://127.0.0.1:8766**. Falls der Browser nicht
+automatisch erscheint, diese Adresse aufrufen. Der bisherige Browsereditor kann
+unabhängig auf Port 8765 weiterlaufen. Kein Sprachmodell wird geladen.
+
+```powershell
+.venv/Scripts/python.exe -m src.appearance --no-browser --port 8766 --workspace .cache/appearance
+```
+
+## Ausprobieren
+
+1. Ein Bild mit genau einem gut sichtbaren Gesicht auswählen.
+2. Iris, Haare oder Haut auswählen und **Maske automatisch bestimmen** drücken.
+   Bei der Iris vorher beide Augen, bildlinks oder bildrechts wählen.
+3. Die rote Maske prüfen. Mit dem Pinsel ergänzen, mit **Radieren** verkleinern.
+   Schwarz schützt Pixel; Weiß erlaubt die volle Änderung; Grau blendet sie ein.
+   Bart und freie Bereiche werden zunächst ausschließlich manuell markiert.
+4. Zielfarbe, Farbanteil, Helligkeit und Sättigung einstellen. **Farbe anwenden**.
+5. Original, Ergebnis und verstärkte Differenz vergleichen; Ergebnis oder ZIP
+   herunterladen. Messwerte beziehen sich auf den aktuellen Bearbeitungsschritt,
+   die große Differenzansicht auf das hochgeladene Original.
+6. Für einen weiteren Bereich **Ergebnis als Arbeitsbild übernehmen** drücken.
+   Dadurch wird die Maske geleert. Ohne Übernahme wird jede neue Einstellung
+   erneut vom bisherigen Arbeitsbild berechnet, damit Reglervergleiche fair bleiben.
+7. **Zum Original** setzt das Arbeitsbild zurück. Bereits gespeicherte Ergebnisse
+   werden nicht gelöscht. Ein Seitenneuladen erfordert eine neue Bildauswahl.
+
+Geeignete erste Versuche: nur das bildrechte Auge leicht blauer; Haare etwas
+brauner; Haut bei Farbanteil 0 um 3 Helligkeitseinheiten aufhellen; eine manuell
+ergänzte Maske radieren und die Differenz außerhalb prüfen. Dunkle Haare stark
+aufzuhellen erzeugt keine fehlende Haartextur und kann unnatürlich aussehen.
+
+Die Dateien liegen unter `.cache/appearance/<Bild-ID>/runs/<Lauf-ID>/`:
+`original.png`, `base.png`, `mask.png`, `overlay.png`, `result.png`,
+`difference.png`, `step_difference.png`, `comparison.png`, `request.json`,
+`metrics.json` und `bundle.zip`. Es gibt keine automatische Bereinigung.
+
+## Bausteine und Entscheidungen
+
+- `colors.py`: NumPy-Umsetzung von sRGB ↔ CIELAB. Farbe und Helligkeit werden
+  getrennt eingestellt. Die Option „Helligkeit erhalten“ erhält den L*-Kanal vor
+  der Rückumrechnung; RGB-Gamut-Clipping kann ihn leicht beeinflussen. Bei
+  ausgeschalteter Option wird die Helligkeit zum Ziel verschoben, statt alle
+  Texturkontraste auf einen konstanten Wert zu setzen. Außerhalb der Maske
+  bleiben RGB-Pixel exakt erhalten. Neutralstellung erzeugt exakt die Eingabe.
+- `masks.py`: Iris aus den 478 MediaPipe-Landmarken, am Lidpolygon abgeschnitten.
+  Links/rechts wird anhand der Bildkoordinaten sortiert. Die Pupille ist eine
+  einstellbare geometrische Aussparung (kein separater Pupillendetektor).
+  Sehr helle Reflexe werden ausgespart. Weiche Ränder wachsen nie über die
+  ursprüngliche freigegebene Maske hinaus.
+- Haare und Haut verwenden den vorhandenen Facer/FaRL-Segmentierer auf CPU.
+  Modelle werden erst auf Anforderung geladen und anschließend wiederverwendet.
+  Haut umfasst Gesicht, Nase, Ohren und Hals, nicht Lippen und Augenklassen.
+  Der Klassensatz enthält weder Bart noch Iris. Eine zusätzliche Segmentierung
+  ist über `MaskProvider.generate` austauschbar; zunächst ist manuelle Korrektur
+  verlässlicher als eine automatisch behauptete Bartmaske.
+- Die Hauptumgebung benötigt NumPy und Pillow; automatische Haar-/Hautmasken
+  verwenden zusätzlich die vorhandenen Torch-/Facer-Abhängigkeiten. MediaPipe
+  läuft bei Bedarf als Unterprozess in `src/landmarks/.venv`. Fehlende Modelle
+  werden verständlich gemeldet; MediaPipe-Setup: `python -m src.landmarks.setup`.
+  Facer kann beim ersten Gebrauch Gewichte herunterladen.
+- `service.py`: serialisierte Hintergrundaufträge, Bildbindung per Hash,
+  Arbeitsbildrevision und gespeicherte Parameter. Fehler erzeugen keinen neuen
+  gültigen Ergebnisverweis. Doppelklicks werden abgewiesen. Unterschiedliche
+  Bild-/Maskengrößen werden nicht still skaliert.
+- Der lokale Server akzeptiert ausschließlich lokale Hosts/Origins und
+  festgelegte Artefaktdateien. Bilder bis 20 MB / acht Millionen Pixel.
+  Der Ablauf ist für lokale Einzelplatztests, nicht als Mehrbenutzerserver gedacht.
+
+## Prüfungen und Grenzen
+
+```powershell
+.venv/Scripts/python.exe -m unittest tests.test_appearance tests.test_segmentation tests.test_mediapipe_landmarks
+```
+
+Neun neue automatisierte Tests prüfen Farbneutralität, lokale Helligkeit und
+Textur, unveränderte Pixel außerhalb harter/weicher Masken, Iris-Seite,
+Pupillen-/Reflex-/Lidschutz, ungültige Werte, Maskenimport, echtes HTTP,
+Ergebnisexport, Übernahme/Reset und veraltete Arbeitsbildrevisionen.
+Die bisherigen Segmentierungs-, Landmarken-, Browser- und Dialogtests wurden
+ebenfalls ausgeführt: 98 bestehende Tests bestanden. Das ist keine Messung der
+visuellen Qualität eines generativen Bildmodells.
+
+Zusätzlich wurde der Ein-Gesichtmodus des Segmentierers mit null, einem und
+zwei Gesichtern geprüft. Ein echter Headless-Edge-Lauf auf `05333.png` verwendete
+MediaPipe für die bildrechte Iris sowie FaRL für Haare und Haut. Die Irisänderung
+betraf 1.387 Pixel, außerhalb der Maske blieb alles exakt unverändert. Drei
+Bildansichten, ZIP-Download, zweiter Farbtest nach Übernahme, Reset und mobile
+Darstellung funktionierten ohne JavaScript-Fehler. Temporäre Prüfskripte und
+Screenshots bleiben im Cache; Playwright ist keine Anwendungsabhängigkeit.
+
+Die Anwendung bietet hier Farbkorrektur und Maskenbearbeitung. Bartfarbe kann
+auf einer handgezeichneten Maske geändert werden; Bartentfernung und neue
+Frisuren brauchen einen zusätzlichen generativen Backend-Test. Der separate
+Branch dafür baut auf diesem Farbzweig auf.

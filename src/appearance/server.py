@@ -1,0 +1,90 @@
+"""Loopback-only manual editor, independent of the existing dialogue application."""
+import argparse
+import base64
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+import mimetypes
+from pathlib import Path
+from urllib.parse import urlsplit
+import webbrowser
+
+from .service import AppearanceService
+
+STATIC = Path(__file__).with_name('static')
+
+
+def create_server(service, port=8766):
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, *_):pass
+
+        def send(self, code, body, content_type='application/json; charset=utf-8', filename=None):
+            if not isinstance(body, bytes):body = json.dumps(body, ensure_ascii=False, allow_nan=False).encode('utf-8')
+            self.send_response(code)
+            for key, value in {'Content-Type':content_type, 'Content-Length':str(len(body)),
+                'Cache-Control':'no-store', 'X-Content-Type-Options':'nosniff', 'Referrer-Policy':'no-referrer'}.items():
+                self.send_header(key, value)
+            if filename:self.send_header('Content-Disposition', f'attachment; filename="{filename}"')
+            self.end_headers();self.wfile.write(body)
+
+        def check_host(self):
+            hosts = {f'127.0.0.1:{self.server.server_port}', f'localhost:{self.server.server_port}'}
+            if self.headers.get('Host') not in hosts or self.headers.get('Origin', 'http://' + self.headers.get('Host', '')) not in {'http://' + host for host in hosts}:
+                raise ValueError('Nur Zugriff aus der lokalen Anwendung erlaubt.')
+
+        def file(self, path):
+            self.send(200, path.read_bytes(), mimetypes.guess_type(path.name)[0] or 'application/octet-stream',
+                      path.name if path.suffix in ('.zip', '.json') else None)
+
+        def do_GET(self):
+            try:
+                self.check_host()
+                path = urlsplit(self.path).path
+                if path == '/':return self.file(STATIC / 'index.html')
+                if path in ('/app.js', '/style.css'):return self.file(STATIC / path[1:])
+                parts = path.strip('/').split('/')
+                if len(parts) == 3 and parts[:2] == ['api', 'jobs']:
+                    return self.send(200, service.state(parts[2]))
+                if len(parts) == 4 and parts[:2] == ['api', 'images']:
+                    return self.file(service.artifact(parts[2], parts[3]))
+                if len(parts) == 6 and parts[:2] == ['api', 'images'] and parts[3] == 'runs':
+                    return self.file(service.artifact(parts[2], parts[5], parts[4]))
+                self.send(404, dict(error='Nicht gefunden.'))
+            except (ValueError, OSError) as error:self.send(404, dict(error=str(error)))
+
+        def do_POST(self):
+            try:
+                self.check_host()
+                if self.headers.get('X-Appearance') != '1':raise ValueError('Anfrage muss aus der Testoberfläche stammen.')
+                size = int(self.headers.get('Content-Length', 0))
+                if not 0 < size <= 29_000_000:raise ValueError('Anfrage zu groß oder leer.')
+                data = json.loads(self.rfile.read(size))
+                if not isinstance(data, dict):raise ValueError('JSON-Objekt erwartet.')
+                path = urlsplit(self.path).path
+                if path == '/api/images':
+                    return self.send(200, service.upload(base64.b64decode(data.get('content', ''), validate=True), data.get('filename', 'image')))
+                if path == '/api/jobs':return self.send(202, service.submit(data))
+                self.send(404, dict(error='Nicht gefunden.'))
+            except (ValueError, TypeError, OSError) as error:self.send(400, dict(error=str(error)))
+            except Exception:
+                import traceback
+                traceback.print_exc()
+                self.send(500, dict(error='Interner Fehler; lokale Konsole prüfen.'))
+
+    return ThreadingHTTPServer(('127.0.0.1', port), Handler)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--port', type=int, default=8766)
+    parser.add_argument('--workspace', type=Path, default=Path('.cache/appearance'))
+    parser.add_argument('--no-browser', action='store_true')
+    args = parser.parse_args()
+    service = AppearanceService(args.workspace)
+    server = create_server(service, args.port)
+    url = f'http://127.0.0.1:{server.server_port}'
+    print('Manuelle Farb- und Maskentests:', url, flush=True)
+    print('Ergebnisse:', service.workspace, flush=True)
+    if not args.no_browser:webbrowser.open(url)
+    try:server.serve_forever()
+    except KeyboardInterrupt:pass
+    finally:server.server_close();service.close()

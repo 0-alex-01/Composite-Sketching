@@ -58,6 +58,12 @@ class SegmentationTests(unittest.TestCase):
         result = get_segmentation_mask(self.image, Detector(0), fail)
         self.assertFalse(result.any())
 
+    def test_single_face_mode_never_combines_multiple_people(self):
+        for count in (0, 2):
+            with self.subTest(count=count), self.assertRaisesRegex(ValueError, 'genau ein'):
+                get_segmentation_mask(self.image, Detector(count), self.parser, require_single=True)
+        self.assertTrue(get_segmentation_mask(self.image, Detector(1), self.parser, require_single=True).any())
+
     def test_german_selection_and_errors(self):
         labels = torch.tensor([[0, 1, 2]])
         for feature in ['Nase', 'nase', 'nose']:

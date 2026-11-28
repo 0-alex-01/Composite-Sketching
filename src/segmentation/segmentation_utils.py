@@ -55,8 +55,8 @@ class FaceSegmenter:
     def feature_names(self):
         return get_feature_names(self.parser)
 
-    def segment(self, image):
-        return get_segmentation_mask(image, self.detector, self.parser)
+    def segment(self, image, *, require_single=False):
+        return get_segmentation_mask(image, self.detector, self.parser, require_single=require_single)
 
     def feature_mask(self, image, features):
         return get_feature_mask(self.segment(image), self.parser, features)
@@ -93,7 +93,7 @@ def load_segmentation_models(device=None):
 
 
 @torch.inference_mode()
-def get_segmentation_mask(image_path, detector, parser):
+def get_segmentation_mask(image_path, detector, parser, *, require_single=False):
     """Return a CPU int64 tensor [height, width] of parser class IDs.
 
     Zero denotes background, including when no face is detected. Foreground
@@ -104,6 +104,8 @@ def get_segmentation_mask(image_path, detector, parser):
     image = _image_tensor(image_path).to(device=device)
     mask = torch.zeros(image.shape[-2:], dtype=torch.long, device=device)
     faces = detector(image)
+    if require_single and len(faces['rects']) != 1:
+        raise ValueError('Für diese Bearbeitung genau ein gut sichtbares Gesicht auswählen.')
     if len(faces['rects']) > 0:
         faces = parser(image, faces)
         for face_mask in faces['seg']['logits'].argmax(dim=1):

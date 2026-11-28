@@ -1,0 +1,117 @@
+"""Visible, editable masks. Iris geometry comes exclusively from MediaPipe."""
+import importlib.util
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+import numpy as np
+from PIL import Image, ImageDraw, ImageFilter
+
+from src.landmarks.mapping import EYES
+
+ROOT = Path(__file__).resolve().parents[2]
+REGIONS = ('iris', 'hair', 'skin', 'beard', 'custom')
+
+
+def validate_mask(mask, size, *, allow_empty=False):
+    if not isinstance(mask, Image.Image) or mask.size != size:
+        raise ValueError('Maske und Bild müssen dieselbe Größe haben; kein automatisches Skalieren.')
+    if mask.mode not in ('L', '1'):
+        raise ValueError('Eine Graustufenmaske (PNG, Modus L) auswählen.')
+    result = mask.convert('L')
+    if not allow_empty and not result.getbbox():
+        raise ValueError('Die Maske ist leer. Zuerst einen Bereich erkennen oder einzeichnen.')
+    return result
+
+
+def feather_inside(mask, radius):
+    if not isinstance(radius, (int, float)) or not np.isfinite(radius) or not 0 <= radius <= 20:
+        raise ValueError('Weicher Rand muss zwischen 0 und 20 Pixeln liegen.')
+    if radius == 0:
+        return mask.copy()
+    # Never expand the authorized region into adjacent features.
+    softened = np.minimum(np.asarray(mask), np.asarray(mask.filter(ImageFilter.GaussianBlur(radius))))
+    return Image.fromarray(softened.astype('uint8'))
+
+
+def iris_mask(image, points, *, side='all', pupil_fraction=.32, feather=1., protect_highlights=True):
+    points = np.asarray(points, dtype=float)
+    if points.shape != (478, 2) or not np.isfinite(points).all():
+        raise ValueError('478 endliche MediaPipe-Punkte in Bildpixeln erforderlich.')
+    if side not in ('all', 'image-left', 'image-right'):
+        raise ValueError('Bildlinks, bildrechts oder beide Augen auswählen.')
+    if not isinstance(pupil_fraction, (int, float)) or not np.isfinite(pupil_fraction) or not 0 <= pupil_fraction <= .65:
+        raise ValueError('Pupillenschutz muss zwischen 0 und 0.65 liegen.')
+    height, width = image.height, image.width
+    yy, xx = np.mgrid[:height, :width]
+    output = np.zeros((height, width), dtype=np.uint8)
+    eyes = sorted(EYES, key=lambda eye: points[eye[2], 0])
+    for index, (upper, lower, center_id, rim_ids) in enumerate(eyes):
+        if side != 'all' and index != (0 if side == 'image-left' else 1):
+            continue
+        center = points[center_id]
+        radius = float(np.median(np.linalg.norm(points[rim_ids] - center, axis=1)))
+        if radius < 1 or radius > min(image.size) / 5:
+            raise ValueError('Keine plausible Irisgröße erkannt. Maske manuell prüfen/korrigieren.')
+        distance = np.hypot(xx - center[0], yy - center[1])
+        disk = (distance <= radius) & (distance >= radius * pupil_fraction)
+        eyelid = Image.new('L', image.size)
+        ImageDraw.Draw(eyelid).polygon([tuple(point) for point in points[upper + list(reversed(lower))]], fill=255)
+        disk &= np.asarray(eyelid) > 0
+        output[disk] = 255
+    if protect_highlights:
+        output[np.min(np.asarray(image.convert('RGB')), axis=2) > 225] = 0
+    mask = feather_inside(Image.fromarray(output), feather)
+    return validate_mask(mask, image.size)
+
+
+def detect_landmarks(image):
+    if importlib.util.find_spec('mediapipe') is not None:
+        from src.landmarks.detector import FaceLandmarkDetector
+        with FaceLandmarkDetector() as detector:
+            return detector.detect(image)
+    # Reuse the project's isolated installation, without adding Torch to it or
+    # MediaPipe to the application's main environment.
+    environment = ROOT / 'src' / 'landmarks' / '.venv'
+    python = environment / ('Scripts/python.exe' if os.name == 'nt' else 'bin/python')
+    if not python.is_file():
+        raise ValueError('MediaPipe fehlt. Zuerst python -m src.landmarks.setup ausführen oder die Maske einzeichnen.')
+    with tempfile.TemporaryDirectory(prefix='appearance-iris-') as folder:
+        source, target = Path(folder) / 'image.png', Path(folder) / 'landmarks.json'
+        image.save(source)
+        process = subprocess.run([str(python), '-m', 'src.appearance.landmark_worker',
+            '--image', str(source), '--output', str(target)], cwd=ROOT, capture_output=True,
+            text=True, encoding='utf-8', errors='replace', timeout=90)
+        if process.returncode != 0 or not target.is_file():
+            raise ValueError('MediaPipe: ' + (process.stderr.strip()[-1200:] or 'Landmarkenerkennung fehlgeschlagen.'))
+        return json.loads(target.read_text(encoding='utf-8'))
+
+
+class MaskProvider:
+    """Load FaRL only when skin/hair is requested; keep models for later images."""
+    def __init__(self):
+        self.segmenter = None
+
+    def generate(self, image, region, **options):
+        if region == 'iris':
+            detection = detect_landmarks(image)
+            return iris_mask(image, detection['pixel_xy'], **options), dict(
+                provider='mediapipe-478', model=detection['model'], side=options.get('side', 'all'),
+                pupil_fraction=options.get('pupil_fraction', .32),
+                note='Pupille geometrisch geschätzt; Iris-/Lidgrenzen visuell prüfen.')
+        if region not in ('skin', 'hair'):
+            raise ValueError('Für Bart und freie Bereiche bitte eine Maske einzeichnen oder importieren.')
+        if self.segmenter is None:
+            from src.segmentation.segmentation_utils import FaceSegmenter
+            self.segmenter = FaceSegmenter(device='cpu')
+        labels = self.segmenter.segment(image, require_single=True)
+        names = tuple(self.segmenter.parser.label_names)
+        wanted = ('hair',) if region == 'hair' else ('face', 'skin', 'nose', 'lr', 'rr', 'neck')
+        ids = [index for index, name in enumerate(names) if name in wanted]
+        mask = Image.fromarray(np.isin(np.asarray(labels), ids).astype('uint8') * 255)
+        mask = feather_inside(validate_mask(mask, image.size), 2)
+        return mask, dict(provider='facer-farl/celebm/448', classes=[names[i] for i in ids],
+            note='Keine eigenen Klassen für Iris oder Bart; Hautmaske schließt Hals und Ohren ein.')

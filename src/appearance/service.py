@@ -1,0 +1,198 @@
+"""Independent manual jobs, previews and reproducible image/mask artifacts."""
+import base64
+from concurrent.futures import ThreadPoolExecutor
+import hashlib
+from io import BytesIO
+import json
+from pathlib import Path
+import threading
+import time
+import traceback
+from uuid import uuid4
+from zipfile import ZipFile, ZIP_DEFLATED
+
+import numpy as np
+from PIL import Image, ImageOps
+
+from .colors import recolor
+from .masks import MaskProvider, REGIONS, validate_mask
+
+
+def digest(image):
+    return hashlib.sha256(str(image.size).encode() + image.tobytes()).hexdigest()
+
+
+def read_image(content):
+    if len(content) > 20_000_000:
+        raise ValueError('Maximal 20 MB pro Bild.')
+    with Image.open(BytesIO(content)) as opened:
+        if opened.width * opened.height > 8_000_000:
+            raise ValueError('Maximal 8 Millionen Pixel; Bild bitte vorher verkleinern.')
+        if getattr(opened, 'n_frames', 1) != 1:
+            raise ValueError('Ein einzelnes Standbild auswählen.')
+        return ImageOps.exif_transpose(opened).convert('RGB')
+
+
+def read_mask(encoded, size):
+    if not isinstance(encoded, str):
+        raise ValueError('Eine PNG-Maske ist erforderlich.')
+    data = base64.b64decode(encoded.split(',')[-1], validate=True)
+    if len(data) > 12_000_000:
+        raise ValueError('Maskendatei zu groß.')
+    with Image.open(BytesIO(data)) as opened:
+        if opened.size != size or opened.format != 'PNG':
+            raise ValueError('Die PNG-Maske muss dieselbe Größe wie das Bild haben.')
+        if opened.mode in ('RGB', 'RGBA'):
+            rgba = np.asarray(opened.convert('RGBA'))
+            if np.any(rgba[..., 0] != rgba[..., 1]) or np.any(rgba[..., 1] != rgba[..., 2]):
+                raise ValueError('Schwarz-weiße oder graue Maske auswählen; keine farbige Vorschau.')
+            mask = Image.fromarray(np.rint(rgba[..., 0].astype(float) * rgba[..., 3] / 255).astype('uint8'))
+        else:
+            mask = opened.convert('L')
+    return validate_mask(mask, size)
+
+
+def json_file(path, value):
+    path.write_text(json.dumps(value, ensure_ascii=False, indent=2, allow_nan=False), encoding='utf-8')
+
+
+def save_result(folder, original, baseline, mask, result, request, seconds):
+    folder.mkdir(parents=True)
+    source, output = np.asarray(baseline).astype('int16'), np.asarray(result).astype('int16')
+    delta = np.abs(output - source)
+    changed = np.any(delta != 0, axis=2)
+    outside = np.asarray(mask) == 0
+    if np.any(changed & outside):
+        raise ValueError('Ergebnis verletzt den Schutz außerhalb der Maske.')
+    upload_delta = np.abs(output - np.asarray(original).astype('int16'))
+    metrics = dict(changed_pixels=int(changed.sum()), total_pixels=int(changed.size),
+        changed_percent=round(float(changed.mean()) * 100, 4),
+        max_channel_delta=int(delta.max()), outside_mask_identical=True, seconds=round(seconds, 3),
+        upload_changed_pixels=int(np.any(upload_delta != 0, axis=2).sum()))
+    images = {'original.png':original, 'base.png':baseline, 'mask.png':mask, 'result.png':result,
+        'difference.png':Image.fromarray(np.clip(upload_delta * 4, 0, 255).astype('uint8')),
+        'step_difference.png':Image.fromarray(np.clip(delta * 4, 0, 255).astype('uint8')),
+        'overlay.png':Image.composite(Image.new('RGB', baseline.size, '#e34c59'), baseline,
+            mask.point(lambda value: round(value * .45)))}
+    for name, image in images.items():
+        image.save(folder / name)
+    preview = Image.new('RGB', (min(600, original.width) * 3, min(600, original.height)))
+    for index, image in enumerate((original, result, images['difference.png'])):
+        thumbnail = ImageOps.contain(image, (preview.width // 3, preview.height))
+        preview.paste(thumbnail, (index * (preview.width // 3), 0))
+    preview.save(folder / 'comparison.png')
+    json_file(folder / 'request.json', request)
+    json_file(folder / 'metrics.json', metrics)
+    with ZipFile(folder / 'bundle.zip', 'w', ZIP_DEFLATED) as archive:
+        for path in sorted(folder.iterdir()):
+            if path.suffix != '.zip':archive.write(path, path.name)
+    return metrics
+
+
+class AppearanceService:
+    def __init__(self, workspace, *, provider=None):
+        self.workspace = Path(workspace).resolve()
+        self.provider = provider or MaskProvider()
+        self.images, self.jobs = {}, {}
+        self.lock = threading.RLock()
+        self.pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix='appearance')
+
+    def upload(self, data, filename='image'):
+        image = read_image(data)
+        ident = uuid4().hex
+        folder = self.workspace / ident
+        folder.mkdir(parents=True)
+        image.save(folder / 'original.png');image.save(folder / 'base.png')
+        Image.new('L', image.size).save(folder / 'mask.png')
+        with self.lock:
+            self.images[ident] = dict(original=image, base=image.copy(), folder=folder,
+                busy=False, revision=0, latest=None, mask_meta=None)
+        return dict(image_id=ident, size=list(image.size), filename=Path(filename).name, revision=0)
+
+    def entry(self, ident):
+        with self.lock:
+            if ident not in self.images:raise ValueError('Bild nicht gefunden. Bitte neu hochladen.')
+            return self.images[ident]
+
+    def submit(self, payload):
+        ident = payload.get('image_id')
+        entry = self.entry(ident)
+        if payload.get('action') not in ('mask', 'color', 'adopt', 'reset'):
+            raise ValueError('Unbekannte Bearbeitung.')
+        with self.lock:
+            if entry['busy']:raise ValueError('Bitte den laufenden Auftrag abwarten.')
+            entry['busy'] = True
+            job_id = uuid4().hex
+            self.jobs[job_id] = dict(id=job_id, status='running', started=time.monotonic(), phase='Vorbereitung')
+        self.pool.submit(self._run, job_id, entry, dict(payload))
+        return dict(id=job_id)
+
+    def state(self, ident):
+        with self.lock:
+            if ident not in self.jobs:raise ValueError('Auftrag nicht gefunden.')
+            value = dict(self.jobs[ident])
+        value['elapsed'] = round(time.monotonic() - value.pop('started'), 1)
+        return value
+
+    def _run(self, job_id, entry, payload):
+        try:
+            action = payload['action']
+            if action in ('adopt', 'reset'):
+                if action == 'adopt':
+                    if entry['latest'] is None:raise ValueError('Zuerst eine Bearbeitung anwenden.')
+                    with Image.open(entry['latest'] / 'result.png') as image:entry['base'] = image.convert('RGB')
+                else:
+                    entry['base'] = entry['original'].copy()
+                    entry['latest'] = None
+                entry['revision'] += 1
+                entry['base'].save(entry['folder'] / 'base.png')
+                Image.new('L', entry['base'].size).save(entry['folder'] / 'mask.png')
+                entry['mask_meta'] = None
+                outcome = dict(status=action, revision=entry['revision'], message='Arbeitsbild aktualisiert. Maske bitte neu bestimmen.')
+            else:
+                if payload.get('revision') != entry['revision']:
+                    raise ValueError('Das Arbeitsbild wurde geändert. Maske neu bestimmen.')
+                region = payload.get('region')
+                if region not in REGIONS:raise ValueError('Unbekannter Bereich.')
+                if action == 'mask':
+                    self.jobs[job_id]['phase'] = 'MediaPipe-Iris' if region == 'iris' else 'Haut-/Haarsegmentierung (CPU)'
+                    options = dict(side=payload.get('side', 'all'), pupil_fraction=payload.get('pupil_fraction', .32)) if region == 'iris' else {}
+                    mask, meta = self.provider.generate(entry['base'], region, **options)
+                    validate_mask(mask, entry['base'].size).save(entry['folder'] / 'mask.png')
+                    entry['mask_meta'] = dict(meta, region=region, revision=entry['revision'], mask_sha256=digest(mask))
+                    outcome = dict(status='mask', mask=entry['mask_meta'], message='Maske erstellt. Bitte prüfen und bei Bedarf korrigieren.')
+                else:
+                    self.jobs[job_id]['phase'] = 'Farbe und Differenz berechnen'
+                    mask = read_mask(payload.get('mask'), entry['base'].size)
+                    options = payload.get('parameters', {})
+                    if not isinstance(options, dict):raise ValueError('Parameterobjekt erwartet.')
+                    result = recolor(entry['base'], mask, **options)
+                    run = entry['folder'] / 'runs' / uuid4().hex
+                    request = dict(schema_version=1, backend='recolor-lab', region=region,
+                        parameters=options, image_sha256=digest(entry['base']), mask_sha256=digest(mask),
+                        mask_origin=entry['mask_meta'], revision=entry['revision'])
+                    metrics = save_result(run, entry['original'], entry['base'], mask, result, request,
+                                          time.monotonic() - self.jobs[job_id]['started'])
+                    entry['latest'] = run
+                    outcome = dict(status='edited', run_id=run.name, metrics=metrics, request=request,
+                        message=f"{metrics['changed_pixels']} Pixel verändert; außerhalb der Maske unverändert.")
+            with self.lock:self.jobs[job_id].update(status='done', outcome=outcome)
+        except Exception as error:
+            with self.lock:self.jobs[job_id].update(status='error', error=str(error), traceback=traceback.format_exc())
+        finally:
+            with self.lock:entry['busy'] = False
+
+    def artifact(self, ident, name, run_id=None):
+        entry = self.entry(ident)
+        if run_id is None:
+            if name not in ('original.png', 'base.png', 'mask.png'):raise ValueError('Datei nicht verfügbar.')
+            return entry['folder'] / name
+        if not isinstance(run_id, str) or len(run_id) != 32 or any(c not in '0123456789abcdef' for c in run_id):
+            raise ValueError('Ungültiger Ergebnisverweis.')
+        if name not in ('original.png', 'base.png', 'mask.png', 'result.png', 'difference.png',
+                        'step_difference.png', 'overlay.png', 'comparison.png', 'request.json', 'metrics.json', 'bundle.zip'):
+            raise ValueError('Datei nicht verfügbar.')
+        return entry['folder'] / 'runs' / run_id / name
+
+    def close(self):
+        self.pool.shutdown(wait=True, cancel_futures=True)
