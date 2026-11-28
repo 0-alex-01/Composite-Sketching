@@ -24,7 +24,7 @@ from src.warping.common.editor import fingerprint
 
 
 class ExampleEngine(BaseEngine):
-    dialogue_protocol='face-dialogue-v3.1'
+    dialogue_protocol='face-dialogue-v3.2'
     metadata=dict(model='controlled-browser-dialogue',prompt_version=PROMPT_VERSION)
     def interpret(self,text):
         self.calls.append(text)

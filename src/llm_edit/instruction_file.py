@@ -10,7 +10,10 @@ from .dialogue import decode_dialogue
 
 def decode_raw(content):
     data=json.loads(content)
-    return decode_dialogue(content) if isinstance(data,dict) and 'question' in data else decode_semantic(content)
+    decision=decode_dialogue(content) if isinstance(data,dict) and 'question' in data else decode_semantic(content)
+    if decision['status']=='help':
+        raise ValueError('Eine Hilfeantwort ist keine Warping-Anweisung.')
+    return decision
 
 
 @dataclass(frozen=True)

@@ -4,6 +4,36 @@ import json
 from .dialogue import DialogueState, PROMPT_VERSION, validate_for_request
 
 
+def check_assistance_engine(engine):
+    """Separate real-inference help check; keep the historical 13 cases comparable."""
+    report=dict(prompt_version=PROMPT_VERSION,model=engine.metadata,results=[])
+    for text,expected in (
+        ('Was kann ich an meinem Phantombild verändern?','help.capabilities'),
+        ('Welche Möglichkeiten habe ich bei der Nase?','help.capabilities'),
+        ('Kannst du die Nase etwas schmaler machen?','nose.width.decrease'),
+    ):
+        record=dict(text=text,expected=expected,passed=False)
+        try:
+            request=DialogueState().request(text)
+            decision,details=engine.interpret(request)
+            record.update(request=json.loads(request),details=details)
+            if decision is None:
+                raise ValueError(details.get('error','Keine vollständige Modellantwort.'))
+            valid=validate_for_request(request,details.get('raw'))
+            raw=json.loads(details['raw'])
+            record.update(actual=raw['action'],decision=decision,
+                passed=decision==valid and raw['action']==expected and raw['intensity']=='small'
+                       and raw['selection']=='all' and raw['question']=='none')
+        except Exception as error:
+            record['error']=str(error)
+        report['results'].append(record)
+        print(('OK: ' if record['passed'] else 'FEHLER: ')+text+' -> '+
+              json.dumps({key:record[key] for key in ('actual','error') if key in record},ensure_ascii=False),flush=True)
+    report.update(passed=sum(item['passed'] for item in report['results']),total=len(report['results']))
+    print(f"Hilfeprüfung: {report['passed']}/{report['total']}. Kein Bild verändert.",flush=True)
+    return report
+
+
 def check_dialogue_engine(engine):
     report=dict(prompt_version=PROMPT_VERSION,model=engine.metadata,results=[])
     contexts={}

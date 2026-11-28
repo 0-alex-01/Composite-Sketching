@@ -44,7 +44,7 @@ def generation_options(max_tokens, eos, pad):
 
 
 class ColabInterpreter:
-    dialogue_protocol = 'face-dialogue-v3.1'
+    dialogue_protocol = 'face-dialogue-v3.2'
     def __init__(self, payload):
         self.payload = payload
         self.contract = contract_for(payload)

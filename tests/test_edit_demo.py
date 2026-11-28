@@ -196,7 +196,8 @@ class EditDemoTests(unittest.TestCase):
         contract_for(payload)
         self.assertNotEqual(frozen['prompt_version'], payload['prompt_version'])
         self.assertEqual(set(payload['schema']['properties']),set(frozen['schema']['properties'])|{'question','clarification'})
-        self.assertEqual(frozen['schema']['properties']['action'],payload['schema']['properties']['action'])
+        self.assertEqual(set(payload['schema']['properties']['action']['enum']),
+                         set(frozen['schema']['properties']['action']['enum'])|{'help.capabilities'})
         self.assertIn('Links/rechts meint immer die Bildansicht', payload['system_prompt'])
         self.assertNotEqual(frozen['system_prompt'], payload['system_prompt'])
         bundle, manifest = build_bundle()

@@ -8,14 +8,21 @@ einem Inferenzfehler. `noch etwas mehr` übernimmt die letzte erfolgreiche
 Anweisung als kleinen weiteren Schritt ohne erneuten LLM-Aufruf. Der Inspector
 kennzeichnet diese Herkunft. Details, Gründe, Grenzen und Prüfnachweise:
 [Dialogkorrektur vom 28. November](../llm_edit/DIALOG_FIX_2026-11-28.md).
-**Aktuell: Dialog v3.1.** Der echte v3-Lauf bestand 9/13 Fälle; zwei direkte
+**Neu: Hilfe zur Phantombildbearbeitung (Dialog v3.2).** „Was kann ich ändern?“
+oder „Welche Möglichkeiten habe ich bei der Nase?“ liefert Möglichkeiten und
+Beispiele aus dem vorhandenen Reglerkatalog. Der gleichnamige Button funktioniert
+auch ohne Bild oder Colab. Hilfe verändert weder das Bild noch einen offenen
+Wunsch. Details und Prüfgrenzen: [Hilfefunktion](../llm_edit/ASSISTANCE.md).
+
+Der echte v3-Lauf bestand 9/13 Fälle; zwei direkte
 Fehler blockierten zwei Folgetests. Die dabei sichtbare unerwünschte Übernahme
 von `do_sample=True` ist behoben. Die wirksame Greedy-Konfiguration wird pro
 Antwort geprüft und ausgegeben. Ein einzelnes Auge ohne Seite darf keine
 Bearbeitung beider Augen auslösen. Die tatsächlichen Nutzerprotokolle zeigten weitere
 semantische Fehler und eine wiederholte Achsenfrage. Die neue Übergabe verwendet
 echte Gesprächsrollen, konkrete Modellfragen und gesperrte bereits beantwortete
-Achsenfragen. Das Dienst-Notebook prüft jetzt 13 tatsächliche Modellantworten.
+Achsenfragen. Das Dienst-Notebook prüft 13 tatsächliche Dialogantworten und
+zusätzlich drei Fälle zur Unterscheidung von Hilfe und Bearbeitungsbitten.
 Eine neue Sprachqualität ist erst durch diesen Colab-Lauf nachgewiesen:
 [Ursachen und Prüfgrenzen](../llm_edit/DIALOG_QUALITY_2026-11-28.md).
 
@@ -241,7 +248,7 @@ laufenden Auftrag nicht; `Strg+C` im Server beendet nach laufenden Aufträgen.
 
 ## Tatsächlich geprüft
 
-**76 automatisierte Tests bestehen**, darunter 25 Dialogkerntests und 14
+**82 automatisierte Tests bestehen**, darunter sechs Hilfetests, 25 Dialogkerntests und 14
 Browser-/Diensttests. Die aktuellen Regressionen sind im oben verlinkten
 Korrekturbericht erklärt.
 Sie prüfen vollständigen HTTP-Upload → Textdienstvertrag → echte synthetische
@@ -276,13 +283,13 @@ sind bei einer explizit benannten Seite ausgeschlossen. Die neue Produktiv-
 Anfrage wurde mit dem vorhandenen Qwen-Tokenizer auf ungefähr 2.400 Tokens
 gemessen, innerhalb des 4.096-Token-Kontexts. Längere Dialoge werden begrenzt.
 
-**Echter v3-Modelllauf: 9/13. Für v3.1 fehlt die erneute GPU-Prüfung.**
+**Echter v3-Modelllauf: 9/13. Für v3.2 fehlt die erneute GPU-Prüfung.**
 Die korrigierten Generierungseinstellungen ändern die Versuchsbedingungen;
 das nächste Ergebnis muss im aktualisierten Notebook ermittelt werden.
 
 Tests / Notebook neu erzeugen:
 
 ```powershell
-.venv/Scripts/python.exe -m unittest tests.test_dialogue tests.test_browser_app tests.test_edit_demo tests.test_instruction_bridge tests.test_llm_edit tests.test_semantic_llm
+.venv/Scripts/python.exe -m unittest tests.test_assistance tests.test_dialogue tests.test_browser_app tests.test_edit_demo tests.test_instruction_bridge tests.test_llm_edit tests.test_semantic_llm
 .venv/Scripts/python.exe -m src.browser_app.prepare_colab
 ```

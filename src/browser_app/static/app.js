@@ -21,6 +21,7 @@ function message(text, error=false, progress='') {
 }
 function buttons() {
   $('text-apply').disabled=state.busy||!state.image||!state.connected||state.viewingPast;
+  $('help-capabilities').disabled=state.busy||state.viewingPast;
   $('show-current').hidden=!state.viewingPast;
   $('show-current').disabled=state.busy;
   $('upload').disabled=state.busy; $('recipe-upload').disabled=state.busy||!state.image;
@@ -137,6 +138,18 @@ async function runJob(kind,payload) {
 $('text-apply').onclick=async()=>{
   const text=$('prompt').value.trim();if(!text){message('Bitte einen Änderungswunsch eingeben.',true);return;}
   try{await runJob('text',{text});$('prompt').value='';$('prompt').focus();await refreshCatalog();}catch(error){message(error.message,true);}
+};
+$('help-capabilities').onclick=async()=>{
+  try{
+    if(state.image){await runJob('text',{text:'/help'});return;}
+    state.busy=true;buttons();
+    const help=await api('help');
+    const turns=state.dialogueStatus?.dialogue?.messages||[];
+    turns.push({role:'user',text:'Was kann ich ändern?'},{role:'assistant',text:help.message});
+    state.dialogueStatus={revision:0,can_undo:false,dialogue:{pending:[],last_edit:null,messages:turns.slice(-100)}};
+    renderDialogue();message('Bearbeitungsmöglichkeiten angezeigt. Du kannst jetzt ein Bild auswählen.');
+  }catch(error){message(error.message,true);}
+  finally{state.busy=false;buttons();}
 };
 for(const [id,kind] of [['undo','undo'],['reset-image','reset'],['cancel-question','cancel']])$(id).onclick=async()=>{
   try{await runJob(kind,{});}catch(error){message(error.message,true);}
@@ -255,7 +268,7 @@ function renderOutcome(){
   $('full-json').textContent=latest?json(latest):'Noch keine Bearbeitung.';
   $('llm-json').textContent=latest?.interpretation?json(latest.interpretation):details?.llm?json({raw:details.llm.raw,decision:details.llm.decision}):state.mode==='manual'?'Manuelle Bearbeitung ohne LLM.':'Noch keine Textanfrage.';
   const source=latest?.interpretation?.source||details?.llm?.resolution_source;
-  $('interpretation-origin').textContent=source==='dialogue_repeat'?'Fortsetzung der letzten erfolgreichen Änderung · kein erneuter LLM-Aufruf.':source==='llm'?'Vom LLM erzeugt; Entscheidung und Rohantwort stehen unten.':'';
+  $('interpretation-origin').textContent=source==='capability_help'?'Hilfe aus den verfügbaren Reglern · keine Bildänderung, kein LLM-Aufruf.':source==='dialogue_repeat'?'Fortsetzung der letzten erfolgreichen Änderung · kein erneuter LLM-Aufruf.':source==='llm'?'Vom LLM erzeugt; Entscheidung und Rohantwort stehen unten.':'';
   $('geometry-json').textContent=details?json(details.metrics):'Noch keine Geometriedaten.';
   $('geometry').innerHTML=details?`<p class="muted">Bewegungsfaktor: ${fmt(details.metrics.motion_scale)} · Außerhalb der Maske unverändert: ${details.metrics.outside_edit_mask_identical?'ja':'nein'}. Effektive Geometrie wird unten vollständig ausgegeben. Begrenzungen verändern Zielpunkte; daraus folgt kein einzelner neuer Reglerwert.</p>`:'';
   $('bridge').innerHTML=details?bridgeTable(outcome):'<p class="muted">Die angeforderten Werte und ihre Neutralstellungen erscheinen hier.</p>';

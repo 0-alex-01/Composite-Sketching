@@ -5,9 +5,10 @@ import re
 
 from .semantic import SEMANTIC_SCHEMA, decode_semantic as BASE_DECODE, messages_for
 
-PROMPT_VERSION = 'dialogue-v3.1-explicit-selection'
+PROMPT_VERSION = 'dialogue-v3.2-capabilities'
 QUESTIONS = ('none', 'side', 'axis', 'change', 'single_change', 'unsupported', 'metaphor')
 DIALOGUE_SCHEMA = copy.deepcopy(SEMANTIC_SCHEMA)
+DIALOGUE_SCHEMA['properties']['action']['enum'].append('help.capabilities')
 DIALOGUE_SCHEMA['properties']['question'] = {'type':'string', 'enum':list(QUESTIONS)}
 DIALOGUE_SCHEMA['required'].append('question')
 DIALOGUE_SCHEMA['properties']['clarification'] = {'anyOf':[{'type':'string','minLength':1,'maxLength':240},{'type':'null'}]}
@@ -140,6 +141,10 @@ def decode_dialogue(content):
                 raise ValueError('Eine konkrete Rückfrage fehlt.')
         elif clarification is not None:
             raise ValueError('Eine Bearbeitung darf keine Rückfrage enthalten.')
+    if action=='help.capabilities':
+        if set(data)!=fields|{'clarification'} or data['intensity']!='small' or data['selection']!='all':
+            raise ValueError('Widersprüchliche Hilfeantwort.')
+        return dict(status='help',instruction=None,reason='capabilities')
     return BASE_DECODE(json.dumps({k:data[k] for k in ('action','intensity','selection')}))
 
 
@@ -205,7 +210,7 @@ def schema_for_request(request):
     side=side_hint(request) if paired else None
     number=paired_number(request) if paired else None
     actions=[action for action in DIALOGUE_SCHEMA['properties']['action']['enum']
-        if not action.startswith(('noop.','clarify.')) and (not regions or action.split('.')[0] in regions)]
+        if not action.startswith(('noop.','clarify.','help.')) and (not regions or action.split('.')[0] in regions)]
     def variant(actions,questions,intensities,selections):
         schema=json.loads(json.dumps(DIALOGUE_SCHEMA))
         for key,values in dict(action=actions,question=questions,intensity=intensities,selection=selections).items():
@@ -230,6 +235,7 @@ def schema_for_request(request):
     for action,question in (('clarify.multiple_changes','single_change'),('clarify.unsupported','unsupported'),
                             ('clarify.metaphor','metaphor'),('noop.no_change','none')):
         branches.append(variant([action],[question],['small'],['all']))
+    branches.append(variant(['help.capabilities'],['none'],['small'],['all']))
     return {'anyOf':branches}
 
 
@@ -255,6 +261,13 @@ hier die gewünschte Zielgestalt, nicht eine Bitte, Vergangenes zu analysieren.
 Gib genau fünf JSON-Felder aus: action, intensity, selection, question, clarification.
 action ist region.operation.increase/decrease aus dem Katalog oder eine no-edit-Aktion.
 Bei einer eindeutigen unterstützten Änderung: question=none, clarification=null.
+Fragen nach Möglichkeiten, Beispielen oder Bedienung der Gesichts-/Phantombild-
+Bearbeitung -> action=help.capabilities, intensity=small, selection=all,
+question=none, clarification=null. Auch Fragen zu einem einzelnen Bereich sind Hilfe.
+Beispiel: „Was kann ich ändern?“ oder „Welche Möglichkeiten habe ich bei der Nase?“.
+Die Anwendung erstellt dazu eine Antwort aus ihren tatsächlich verfügbaren Reglern.
+Eine Bitte mit konkreter Änderung wie „Kannst du die Nase schmaler machen?“ ist
+dagegen eine Bearbeitung. Hilfe darf nie eine Änderung oder einen Beispielsatz ausführen.
 Bei einer Rückfrage: intensity=small, selection=all und clarification enthält eine
 kurze konkrete deutsche Frage, die sich auf den fehlenden Aspekt bezieht.
 Frage nicht pauschal erneut nach Merkmal und Änderung, wenn diese bekannt sind.
@@ -375,6 +388,8 @@ class DialogueState:
             # Keep the original wish; repeated questions must not evict its
             # target/direction/intensity when the bounded tail grows.
             self.pending=self.pending[:1]+self.pending[-3:] if len(self.pending)>4 else self.pending
+        elif decision['status']=='help':
+            response=message
         else:
             self.pending=[]
             response=message or 'Ich habe nichts verändert.'

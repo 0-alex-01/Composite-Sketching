@@ -49,7 +49,7 @@ class DialogueTests(unittest.TestCase):
         self.assertIs(current.model,previous.model)
         self.assertIs(current.tokenizer_data,previous.tokenizer_data)
         self.assertTrue(hasattr(current.contract,'schema_for_request'))
-        self.assertEqual(current.dialogue_protocol,'face-dialogue-v3.1')
+        self.assertEqual(current.dialogue_protocol,'face-dialogue-v3.2')
 
     def test_explicit_sides_constrain_the_grammar_not_the_decision_after_generation(self):
         for text,expected in [('Das rechte Auge leicht größer','image-right'),

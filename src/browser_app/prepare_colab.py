@@ -36,6 +36,15 @@ def build_notebook():
         "if dialogue_check['passed'] != dialogue_check['total']:\n"
         "    print('Nicht alle Sprachtests bestanden. Bitte diese Abweichungen vor dem manuellen Bildtest prüfen.')\n")
 
+    add('markdown','## Hilfe von Bearbeitungswünschen unterscheiden\n\n'
+        'Drei zusätzliche echte Modellanfragen prüfen allgemeine Hilfe, Hilfe zur Nase und '
+        'eine konkrete Bitte um eine Änderung. Die bisherigen 13 Fälle bleiben unverändert. '
+        'Keine Bilder werden bearbeitet. Details bleiben unter `assistance_check` im Arbeitsspeicher.')
+    add('code','from src.llm_edit.dialogue_check import check_assistance_engine\n'
+        'assistance_check = check_assistance_engine(engine)\n'
+        "if assistance_check['passed'] != assistance_check['total']:\n"
+        "    print('Nicht alle Hilfefragen korrekt erkannt. Bitte FEHLER-Zeilen prüfen.')\n")
+
     add('markdown','## Textdienst starten\n\n'
         'Der bestehende Interpreter wird wiederverwendet. Es wird kein zweites Modell geladen. '
         'Parallele Inferenz wird abgelehnt. Jede Anfrage benötigt den Verbindungscode. '

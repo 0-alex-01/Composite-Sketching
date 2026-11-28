@@ -12,6 +12,7 @@ import webbrowser
 from PIL import Image
 
 from src.edit_demo.diagnostics import diagnostic_archive
+from src.llm_edit.assistance import capabilities_text
 from .remote import RemoteInterpreter
 from .workbench import Workbench
 
@@ -65,6 +66,8 @@ def create_server(workbench, port=8765):
                     from src.landmarks.model import MODEL_PATH
                     return self.send(200,dict(connected=bool(workbench.engine.metadata),
                         model=workbench.engine.metadata, landmark_model_present=MODEL_PATH.is_file()))
+                if path == '/api/help':
+                    return self.send(200,dict(status='help',message=capabilities_text()))
                 if len(parts)==3 and parts[:2]==['api','jobs']:
                     return self.send(200,workbench.state(parts[2]))
                 if len(parts)==4 and parts[:2]==['api','images']:
