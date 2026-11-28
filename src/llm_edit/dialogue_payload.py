@@ -19,7 +19,7 @@ def build_dialogue_payload(available_regions=None):
         'QUESTION_MESSAGES='+repr(dialogue.QUESTION_MESSAGES),
         'REGION_PATTERNS='+repr(dialogue.REGION_PATTERNS),
         *(inspect.getsource(function) for function in (dialogue.mentioned_regions,dialogue.request_context,
-            dialogue.request_regions,dialogue.prompt_for_request,dialogue.axis_hint,dialogue.messages_for_request,dialogue.decode_dialogue,dialogue.side_hint,
+            dialogue.request_regions,dialogue.prompt_for_request,dialogue.axis_hint,dialogue.messages_for_request,dialogue.decode_dialogue,dialogue.side_hint,dialogue.paired_number,
             dialogue.schema_for_request,dialogue.validate_for_request)), 'decode_semantic=decode_dialogue'))
     payload['integrity']={key:digest(value if isinstance(value,str) else json.dumps(value,sort_keys=True))
         for key,value in payload.items() if key not in ('integrity','runtime_sha256')}

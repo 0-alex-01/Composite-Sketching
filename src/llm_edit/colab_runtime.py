@@ -32,8 +32,19 @@ def contract_for(payload):
     return contract
 
 
+def generation_options(max_tokens, eos, pad):
+    """Explicit kwargs override model defaults, including library-default False.
+
+    Transformers 4.57 can replace False in a GenerationConfig with a model's
+    True. Passing the policy directly and disabling default merging avoids it.
+    """
+    return dict(use_model_defaults=False,do_sample=False,num_beams=1,
+                temperature=1.,top_p=1.,top_k=None,max_new_tokens=max_tokens,
+                repetition_penalty=1.,use_cache=True,eos_token_id=eos,pad_token_id=pad)
+
+
 class ColabInterpreter:
-    dialogue_protocol = 'face-dialogue-v3'
+    dialogue_protocol = 'face-dialogue-v3.1'
     def __init__(self, payload):
         self.payload = payload
         self.contract = contract_for(payload)
@@ -93,7 +104,9 @@ class ColabInterpreter:
                       for name in ('transformers', 'accelerate', 'bitsandbytes',
                                    'lm-format-enforcer', 'huggingface-hub', 'tokenizers')},
             prompt_version=self.payload['prompt_version'],
-            settings=dict(n_ctx=4096, do_sample=False, seed=42,
+            generation_policy='explicit-greedy-v1',
+            settings=dict(n_ctx=4096, do_sample=False, use_model_defaults=False,num_beams=1,
+                          temperature=1.,top_p=1.,top_k=None,seed=42,
                           max_tokens=256 if hasattr(self.contract,'messages_for_request') else 128,
                           repeat_penalty=1., enable_thinking=False),
             chat_template_sha256=digest(self.tokenizer.chat_template))
@@ -102,7 +115,6 @@ class ColabInterpreter:
 
     def interpret(self, text):
         import torch
-        from transformers import GenerationConfig
         from lmformatenforcer import JsonSchemaParser
         from lmformatenforcer.integrations.transformers import build_transformers_prefix_allowed_tokens_fn
         if self.model is None:
@@ -128,18 +140,26 @@ class ColabInterpreter:
         schema = self.contract.schema_for_request(text) if hasattr(self.contract, 'schema_for_request') else self.payload['schema']
         prefix = build_transformers_prefix_allowed_tokens_fn(self.tokenizer_data, JsonSchemaParser(schema))
         eos = self.model.generation_config.eos_token_id
-        config = GenerationConfig(do_sample=False, max_new_tokens=max_tokens,
-            repetition_penalty=1., use_cache=True, eos_token_id=eos,
-            pad_token_id=self.tokenizer.pad_token_id or self.tokenizer.eos_token_id)
+        options=generation_options(max_tokens,eos,
+            self.tokenizer.pad_token_id if self.tokenizer.pad_token_id is not None else self.tokenizer.eos_token_id)
+        # Resolve with the installed Transformers implementation and log the
+        # effective settings, rather than trusting a descriptive metadata label.
+        effective,_=self.model._prepare_generation_config(None,**options)
+        mode=effective.get_generation_mode().value
+        if effective.do_sample or effective.num_beams!=1 or mode!='greedy_search':
+            raise RuntimeError('Die Laufzeit hat den vorgeschriebenen Greedy-Modus nicht übernommen.')
         torch.cuda.synchronize()
         start = time.perf_counter()
         with torch.inference_mode():
-            generated = self.model.generate(**inputs, generation_config=config,
+            generated = self.model.generate(**inputs, **options,
                                             prefix_allowed_tokens_fn=prefix)
         torch.cuda.synchronize()
         ids = generated[0, length:].tolist()
         raw = self.tokenizer.decode(ids, skip_special_tokens=True)
         details = dict(raw=raw, input_tokens=length, output_tokens=len(ids),
+                       generation_settings=dict(mode=mode,do_sample=effective.do_sample,num_beams=effective.num_beams,
+                           temperature=effective.temperature,top_p=effective.top_p,top_k=effective.top_k,
+                           max_new_tokens=effective.max_new_tokens,use_model_defaults=False),
                        prompt_version=self.payload['prompt_version'],message_roles=[message['role'] for message in messages],
                        system_prompt_sha256=digest(messages[0]['content']),
                        generation_seconds=round(time.perf_counter()-start, 3))
@@ -164,8 +184,10 @@ def reuse_loaded_interpreter(existing, payload):
             raise ValueError('Geladene Laufzeit ist unvollständig: '+attribute)
         setattr(engine,attribute,getattr(existing,attribute))
     engine.metadata=dict(engine.metadata,prompt_version=payload['prompt_version'])
+    engine.metadata['generation_policy']='explicit-greedy-v1'
     if 'settings' in engine.metadata:
         engine.metadata['settings']=dict(engine.metadata['settings'],
+            do_sample=False,use_model_defaults=False,num_beams=1,temperature=1.,top_p=1.,top_k=None,
             max_tokens=256 if hasattr(engine.contract,'messages_for_request') else 128)
     return engine
 

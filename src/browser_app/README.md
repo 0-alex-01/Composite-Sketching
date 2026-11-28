@@ -8,7 +8,11 @@ einem Inferenzfehler. `noch etwas mehr` übernimmt die letzte erfolgreiche
 Anweisung als kleinen weiteren Schritt ohne erneuten LLM-Aufruf. Der Inspector
 kennzeichnet diese Herkunft. Details, Gründe, Grenzen und Prüfnachweise:
 [Dialogkorrektur vom 28. November](../llm_edit/DIALOG_FIX_2026-11-28.md).
-**Aktuell: Dialog v3.** Die tatsächlichen Nutzerprotokolle zeigten weitere
+**Aktuell: Dialog v3.1.** Der echte v3-Lauf bestand 9/13 Fälle; zwei direkte
+Fehler blockierten zwei Folgetests. Die dabei sichtbare unerwünschte Übernahme
+von `do_sample=True` ist behoben. Die wirksame Greedy-Konfiguration wird pro
+Antwort geprüft und ausgegeben. Ein einzelnes Auge ohne Seite darf keine
+Bearbeitung beider Augen auslösen. Die tatsächlichen Nutzerprotokolle zeigten weitere
 semantische Fehler und eine wiederholte Achsenfrage. Die neue Übergabe verwendet
 echte Gesprächsrollen, konkrete Modellfragen und gesperrte bereits beantwortete
 Achsenfragen. Das Dienst-Notebook prüft jetzt 13 tatsächliche Modellantworten.
@@ -237,7 +241,7 @@ laufenden Auftrag nicht; `Strg+C` im Server beendet nach laufenden Aufträgen.
 
 ## Tatsächlich geprüft
 
-**73 automatisierte Tests bestehen**, darunter 22 Dialogkerntests und 15
+**76 automatisierte Tests bestehen**, darunter 25 Dialogkerntests und 14
 Browser-/Diensttests. Die aktuellen Regressionen sind im oben verlinkten
 Korrekturbericht erklärt.
 Sie prüfen vollständigen HTTP-Upload → Textdienstvertrag → echte synthetische
@@ -272,10 +276,9 @@ sind bei einer explizit benannten Seite ausgeschlossen. Die neue Produktiv-
 Anfrage wurde mit dem vorhandenen Qwen-Tokenizer auf ungefähr 2.400 Tokens
 gemessen, innerhalb des 4.096-Token-Kontexts. Längere Dialoge werden begrenzt.
 
-**Diese Promptkorrektur ist noch nicht mit dem echten Colab-Modell geprüft.**
-Die vorhandenen Nutzerprotokolle belegen Antworten des vorherigen Modells über
-den Dienst. Die neue Prüfung erfolgt im aktualisierten Notebook und darf
-nicht aus den kontrollierten Browserantworten abgeleitet werden.
+**Echter v3-Modelllauf: 9/13. Für v3.1 fehlt die erneute GPU-Prüfung.**
+Die korrigierten Generierungseinstellungen ändern die Versuchsbedingungen;
+das nächste Ergebnis muss im aktualisierten Notebook ermittelt werden.
 
 Tests / Notebook neu erzeugen:
 

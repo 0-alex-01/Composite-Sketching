@@ -49,7 +49,7 @@ class DialogueTests(unittest.TestCase):
         self.assertIs(current.model,previous.model)
         self.assertIs(current.tokenizer_data,previous.tokenizer_data)
         self.assertTrue(hasattr(current.contract,'schema_for_request'))
-        self.assertEqual(current.dialogue_protocol,'face-dialogue-v3')
+        self.assertEqual(current.dialogue_protocol,'face-dialogue-v3.1')
 
     def test_explicit_sides_constrain_the_grammar_not_the_decision_after_generation(self):
         for text,expected in [('Das rechte Auge leicht größer','image-right'),
@@ -74,6 +74,31 @@ class DialogueTests(unittest.TestCase):
         self.assertEqual(context['request'],'bildrechts')
         context['pending'][-1]['question']='axis'
         self.assertIsNone(side_hint(json.dumps(context)))
+
+    def test_singular_without_side_never_edits_both_or_guesses_one_side(self):
+        for text,action in (('Das Auge deutlich größer','eyes.size.increase'),
+                            ('Ein Ohr kleiner','ears.size.decrease'),
+                            ('Die Augenbraue höher','eyebrows.shift_y.decrease')):
+            for selection in ('all','image-left','image-right'):
+                with self.assertRaises(ValueError):
+                    validate_for_request(text,reply(action,selection=selection)[1]['raw'])
+            valid=reply('clarify.ambiguous_side',question='side')
+            self.assertEqual(validate_for_request(text,valid[1]['raw']),valid[0])
+
+    def test_plural_and_explicit_side_keep_the_intended_selection(self):
+        for text,selection in (('Die Augen größer','all'),('Beide Augen größer','all'),
+                               ('Rechtes und linkes Auge größer','all'),('Das rechte Auge größer','image-right')):
+            valid=reply('eyes.size.increase',selection=selection)
+            self.assertEqual(validate_for_request(text,valid[1]['raw']),valid[0])
+        with self.assertRaises(ValueError):
+            validate_for_request('Die Augen größer',reply('eyes.size.increase',selection='image-left')[1]['raw'])
+
+    def test_half_lip_opening_cannot_be_mislabelled_as_axis_question(self):
+        text='Die rechte Unterlippenhälfte war etwas mehr offen'
+        with self.assertRaises(ValueError):
+            validate_for_request(text,reply('clarify.ambiguous',question='axis')[1]['raw'])
+        valid=reply('clarify.unsupported',question='unsupported')
+        self.assertEqual(validate_for_request(text,valid[1]['raw']),valid[0])
 
     def test_frozen_contract_and_dialogue_contract_are_separate(self):
         from src.llm_edit.prepare_colab import build_payload

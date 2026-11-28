@@ -1,5 +1,69 @@
 # Sprachverständnis und beantwortete Rückfragen
 
+Aktuell: `dialogue-v3.1-explicit-selection`, Laufzeitprotokoll `face-dialogue-v3.1`.
+
+## Echter GPU-Lauf von v3 und nachfolgender Fix
+
+Der Nutzer hat einen echten Qwen3-14B-Lauf mit **9/13 bestandenen Fällen**
+bereitgestellt. Unterlippendicke, höhere Position des rechten Auges,
+Nasenrücken-/Nasenflügelbreite sowie die Antwort „Vertikal“ wurden richtig
+übersetzt. Es gab zwei direkte Fehler:
+
+- „Das Auge deutlich größer“ wurde als `eyes.size.increase / all` interpretiert.
+  Ein einzelnes Auge ohne Seite darf nicht beide Augen bearbeiten.
+- Die separat offenere rechte Unterlippenhälfte führte erneut zu `question=axis`
+  statt einer Nichtunterstützt-Meldung.
+
+„Bildrechts“ und der folgende Themenwechsel zur Oberlippe konnten mangels
+vorheriger tatsächlicher Seitenrückfrage nicht getestet werden. Das sind zwei
+blockierte Folgetests, keine zwei zusätzlichen direkten Modellfehler. Tatsächlich
+wurden elf Inferenzaufrufe ausgeführt: neun bestanden, zwei falsch.
+Die Zusammenfassung weist diese Kategorien jetzt getrennt aus, ohne blockierte
+Fälle als bestanden zu zählen oder künstlichen Modellkontext einzusetzen.
+
+Der Lauf enthielt außerdem eine wichtige Warnung: Transformers übernahm die
+Modellvorgabe `do_sample=True` trotz des von uns erstellten
+`GenerationConfig(do_sample=False)`. Das ist in der verwendeten Version möglich,
+weil Werte, die dem allgemeinen Bibliotheksstandard entsprechen, mit
+modellspezifischen Vorgaben aufgefüllt werden. Danach angewandte direkte
+Generierungsargumente haben Vorrang. Der
+[offizielle Quellcode von Transformers 4.57.1](https://github.com/huggingface/transformers/blob/v4.57.1/src/transformers/generation/utils.py#L1629-L1674)
+zeigt diese Reihenfolge. Unser bisheriger Aufruf übergab kein direktes
+`do_sample`-Argument und konnte so ungewollt Sampling aktivieren.
+
+**v3.1 behebt diese Konfigurationslücke:** Direkte Generierungsargumente legen
+`do_sample=False`, `num_beams=1` und neutrale Samplingparameter fest;
+`use_model_defaults=False` unterbindet zusätzlich das Auffüllen einer eigenen
+Konfiguration. Vor jeder Inferenz löst die installierte Transformers-Laufzeit
+die effektive Konfiguration auf. Abweichendes Sampling wird abgewiesen. Die
+tatsächlichen Einstellungen stehen pro Antwort unter `generation_settings`
+und werden im Modelltest ausgegeben. Greedy bedeutet keine Zufallsauswahl der
+Ausgabetokens; es ist keine Zusicherung identischer Ergebnisse über verschiedene
+GPU-/Bibliotheksversionen hinweg.
+
+Die Konfigurationsauflösung wurde lokal mit dem tatsächlichen Resolver der
+installierten Version 4.57.6 ohne Modellgewichte ausgeführt: Alter Aufruf wird zu
+Sampling mit Temperatur 0,6, neuer Aufruf zu `greedy_search`. Die betreffende
+Merge-Logik wurde zusätzlich im offiziellen 4.57.1-Quellcode geprüft. Die
+historischen GPU-Berichte bleiben unverändert; ihre beschreibenden
+`do_sample=False`-Metadaten reichen rückblickend nicht als Nachweis wirksamen
+Greedy-Decodings.
+
+Weitere gezielte Absicherungen in v3.1:
+
+- Ein explizit einzelnes Auge/Ohr/eine Braue ohne Seite hat keine zulässige
+  Bearbeitungsvariante. Ein Plural erlaubt dagegen nur `all`; ausdrücklich
+  genannte Seiten bleiben auswählbar. Die Grammatik entscheidet damit nicht,
+  welcher Regler oder welche Intensität zum Wunsch passt.
+- Eine bereits benannte Öffnung ist keine ungeklärte Breite-/Dicke-Achse. Die
+  beobachtete falsche Achsenfrage ist dafür ausgeschlossen. Der Prompt erklärt
+  ausdrücklich die fehlende Öffnungsoperation der isolierten Unterlippe und
+  enthält den gemeldeten Fall als Nichtunterstützt-Beispiel. Eine andere falsche
+  semantische Zuordnung kann erst der nächste echte Modelllauf ausschließen.
+
+Der 9/13-Lauf belegt den Stand vor diesen Änderungen. **Für v3.1 liegt noch kein
+neuer GPU-Lauf vor.** Ein höheres Ergebnis wird nicht aus lokalen Tests abgeleitet.
+
 ## Nachgewiesener Stand
 
 Die Nutzerprotokolle vom 28. November, 11:48–11:52 UTC, enthalten auch mit
@@ -34,7 +98,7 @@ einschließlich vergangener `question=axis`-Einträge. Der neue Code stellt echt
 Gesprächsrollen bereit. Dass diese Änderung allein die Modellqualität verbessert,
 ist eine Hypothese und muss am echten Modell geprüft werden.
 
-## Umsetzung: `dialogue-v3-conversation`
+## Gemeinsame Grundlage: Dialog v3
 
 - **Echte Unterhaltung:** Der GPU-Interpreter erhält Systemregeln, ursprünglichen
   Nutzerwunsch, tatsächlich gestellte Assistentenfrage und die neue Antwort als
@@ -90,13 +154,13 @@ falscher Ersetzung, die beim Verkleinern der ganzen Nase vermieden werden soll.
 
 ## Prüfung und Iteration
 
-73 technische Tests bestehen. Sie prüfen Nachrichtenrollen, Achsensperre, konkrete
+76 technische Tests bestehen. Sie prüfen Nachrichtenrollen, Achsensperre, konkrete
 Fragenanzeige, erhaltenen Kontext, Exporte, Modellwiederverwendung und echtes
 iteratives Warping. Der tatsächliche `lm-format-enforcer`-Parser wurde mit dem
 neuen Schema ausgeführt: Unterlippendicke und eine vertikale Antwort erlauben
 eine Bearbeitung, aber keine erneute Achsenfrage. Der eingefrorene Vertrag
 funktioniert mit den gleichen Helfern. Eine kurze Achsenunterhaltung benötigt
-mit dem vorhandenen Qwen3-14B-Tokenizer rund 1.534 Eingabetokens und passt in
+mit dem vorhandenen Qwen3-14B-Tokenizer in v3 rund 1.534 Eingabetokens und passt in
 den unveränderten 4.096-Token-Kontext. Rückfragen dürfen bis zu 256 Ausgabetokens
 nutzen; der eingefrorene `semantic-v1`-Vergleich bleibt unverändert.
 
@@ -107,7 +171,7 @@ pixelgleiche manuelle Wiederholung am richtigen Schrittbild. Er hatte keine
 JavaScript-Fehler. Die LLM-Antworten dieses Browserlaufs waren kontrolliert
 ersetzt; daraus folgt ausdrücklich keine Aussage zum neuen Sprachverständnis.
 
-Das neue Dienst-Notebook prüft **13 echte Modellantworten**, einschließlich der
+Das neue Dienst-Notebook prüft **13 Fälle mit echten Modellantworten**, einschließlich der
 gemeldeten Formulierungen und der Antworten „Vertikal“ und „Bildrechts“ mit dem
 tatsächlich vorher erzeugten Kontext. Es vergleicht semantische Sollwerte,
 verlangt bei Mehrdeutigkeit einen konkreten Formaspekt in der Frage und protokolliert
@@ -116,10 +180,9 @@ Folgekontexte und Laufzeitfehler zählen nicht als Erfolg. Die Fälle sind
 Regressionen, zum Teil auch Promptbeispiele, kein unabhängiger allgemeiner
 Sprachbenchmark. Weitere freie manuelle Formulierungen bleiben erforderlich.
 
-**Noch kein neuer Live-Erfolgsnachweis:** Aus dieser lokalen Umgebung lässt
-sich der neue Interpreter nicht in den bereits laufenden Colab-Prozess
-einspielen. Die Auswertung des 13-Fälle-Laufs muss in Colab erfolgen. Bis deren
-Ausgabe vorliegt, ist die Qualität des überarbeiteten Prompts nicht bestätigt.
+**Prüfgrenze:** Der bereitgestellte echte Lauf bestätigt 9/13 für v3. Die
+Auswertung nach dem v3.1-Fix muss erneut in Colab erfolgen. Die lokalen
+Grammatik-/Konfigurationstests ersetzen diese Prüfung nicht.
 
 Damit die Iteration nicht jedes Mal die Gewichte neu laden muss, kann das
 aktualisierte Notebook veraltete Module aus einem bekannten früheren

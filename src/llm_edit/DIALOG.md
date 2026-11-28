@@ -4,8 +4,8 @@ Stand: 28. November 2026. Dialogkern im Branch `llm`, Browserintegration im Bran
 
 Die aktuelle Korrektur des Sprachverständnisses und wiederholter Rückfragen steht
 in [DIALOG_QUALITY_2026-11-28.md](DIALOG_QUALITY_2026-11-28.md).
-Der Produktivvertrag heißt `dialogue-v3-conversation`, das Laufzeitprotokoll
-`face-dialogue-v3`. Der vorherige Fix ist historisch unter
+Der Produktivvertrag heißt `dialogue-v3.1-explicit-selection`, das Laufzeitprotokoll
+`face-dialogue-v3.1`. Der vorherige Fix ist historisch unter
 [DIALOG_FIX_2026-11-28.md](DIALOG_FIX_2026-11-28.md) dokumentiert.
 
 ## Ursache des bisherigen Verhaltens

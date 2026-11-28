@@ -13,6 +13,7 @@ def check_dialogue_engine(engine):
         record=dict(text=text,expected=list(expected),passed=False)
         try:
             if state is None:
+                record['blocked']=True
                 raise ValueError('Vorherige tatsächliche Modell-Rückfrage fehlte; Folgetest nicht ausführbar.')
             request=state.request(text)
             decision,details=engine.interpret(request)
@@ -54,6 +55,13 @@ def check_dialogue_engine(engine):
     check('Die rechte Unterlippenhälfte war etwas mehr offen',('clarify.unsupported','small','all','unsupported'))
     report['passed']=sum(item['passed'] for item in report['results'])
     report['total']=len(report['results'])
+    report['blocked']=sum(bool(item.get('blocked')) for item in report['results'])
+    report['executed']=report['total']-report['blocked']
+    report['failed']=report['executed']-report['passed']
     report['complete']=True
     print(f"Dialogprüfung: {report['passed']}/{report['total']}. Kein Bild verändert.",flush=True)
+    print(f"Ausgeführt: {report['executed']}; davon fehlgeschlagen: {report['failed']}; durch fehlenden Kontext blockiert: {report['blocked']}.",flush=True)
+    settings=next((item.get('details',{}).get('generation_settings') for item in report['results']
+                   if item.get('details',{}).get('generation_settings')),None)
+    if settings:print('Wirksame Generierung:',json.dumps(settings,ensure_ascii=False),flush=True)
     return report

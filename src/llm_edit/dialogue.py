@@ -5,7 +5,7 @@ import re
 
 from .semantic import SEMANTIC_SCHEMA, decode_semantic as BASE_DECODE, messages_for
 
-PROMPT_VERSION = 'dialogue-v3-conversation'
+PROMPT_VERSION = 'dialogue-v3.1-explicit-selection'
 QUESTIONS = ('none', 'side', 'axis', 'change', 'single_change', 'unsupported', 'metaphor')
 DIALOGUE_SCHEMA = copy.deepcopy(SEMANTIC_SCHEMA)
 DIALOGUE_SCHEMA['properties']['question'] = {'type':'string', 'enum':list(QUESTIONS)}
@@ -87,8 +87,12 @@ def axis_hint(request):
     context=request_context(request)
     texts=[str(turn.get('text','')) for turn in context.get('pending') or []]+[str(context.get('request',''))]
     for text in reversed(texts):
-        vertical=bool(re.search(r'\b(?:vertikal\w*|senkrecht\w*|dick\w*|dünn\w*)\b',text,re.IGNORECASE))
-        horizontal=bool(re.search(r'\b(?:horizontal\w*|waagerecht\w*|breit\w*)\b',text,re.IGNORECASE))
+        vertical=bool(re.search(r'\b(?:vertikal\w*|senkrecht\w*)\b',text,re.IGNORECASE))
+        horizontal=bool(re.search(r'\b(?:horizontal\w*|waagerecht\w*)\b',text,re.IGNORECASE))
+        if vertical or horizontal:return None if vertical and horizontal else 'vertical' if vertical else 'horizontal'
+    for text in reversed(texts):
+        vertical=bool(re.search(r'\b(?:dick\w*|dünn\w*|offen\w*|öffn\w*|öffnung\w*)\b',text,re.IGNORECASE))
+        horizontal=bool(re.search(r'\bbreit\w*\b',text,re.IGNORECASE))
         if vertical or horizontal:return None if vertical and horizontal else 'vertical' if vertical else 'horizontal'
     return None
 
@@ -102,6 +106,9 @@ def messages_for_request(prompt,request):
         prompt+='\nLetzte erfolgreiche Änderung als Bezug für Fortsetzungen (nicht erneut abspielen): '+json.dumps(last,ensure_ascii=False)
     axis=axis_hint(request)
     if axis:prompt+='\nDie Achse ist bereits geklärt: '+axis+'. Keine erneute Achsenfrage.'
+    number=paired_number(request)
+    if number=='single' and not side_hint(request):
+        prompt+='\nEs ist ein einzelnes paariges Merkmal gemeint. Die Bildseite fehlt. Keine Bearbeitung beider Seiten; frage gezielt nach der Seite.'
     messages=[dict(role='system',content=prompt)]
     for turn in pending:
         messages.append(dict(role='user',content=str(turn['text'])))
@@ -170,10 +177,33 @@ def side_hint(request):
     return next(iter(hints)) if len(hints)==1 else None
 
 
+def paired_number(request):
+    """Ground grammatical singular/plural only, not an operation or direction."""
+    context=request_context(request)
+    texts=[str(turn.get('text','')) for turn in context.get('pending') or []]+[str(context.get('request',''))]
+    regions=request_regions(request)
+    patterns={
+        'eyes':(r'\b(?:auge|auges|iris|pupille|oberlid|unterlid)\b',r'\b(?:augen|iriden|pupillen|oberlider|unterlider)\b'),
+        'eyebrows':(r'\b(?:augenbraue|braue)\b',r'\b(?:augenbrauen|brauen)\b'),
+        'ears':(r'\b(?:ohr|ohres|ohrs)\b',r'\bohren\b'),
+    }
+    for text in reversed(texts):
+        for region,(singular,plural) in patterns.items():
+            if region not in regions:continue
+            if re.search(plural,text,re.IGNORECASE):return 'plural'
+            if re.search(singular,text,re.IGNORECASE):
+                if re.search(r'\b(?:beide|beiden|alle)\b',text,re.IGNORECASE):return 'plural'
+                if (re.search(r'\blink\w*\b',text,re.IGNORECASE) and re.search(r'\brecht\w*\b',text,re.IGNORECASE)
+                        and re.search(r'\b(?:und|sowie)\b',text,re.IGNORECASE)):return 'plural'
+                return 'single'
+    return None
+
+
 def schema_for_request(request):
     regions=request_regions(request)
     paired=not regions or any(region in ('eyes','eyebrows','ears') for region in regions)
     side=side_hint(request) if paired else None
+    number=paired_number(request) if paired else None
     actions=[action for action in DIALOGUE_SCHEMA['properties']['action']['enum']
         if not action.startswith(('noop.','clarify.')) and (not regions or action.split('.')[0] in regions)]
     def variant(actions,questions,intensities,selections):
@@ -186,9 +216,9 @@ def schema_for_request(request):
     branches=[]
     for paired_actions in (True,False):
         group=[action for action in actions if (action.split('.')[0] in ('eyes','eyebrows','ears'))==paired_actions]
-        if group:
+        if group and not (paired_actions and number=='single' and not side):
             branches.append(variant(group,['none'],['small','medium','strong'],
-                ([side] if side else ['all','image-left','image-right']) if paired_actions else ['all']))
+                ([side] if side else ['all'] if number=='plural' else ['all','image-left','image-right']) if paired_actions else ['all']))
     # Each no-edit action has its own consistent fields. No enum combinations
     # can synthesize action=ambiguous with question=side anymore.
     questions=['change']
@@ -250,6 +280,8 @@ Ein einzelnes Auge/Ohr/eine Braue ohne Seite -> clarify.ambiguous_side, question
 Nur Augen, Brauen und Ohren können selection=image-left/image-right verwenden.
 Andere Bereiche haben selection=all, gegebenenfalls seitenspezifische Operationen.
 Eine Unterlippenhälfte separat öffnen ist nicht unterstützt.
+Das ist keine Frage nach Breite oder Dicke, sondern eine fehlende Operation.
+Die isolierte Unterlippe hat nur Dicken-/Fülleregler, keinen Öffnungsregler.
 
 Die Katalogbezeichnungen erklären die Operationen. Wähle den genau benannten
 Unterbereich. Nasenrückenbreite ist bridge_width; Nasenflügelbreite ist alar_width.
@@ -268,6 +300,8 @@ Jede Änderung bezieht sich auf das aktuelle Bild. Frühere erfolgreiche Schritt
 nicht als Stapel wiederholen. Bei einer Fortsetzung nur den neuen Schritt ausführen.
 
 Beispiele:
+„Das Auge deutlich größer“ -> {"action":"clarify.ambiguous_side","intensity":"small","selection":"all","question":"side","clarification":"Welches Auge meinst du: bildlinks oder bildrechts?"}
+„Die rechte Unterlippenhälfte war etwas mehr offen“ -> {"action":"clarify.unsupported","intensity":"small","selection":"all","question":"unsupported","clarification":"Eine Unterlippenhälfte separat zu öffnen wird noch nicht unterstützt. Möchtest du stattdessen ihre Dicke ändern?"}
 „Das rechte Auge war höher“ -> {"action":"eyes.shift_y.decrease","intensity":"small","selection":"image-right","question":"none","clarification":null}
 „Die Unterlippe ist deutlich dicker“ -> {"action":"lower_lip.lower_thickness.increase","intensity":"strong","selection":"all","question":"none","clarification":null}
 „Der Nasenrücken ist schmaler“ -> {"action":"nose.bridge_width.decrease","intensity":"small","selection":"all","question":"none","clarification":null}
