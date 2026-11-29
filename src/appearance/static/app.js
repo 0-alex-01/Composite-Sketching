@@ -1,35 +1,58 @@
 'use strict';
 const $=id=>document.getElementById(id);
-const state={image:null,revision:0,busy:false,base:null,run:null,maskMeta:null};
-const mask=document.createElement('canvas'), ink=mask.getContext('2d',{willReadFrequently:true});
+const state={image:null,revision:0,busy:false,base:null,run:null,maskMeta:null,maskPixels:0};
+// The authoritative mask has one byte per pixel. Canvas is display-only:
+// color management or fingerprinting protection must never modify edit masks.
+const mask={width:0,height:0,pixels:new Uint8Array(0)};
 const editor=$('mask-editor'), ctx=editor.getContext('2d');
 let drawing=false,last=null;
-function status(text,error=false){$('status').textContent=text;$('status').classList.toggle('error',error);}
+function status(text,error=false){for(const id of ['status','apply-status']){$(id).textContent=text;$(id).classList.toggle('error',error);}}
 function controls(){
   document.querySelectorAll('button,input,select,textarea').forEach(el=>el.disabled=state.busy||(el.id!=='upload'&&!state.image));
   $('auto-mask').disabled=state.busy||!state.image||!['iris','skin','hair'].includes($('region').value);
   $('adopt').disabled=state.busy||!state.run;
+  $('apply').disabled=state.busy||!state.image||state.maskPixels===0;
+  $('apply').textContent=state.busy?'Wird verarbeitet …':'Farbe anwenden';
+  $('mask-state').textContent=state.maskPixels?`Maske bereit: ${state.maskPixels.toLocaleString('de-DE')} Pixel. „Farbe anwenden“ verwendet sie direkt; Herunterladen ist optional.`:'Noch keine Maske. Bereich automatisch bestimmen oder einzeichnen. Ein Download ist nicht nötig.';
   $('side-label').hidden=$('pupil-label').hidden=$('region').value!=='iris';
 }
-async function api(path,body){const response=await fetch('/api/'+path,body?{method:'POST',headers:{'Content-Type':'application/json','X-Appearance':'1'},body:JSON.stringify(body)}:{});const data=await response.json();if(!response.ok)throw Error(data.error||'Anfrage fehlgeschlagen.');return data;}
+async function api(path,body,binary=false){
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);
+  try{const response=await fetch('/api/'+path,{signal:controller.signal,...(body?{method:'POST',headers:{'Content-Type':'application/json','X-Appearance':'1'},body:JSON.stringify(body)}:{})});
+    if(binary&&response.ok)return await response.blob();
+    const data=await response.json();if(!response.ok)throw Error(data.error||'Anfrage fehlgeschlagen.');return data;
+  }catch(error){if(error.name==='AbortError')throw Error('Der lokale Server antwortet nicht. Server und Verbindung prüfen.');throw error;}
+  finally{clearTimeout(timer);}
+}
 function path(name,run=null){return `/api/images/${state.image.image_id}/${run?'runs/'+run+'/':''}${name}`;}
 function encode(file){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(Error('Datei konnte nicht gelesen werden.'));reader.readAsDataURL(file);});}
 function image(url){return new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>reject(Error('Bild konnte nicht geladen werden.'));img.src=url;});}
+function maskPayload(){
+  const chunks=[];for(let start=0;start<mask.pixels.length;start+=32768)chunks.push(String.fromCharCode(...mask.pixels.subarray(start,start+32768)));
+  return {encoding:'gray8',width:mask.width,height:mask.height,data:btoa(chunks.join(''))};
+}
+function receiveMask(data){
+  if(data.encoding!=='gray8'||data.width!==mask.width||data.height!==mask.height)throw Error('Maske und Arbeitsbild passen nicht zusammen.');
+  const bytes=atob(data.data);if(bytes.length!==mask.width*mask.height)throw Error('Unvollständige Maskenübertragung.');
+  mask.pixels=Uint8Array.from(bytes,value=>value.charCodeAt(0));draw();
+}
 function draw(){
   if(!state.base)return;
   if($('request-download'))$('request-download').hidden=true;
   ctx.clearRect(0,0,editor.width,editor.height);ctx.drawImage(state.base,0,0);
-  if($('show-mask').checked){const pixels=ink.getImageData(0,0,mask.width,mask.height);for(let i=0;i<pixels.data.length;i+=4){const a=pixels.data[i];pixels.data[i]=240;pixels.data[i+1]=65;pixels.data[i+2]=85;pixels.data[i+3]=Math.round(a*.48);}const overlay=document.createElement('canvas');overlay.width=mask.width;overlay.height=mask.height;overlay.getContext('2d').putImageData(pixels,0,0);ctx.drawImage(overlay,0,0);}
-  $('mask-download').hidden=false;$('mask-download').href=mask.toDataURL('image/png');
+  state.maskPixels=0;const pixels=ctx.createImageData(mask.width,mask.height);
+  for(let index=0;index<mask.pixels.length;index++){const a=mask.pixels[index];if(a)state.maskPixels++;const offset=index*4;pixels.data[offset]=240;pixels.data[offset+1]=65;pixels.data[offset+2]=85;pixels.data[offset+3]=Math.round(a*.48);}
+  if($('show-mask').checked){const overlay=document.createElement('canvas');overlay.width=mask.width;overlay.height=mask.height;overlay.getContext('2d').putImageData(pixels,0,0);ctx.drawImage(overlay,0,0);}
+  $('mask-download').hidden=state.maskPixels===0;controls();
 }
-function clearMask(){ink.fillStyle='black';ink.fillRect(0,0,mask.width,mask.height);state.maskMeta=null;draw();}
+function clearMask(){mask.pixels=new Uint8Array(mask.width*mask.height);state.maskMeta=null;draw();}
 async function refreshBase(){state.base=await image(path('base.png')+'?v='+Date.now());editor.width=mask.width=state.base.width;editor.height=mask.height=state.base.height;clearMask();}
-async function job(action,extra={}){
+async function job(action,extra={},complete=null){
   if(state.busy)throw Error('Bitte den laufenden Auftrag abwarten.');
   if(!state.image)throw Error('Zuerst ein Bild auswählen.');
   state.busy=true;controls();status('Auftrag wird vorbereitet …');
   try{const task=await api('jobs',{image_id:state.image.image_id,revision:state.revision,region:$('region').value,action,...extra});
-    for(;;){const info=await api('jobs/'+task.id);if(info.status==='error')throw Error(info.error);if(info.status==='done')return info.outcome;status(`${info.phase} · ${info.elapsed} s`);await new Promise(resolve=>setTimeout(resolve,400));}
+    for(;;){const info=await api('jobs/'+task.id);if(info.status==='error')throw Error(info.error);if(info.status==='done'){if(complete)await complete(info.outcome);return info.outcome;}status(`${info.phase} · ${info.elapsed} s`);await new Promise(resolve=>setTimeout(resolve,400));}
   }finally{state.busy=false;controls();}
 }
 async function showResult(outcome){
@@ -46,20 +69,29 @@ $('upload').onchange=async event=>{
     $('image-info').textContent=`${uploaded.filename} · ${uploaded.size.join(' × ')} px`;await refreshBase();status('Bild geladen. Maske automatisch bestimmen oder direkt einzeichnen.');
   }catch(error){status(error.message,true);}finally{state.busy=false;controls();event.target.value='';}
 };
-$('auto-mask').onclick=async()=>{try{const outcome=await job('mask',{side:$('side').value,pupil_fraction:Number($('pupil').value)});const bitmap=await image(path('mask.png')+'?v='+Date.now());ink.drawImage(bitmap,0,0);state.maskMeta=outcome.mask;draw();$('mask-info').textContent=outcome.mask.note;status(outcome.message);}catch(error){status(error.message,true);}};
+$('auto-mask').onclick=async()=>{try{await job('mask',{side:$('side').value,pupil_fraction:Number($('pupil').value)},async outcome=>{receiveMask(await api(`images/${state.image.image_id}/mask-data`));state.maskMeta=outcome.mask;$('mask-info').textContent=outcome.mask.note;status(outcome.message+' Du kannst die Farbe jetzt direkt anwenden.');});}catch(error){status(error.message,true);}};
 $('clear-mask').onclick=clearMask;
 $('region').onchange=()=>{clearMask();controls();$('mask-info').textContent=['beard','custom'].includes($('region').value)?'Diesen Bereich bitte einzeichnen oder eine Maske importieren.':'Automatische Maske bestimmen und visuell prüfen.';};
 for(const id of ['side','pupil'])$(id).onchange=()=>{clearMask();status('Auswahl geändert. Iris-Maske bitte erneut bestimmen.');};
 $('pupil').oninput=()=>$('pupil-value').textContent=Math.round(Number($('pupil').value)*100)+' % des Irisradius';
 $('show-mask').onchange=draw;
 for(const id of ['amount','brightness','saturation'])$(id).oninput=()=>$(id+'-value').textContent=id==='amount'?Math.round(Number($(id).value)*100)+' %':$(id).value;
-$('mask-import').onchange=async event=>{const file=event.target.files[0];if(!file)return;try{const bitmap=await image(await encode(file));if(bitmap.width!==mask.width||bitmap.height!==mask.height)throw Error('Maske und Bild müssen dieselbe Größe haben.');ink.fillStyle='black';ink.fillRect(0,0,mask.width,mask.height);ink.drawImage(bitmap,0,0);state.maskMeta=null;draw();status('Maske importiert. Bitte prüfen.');}catch(error){status(error.message,true);}finally{event.target.value='';}};
+$('mask-import').onchange=async event=>{const file=event.target.files[0];if(!file)return;try{state.busy=true;controls();receiveMask(await api('masks/decode',{image_id:state.image.image_id,mask:(await encode(file)).split(',')[1]}));state.maskMeta=null;status('Maske importiert. Bitte prüfen.');}catch(error){status(error.message,true);}finally{state.busy=false;controls();event.target.value='';}};
+$('mask-download').onclick=async event=>{event.preventDefault();try{state.busy=true;controls();const blob=await api('masks/png',{image_id:state.image.image_id,mask:maskPayload()},true);const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='mask.png';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch(error){status(error.message,true);}finally{state.busy=false;controls();}};
 function point(event){const rect=editor.getBoundingClientRect();return {x:(event.clientX-rect.left)*mask.width/rect.width,y:(event.clientY-rect.top)*mask.height/rect.height};}
-function stroke(a,b){ink.strokeStyle=$('erase').checked?'black':'white';ink.lineWidth=Number($('brush').value);ink.lineCap='round';ink.beginPath();ink.moveTo(a.x,a.y);ink.lineTo(b.x+.001,b.y+.001);ink.stroke();draw();}
+function stroke(a,b){
+  const radius=Number($('brush').value)/2,dx=b.x-a.x,dy=b.y-a.y,length=dx*dx+dy*dy;
+  const left=Math.max(0,Math.floor(Math.min(a.x,b.x)-radius-1)),right=Math.min(mask.width-1,Math.ceil(Math.max(a.x,b.x)+radius+1));
+  const top=Math.max(0,Math.floor(Math.min(a.y,b.y)-radius-1)),bottom=Math.min(mask.height-1,Math.ceil(Math.max(a.y,b.y)+radius+1));
+  for(let y=top;y<=bottom;y++)for(let x=left;x<=right;x++){const t=length?Math.max(0,Math.min(1,((x+.5-a.x)*dx+(y+.5-a.y)*dy)/length)):0;
+    const coverage=Math.max(0,Math.min(1,radius+.5-Math.hypot(x+.5-a.x-t*dx,y+.5-a.y-t*dy))),index=y*mask.width+x;
+    if(coverage)mask.pixels[index]=Math.round(mask.pixels[index]*(1-coverage)+($('erase').checked?0:255)*coverage);
+  }draw();
+}
 editor.onpointerdown=event=>{if(state.busy||!state.image)return;drawing=true;last=point(event);editor.setPointerCapture(event.pointerId);stroke(last,last);};
 editor.onpointermove=event=>{if(!drawing)return;const next=point(event);stroke(last,next);last=next;};
 editor.onpointerup=editor.onpointercancel=()=>{drawing=false;last=null;};
-$('apply').onclick=async()=>{try{const outcome=await job('color',{mask:mask.toDataURL('image/png'),parameters:{color:$('color').value,amount:Number($('amount').value),brightness:Number($('brightness').value),saturation:Number($('saturation').value),preserve_luminance:$('preserve').checked}});await showResult(outcome);}catch(error){status(error.message,true);}};
+$('apply').onclick=async()=>{try{await job('color',{mask:maskPayload(),parameters:{color:$('color').value,amount:Number($('amount').value),brightness:Number($('brightness').value),saturation:Number($('saturation').value),preserve_luminance:$('preserve').checked}},showResult);}catch(error){status(error.message,true);}};
 for(const action of ['adopt','reset'])$(action).onclick=async()=>{try{const outcome=await job(action);state.revision=outcome.revision;await refreshBase();if(action==='reset'){state.run=null;$('result').hidden=$('difference').hidden=true;$('downloads').replaceChildren();$('metrics').textContent='Auf Original zurückgesetzt.';$('request').textContent='Noch kein Auftrag.';}status(outcome.message);controls();}catch(error){status(error.message,true);}};
 controls();
 
@@ -70,7 +102,7 @@ $('inpaint-operation').onchange=()=>{
   $('request-download').hidden=true;
 };
 $('export-inpaint').onclick=async()=>{try{
-  const outcome=await job('export_inpaint',{mask:mask.toDataURL('image/png'),operation:$('inpaint-operation').value,prompt:$('inpaint-prompt').value,
+  const outcome=await job('export_inpaint',{mask:maskPayload(),operation:$('inpaint-operation').value,prompt:$('inpaint-prompt').value,
     negative_prompt:'different person, changed facial features, distorted face, blurry, waxy skin, artifacts',parameters:{seed:Number($('seed').value),steps:Number($('steps').value),max_side:Number($('max-side').value),strength:Number($('strength').value),guidance:Number($('guidance').value)}});
   const link=$('request-download');link.href=path('request.zip',outcome.run_id);link.hidden=false;
   $('request').textContent=JSON.stringify(outcome.request,null,2);status(outcome.message);link.click();

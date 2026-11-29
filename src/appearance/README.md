@@ -8,6 +8,11 @@ Branches: `feature/appearance-colors` enthält die Farb-/Maskenoberfläche;
 Colab-Notebook und Ergebnisimport. Im zweiten Branch sind beide Erweiterungen
 gemeinsam verfügbar. Anleitung: [Inpainting ohne LLM](INPAINTING.md).
 
+**Korrektur vom 29. November:** Automatische Masken werden jetzt unabhängig von
+der Canvas-Vorschau als Graustufenwerte übertragen. Ein Masken-Download ist
+zum Anwenden der Farbe nicht nötig. Nach dem Update Server neu starten und
+Browser mit `Strg+F5` neu laden. [Fehlerursache und Prüfung](MASK_TRANSFER_FIX_2026-11-29.md).
+
 ## Starten
 
 Im Projektordner mit der normalen Projektumgebung starten:

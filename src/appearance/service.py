@@ -34,6 +34,17 @@ def read_image(content):
 
 
 def read_mask(encoded, size):
+    if isinstance(encoded, dict):
+        if set(encoded) != {'encoding', 'width', 'height', 'data'} or encoded['encoding'] != 'gray8':
+            raise ValueError('Unbekanntes Maskenformat; aktuelle Browserseite neu laden.')
+        if any(type(encoded[key]) is not int for key in ('width', 'height')) or (encoded['width'], encoded['height']) != size:
+            raise ValueError('Maske und Arbeitsbild müssen dieselbe Größe haben.')
+        if not isinstance(encoded['data'], str) or len(encoded['data']) > 12_000_000:
+            raise ValueError('Ungültige oder zu große Graustufenmaske.')
+        values = base64.b64decode(encoded['data'], validate=True)
+        if len(values) != size[0] * size[1]:
+            raise ValueError('Unvollständige Graustufenmaske.')
+        return validate_mask(Image.frombytes('L', size, values), size)
     if not isinstance(encoded, str):
         raise ValueError('Eine PNG-Maske ist erforderlich.')
     data = base64.b64decode(encoded.split(',')[-1], validate=True)
@@ -50,6 +61,12 @@ def read_mask(encoded, size):
         else:
             mask = opened.convert('L')
     return validate_mask(mask, size)
+
+
+def mask_payload(mask):
+    """Transfer actual mask bytes; browser rendering never becomes model input."""
+    return dict(encoding='gray8', width=mask.width, height=mask.height,
+                data=base64.b64encode(mask.convert('L').tobytes()).decode('ascii'))
 
 
 def json_file(path, value):
@@ -207,7 +224,8 @@ class AppearanceService:
                                           time.monotonic() - self.jobs[job_id]['started'])
                     entry['latest'] = run
                     outcome = dict(status='edited', run_id=run.name, metrics=metrics, request=request,
-                        message=f"{metrics['changed_pixels']} Pixel verändert; außerhalb der Maske unverändert.")
+                        message=f"{metrics['changed_pixels']} Pixel verändert; außerhalb der Maske unverändert." if metrics['changed_pixels'] else
+                            'Keine Pixel verändert. Farbanteil, Helligkeit und Zielfarbe prüfen; das Ergebnis entspricht dem Arbeitsbild.')
             with self.lock:self.jobs[job_id].update(status='done', outcome=outcome)
         except Exception as error:
             with self.lock:self.jobs[job_id].update(status='error', error=str(error), traceback=traceback.format_exc())

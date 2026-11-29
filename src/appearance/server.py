@@ -1,6 +1,7 @@
 """Loopback-only manual editor, independent of the existing dialogue application."""
 import argparse
 import base64
+from io import BytesIO
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import mimetypes
@@ -8,7 +9,8 @@ from pathlib import Path
 from urllib.parse import urlsplit
 import webbrowser
 
-from .service import AppearanceService
+from PIL import Image
+from .service import AppearanceService, read_mask, mask_payload
 
 STATIC = Path(__file__).with_name('static')
 
@@ -47,6 +49,9 @@ def create_server(service, port=8766):
                 if len(parts) == 3 and parts[:2] == ['api', 'jobs']:
                     return self.send(200, service.state(parts[2]))
                 if len(parts) == 4 and parts[:2] == ['api', 'images']:
+                    if parts[3] == 'mask-data':
+                        with Image.open(service.artifact(parts[2], 'mask.png')) as mask:
+                            return self.send(200, mask_payload(mask))
                     return self.file(service.artifact(parts[2], parts[3]))
                 if len(parts) == 6 and parts[:2] == ['api', 'images'] and parts[3] == 'runs':
                     return self.file(service.artifact(parts[2], parts[5], parts[4]))
@@ -65,6 +70,13 @@ def create_server(service, port=8766):
                 if path == '/api/images':
                     return self.send(200, service.upload(base64.b64decode(data.get('content', ''), validate=True), data.get('filename', 'image')))
                 if path == '/api/jobs':return self.send(202, service.submit(data))
+                if path in ('/api/masks/decode', '/api/masks/png'):
+                    entry = service.entry(data.get('image_id'))
+                    mask = read_mask(data.get('mask'), entry['base'].size)
+                    if path.endswith('/decode'):
+                        return self.send(200, mask_payload(mask))
+                    stream = BytesIO();mask.save(stream, format='PNG')
+                    return self.send(200, stream.getvalue(), 'image/png', 'mask.png')
                 self.send(404, dict(error='Nicht gefunden.'))
             except (ValueError, TypeError, OSError) as error:self.send(400, dict(error=str(error)))
             except Exception:

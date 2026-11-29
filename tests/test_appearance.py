@@ -17,7 +17,7 @@ from PIL import Image
 from src.appearance.colors import recolor, to_lab
 from src.appearance.masks import iris_mask, feather_inside
 from src.appearance.server import create_server
-from src.appearance.service import AppearanceService, digest, read_mask
+from src.appearance.service import AppearanceService, digest, read_mask, mask_payload
 from src.landmarks.mapping import EYES
 
 
@@ -114,6 +114,25 @@ class AppearanceTests(unittest.TestCase):
         for invalid in (Image.new('L',(2,2)),Image.new('RGB',image.size,'red')):
             with self.assertRaises(ValueError):read_mask(encoded(invalid),image.size)
 
+    def test_gray8_mask_transfer_is_exact_and_rejects_bad_dimensions_or_bytes(self):
+        values=Image.fromarray(np.array([[0,1,127],[255,200,0]],dtype='uint8'))
+        raw=mask_payload(values)
+        self.assertEqual(read_mask(raw,values.size).tobytes(),values.tobytes())
+        for invalid in (dict(raw,width=2),dict(raw,width=True),dict(raw,data='AA=='),
+                        dict(raw,encoding='rgb'),dict(raw,extra='ignored'),
+                        mask_payload(Image.new('L',values.size))):
+            with self.subTest(invalid=invalid),self.assertRaises(ValueError):read_mask(invalid,values.size)
+
+    def test_neutral_color_job_reports_no_change_explicitly(self):
+        with tempfile.TemporaryDirectory() as folder:
+            service=AppearanceService(folder,provider=Provider());self.addCleanup(service.close)
+            image,mask=sample();ident=service.upload(png(image))['image_id']
+            state=wait(service,service.submit(dict(image_id=ident,revision=0,action='color',region='skin',
+                mask=mask_payload(mask),parameters={'amount':0})))
+            self.assertEqual(state['status'],'done',state)
+            self.assertEqual(state['outcome']['metrics']['changed_pixels'],0)
+            self.assertIn('Keine Pixel',state['outcome']['message'])
+
     def test_exports_preserve_original_and_do_not_modify_base_until_adopted(self):
         with tempfile.TemporaryDirectory() as folder:
             service=AppearanceService(folder,provider=Provider());self.addCleanup(service.close)
@@ -158,7 +177,16 @@ class AppearanceTests(unittest.TestCase):
                 with call('/api/images',dict(content=encoded(sample()[0]),filename='test.png')) as response:ident=json.load(response)['image_id']
                 with call('/api/jobs',dict(image_id=ident,action='mask',region='skin',revision=0)) as response:job=json.load(response)
                 self.assertEqual(wait(service,job)['status'],'done')
-                with call('/api/jobs',dict(image_id=ident,action='color',region='skin',revision=0,mask=encoded(sample()[1]))) as response:job=json.load(response)
+                with call(f'/api/images/{ident}/mask-data') as response:raw=json.load(response)
+                self.assertEqual(read_mask(raw,sample()[0].size).tobytes(),sample()[1].tobytes())
+                with call('/api/masks/png',dict(image_id=ident,mask=raw)) as response:
+                    content=response.read()
+                    self.assertIn('mask.png',response.headers['Content-Disposition'])
+                with Image.open(BytesIO(content)) as exported:
+                    self.assertEqual(exported.mode,'L');self.assertEqual(exported.tobytes(),sample()[1].tobytes())
+                with call('/api/masks/decode',dict(image_id=ident,mask=base64.b64encode(content).decode())) as response:
+                    self.assertEqual(json.load(response),raw)
+                with call('/api/jobs',dict(image_id=ident,action='color',region='skin',revision=0,mask=raw)) as response:job=json.load(response)
                 state=wait(service,job);self.assertEqual(state['status'],'done',state)
                 with call(f"/api/images/{ident}/runs/{state['outcome']['run_id']}/result.png") as response:self.assertEqual(Image.open(response).size,sample()[0].size)
                 with self.assertRaises(HTTPError):call('/api/images',dict(content='bad'),Origin='https://example.com')

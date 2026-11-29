@@ -15,7 +15,8 @@
 <label>Zielfarbe<input id="color" type="color" value="#426d91"></label><label>Farbanteil<input id="amount" type="range" min="0" max="1" step="0.01" value="0.55"><output id="amount-value">55 %</output></label>
 <label>Helligkeitsänderung<input id="brightness" type="range" min="-25" max="25" step="0.5" value="0"><output id="brightness-value">0</output></label><label>Sättigung<input id="saturation" type="range" min="0" max="2" step="0.05" value="1"><output id="saturation-value">1</output></label>
 <label class="check"><input id="preserve" type="checkbox" checked> Ursprüngliche Helligkeit und Schattierung erhalten</label><p class="note">Beim Abwählen wird die Helligkeit zur Zielfarbe verschoben. Texturkontraste bleiben erhalten; starke Änderungen können unnatürlich wirken.</p>
-<button id="apply" class="primary" disabled>Farbe anwenden</button><div id="downloads" class="downloads"></div>
+<p id="mask-state" class="note">Noch keine Maske. Bereich automatisch bestimmen oder einzeichnen. Ein Download ist nicht nötig.</p>
+<button id="apply" class="primary" disabled>Farbe anwenden</button><p id="apply-status" role="status" aria-live="polite"></p><div id="downloads" class="downloads"></div>
 <h2>Messwerte und Auftrag</h2><pre id="metrics">Noch keine Bearbeitung.</pre><details><summary>Verwendete Maske und Parameter</summary><pre id="request">Noch kein Auftrag.</pre></details></section></div>
 <section class="card" id="inpainting-panel"><h2>3 / Bart und Frisur in Colab testen</h2>
 <p>Die Bildbeschreibung geht direkt an das Bildmodell. Ein Sprachmodell oder Dialog ist nicht beteiligt. Zuerst oben eine passende Maske zeichnen: Für längere Haare auch die gewünschte neue Fläche markieren, für kürzere Haare die zu entfernenden Haare.</p>
