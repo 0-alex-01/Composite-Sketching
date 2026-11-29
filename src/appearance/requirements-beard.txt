@@ -1,0 +1,2 @@
+# Optional local CPU beard segmentation. Does not load an LLM or diffusion model.
+ultralytics==8.3.235

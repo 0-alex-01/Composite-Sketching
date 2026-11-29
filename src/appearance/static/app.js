@@ -9,12 +9,13 @@ let drawing=false,last=null;
 function status(text,error=false){for(const id of ['status','apply-status']){$(id).textContent=text;$(id).classList.toggle('error',error);}}
 function controls(){
   document.querySelectorAll('button,input,select,textarea').forEach(el=>el.disabled=state.busy||(el.id!=='upload'&&!state.image));
-  $('auto-mask').disabled=state.busy||!state.image||!['iris','skin','hair'].includes($('region').value);
+  $('auto-mask').disabled=state.busy||!state.image||!['iris','skin','hair','beard'].includes($('region').value);
   $('adopt').disabled=state.busy||!state.run;
   $('apply').disabled=state.busy||!state.image||state.maskPixels===0;
   $('apply').textContent=state.busy?'Wird verarbeitet …':'Farbe anwenden';
   $('mask-state').textContent=state.maskPixels?`Maske bereit: ${state.maskPixels.toLocaleString('de-DE')} Pixel. „Farbe anwenden“ verwendet sie direkt; Herunterladen ist optional.`:'Noch keine Maske. Bereich automatisch bestimmen oder einzeichnen. Ein Download ist nicht nötig.';
   $('side-label').hidden=$('pupil-label').hidden=$('region').value!=='iris';
+  $('beard-options').hidden=$('region').value!=='beard';
 }
 async function api(path,body,binary=false){
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);
@@ -69,9 +70,10 @@ $('upload').onchange=async event=>{
     $('image-info').textContent=`${uploaded.filename} · ${uploaded.size.join(' × ')} px`;await refreshBase();status('Bild geladen. Maske automatisch bestimmen oder direkt einzeichnen.');
   }catch(error){status(error.message,true);}finally{state.busy=false;controls();event.target.value='';}
 };
-$('auto-mask').onclick=async()=>{try{await job('mask',{side:$('side').value,pupil_fraction:Number($('pupil').value)},async outcome=>{receiveMask(await api(`images/${state.image.image_id}/mask-data`));state.maskMeta=outcome.mask;$('mask-info').textContent=outcome.mask.note;status(outcome.message+' Du kannst die Farbe jetzt direkt anwenden.');});}catch(error){status(error.message,true);}};
+$('auto-mask').onclick=async()=>{try{clearMask();await job('mask',{side:$('side').value,pupil_fraction:Number($('pupil').value),beard_part:$('beard-part').value,beard_confidence:Number($('beard-confidence').value)},async outcome=>{receiveMask(await api(`images/${state.image.image_id}/mask-data`));state.maskMeta=outcome.mask;$('mask-info').textContent=outcome.mask.note;$('request').textContent=JSON.stringify(outcome.mask,null,2);status(outcome.message+' Du kannst die Farbe jetzt direkt anwenden.');});}catch(error){status(error.message,true);}};
 $('clear-mask').onclick=clearMask;
-$('region').onchange=()=>{clearMask();controls();$('mask-info').textContent=['beard','custom'].includes($('region').value)?'Diesen Bereich bitte einzeichnen oder eine Maske importieren.':'Automatische Maske bestimmen und visuell prüfen.';};
+$('region').onchange=()=>{clearMask();controls();$('mask-info').textContent=$('region').value==='custom'?'Diesen Bereich bitte einzeichnen oder eine Maske importieren.':'Automatische Maske bestimmen und visuell prüfen.';};
+for(const id of ['beard-part','beard-confidence'])$(id).onchange=()=>{clearMask();status('Bartauswahl geändert. Maske bitte erneut bestimmen.');};
 for(const id of ['side','pupil'])$(id).onchange=()=>{clearMask();status('Auswahl geändert. Iris-Maske bitte erneut bestimmen.');};
 $('pupil').oninput=()=>$('pupil-value').textContent=Math.round(Number($('pupil').value)*100)+' % des Irisradius';
 $('show-mask').onchange=draw;

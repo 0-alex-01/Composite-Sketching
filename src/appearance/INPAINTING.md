@@ -13,7 +13,10 @@ die manuelle Bildbearbeitung geprüft, bevor ein LLM diese Aufträge erzeugt.
 1. Lokal `.venv/Scripts/python.exe -m src.appearance` starten.
 2. Bild auswählen. Unter **Bart und Frisur in Colab testen** die Aufgabe wählen.
    Die Auswahl wechselt auf Bart beziehungsweise Haare und leert die alte Maske.
-3. Bart mit dem Pinsel markieren oder bei Haaren zunächst FaRL verwenden und
+3. Vorhandenen Bart automatisch bestimmen lassen (Bereich **Bart / Schnurrbart**;
+   [Modell und Einrichtung](BEARD_SEGMENTATION.md)) oder mit dem Pinsel markieren.
+   Beim Hinzufügen eines neuen Bartes die gewünschte neue Fläche zeichnen.
+   Bei Haaren zunächst FaRL verwenden und
    korrigieren. Mund, Lippen und gewünschte Kieferkontur sorgfältig aussparen.
    Für neue/längere Haare auch die neue Zielfläche markieren. Für kürzere Haare
    die zu entfernenden Haare einschließen, damit Hintergrund entstehen kann.

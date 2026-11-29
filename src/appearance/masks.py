@@ -91,11 +91,20 @@ def detect_landmarks(image):
 
 
 class MaskProvider:
-    """Load FaRL only when skin/hair is requested; keep models for later images."""
+    """Load segmentation models on demand and reuse them across images."""
     def __init__(self):
         self.segmenter = None
+        self.beard_segmenter = None
 
     def generate(self, image, region, **options):
+        if region == 'beard':
+            from .beard import BeardSegmenter, validate_options
+            validate_options(options.get('part', 'all'), options.get('confidence', .25))
+            detection = detect_landmarks(image)
+            if self.beard_segmenter is None:
+                self.beard_segmenter = BeardSegmenter()
+            mask, meta = self.beard_segmenter.segment(image, detection['pixel_xy'], **options)
+            return mask, dict(meta, landmark_model=detection['model'])
         if region == 'iris':
             detection = detect_landmarks(image)
             return iris_mask(image, detection['pixel_xy'], **options), dict(
@@ -103,7 +112,7 @@ class MaskProvider:
                 pupil_fraction=options.get('pupil_fraction', .32),
                 note='Pupille geometrisch geschätzt; Iris-/Lidgrenzen visuell prüfen.')
         if region not in ('skin', 'hair'):
-            raise ValueError('Für Bart und freie Bereiche bitte eine Maske einzeichnen oder importieren.')
+            raise ValueError('Freie Bereiche bitte einzeichnen oder eine Maske importieren.')
         if self.segmenter is None:
             from src.segmentation.segmentation_utils import FaceSegmenter
             self.segmenter = FaceSegmenter(device='cpu')

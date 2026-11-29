@@ -8,6 +8,10 @@ Branches: `feature/appearance-colors` enthält die Farb-/Maskenoberfläche;
 Colab-Notebook und Ergebnisimport. Im zweiten Branch sind beide Erweiterungen
 gemeinsam verfügbar. Anleitung: [Inpainting ohne LLM](INPAINTING.md).
 
+**Neu am 29. November:** [Automatische Bart-/Schnurrbartsegmentierung](BEARD_SEGMENTATION.md)
+mit einem vortrainierten YOLO-Modell auf CPU. Im Bereich **Bart / Schnurrbart**
+kann jetzt eine automatische, weiter editierbare Maske erstellt werden.
+
 **Korrektur vom 29. November:** Automatische Masken werden jetzt unabhängig von
 der Canvas-Vorschau als Graustufenwerte übertragen. Ein Masken-Download ist
 zum Anwenden der Farbe nicht nötig. Nach dem Update Server neu starten und
@@ -32,11 +36,12 @@ unabhängig auf Port 8765 weiterlaufen. Kein Sprachmodell wird geladen.
 ## Ausprobieren
 
 1. Ein Bild mit genau einem gut sichtbaren Gesicht auswählen.
-2. Iris, Haare oder Haut auswählen und **Maske automatisch bestimmen** drücken.
+2. Iris, Haare, Haut oder Bart auswählen und **Maske automatisch bestimmen** drücken.
    Bei der Iris vorher beide Augen, bildlinks oder bildrechts wählen.
 3. Die rote Maske prüfen. Mit dem Pinsel ergänzen, mit **Radieren** verkleinern.
    Schwarz schützt Pixel; Weiß erlaubt die volle Änderung; Grau blendet sie ein.
-   Bart und freie Bereiche werden zunächst ausschließlich manuell markiert.
+   Freie Bereiche werden manuell markiert. Beim Bart ist automatische Erkennung
+   vorhandener Haare möglich; zum Hinzufügen eines neuen Bartes eine Fläche zeichnen.
 4. Zielfarbe, Farbanteil, Helligkeit und Sättigung einstellen. **Farbe anwenden**.
 5. Original, Ergebnis und verstärkte Differenz vergleichen; Ergebnis oder ZIP
    herunterladen. Messwerte beziehen sich auf den aktuellen Bearbeitungsschritt,
@@ -73,9 +78,9 @@ Die Dateien liegen unter `.cache/appearance/<Bild-ID>/runs/<Lauf-ID>/`:
 - Haare und Haut verwenden den vorhandenen Facer/FaRL-Segmentierer auf CPU.
   Modelle werden erst auf Anforderung geladen und anschließend wiederverwendet.
   Haut umfasst Gesicht, Nase, Ohren und Hals, nicht Lippen und Augenklassen.
-  Der Klassensatz enthält weder Bart noch Iris. Eine zusätzliche Segmentierung
-  ist über `MaskProvider.generate` austauschbar; zunächst ist manuelle Korrektur
-  verlässlicher als eine automatisch behauptete Bartmaske.
+  Der FaRL-Klassensatz enthält weder Bart noch Iris. Bartmasken verwenden deshalb
+  einen separaten YOLO-Checkpoint mit echter Bartklasse; siehe die oben verlinkte
+  Modelldokumentation. Schnurrbart-Teilbereiche und Lippenschutz nutzen MediaPipe.
 - Die Hauptumgebung benötigt NumPy und Pillow; automatische Haar-/Hautmasken
   verwenden zusätzlich die vorhandenen Torch-/Facer-Abhängigkeiten. MediaPipe
   läuft bei Bedarf als Unterprozess in `src/landmarks/.venv`. Fehlende Modelle
@@ -111,7 +116,7 @@ Bildansichten, ZIP-Download, zweiter Farbtest nach Übernahme, Reset und mobile
 Darstellung funktionierten ohne JavaScript-Fehler. Temporäre Prüfskripte und
 Screenshots bleiben im Cache; Playwright ist keine Anwendungsabhängigkeit.
 
-Die Anwendung bietet hier Farbkorrektur und Maskenbearbeitung. Bartfarbe kann
-auf einer handgezeichneten Maske geändert werden; Bartentfernung und neue
-Frisuren brauchen einen zusätzlichen generativen Backend-Test. Der separate
-Branch dafür baut auf diesem Farbzweig auf.
+Die Anwendung bietet Farbkorrektur und Maskenbearbeitung. Bartfarbe kann auf
+automatischen oder handgezeichneten Masken geändert werden. Bartentfernung und
+neue Frisuren lassen sich im darauf aufbauenden Inpainting-Branch über Colab
+testen; siehe [Inpainting-Anleitung](INPAINTING.md).
