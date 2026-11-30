@@ -98,9 +98,16 @@ class MaskProvider:
 
     def generate(self, image, region, **options):
         if region == 'beard':
-            from .beard import BeardSegmenter, validate_options
+            from .beard import BeardSegmenter, creation_mask, validate_options, validate_layout
+            mode = options.pop('mode', 'detect')
+            scale = options.pop('scale', 1.)
             validate_options(options.get('part', 'all'), options.get('confidence', .25))
+            validate_layout(mode, scale, options.get('padding', 0))
             detection = detect_landmarks(image)
+            if mode == 'create':
+                mask, meta = creation_mask(image, detection['pixel_xy'], part=options.get('part', 'all'),
+                    scale=scale, padding=options.get('padding', 0))
+                return mask, dict(meta, landmark_model=detection['model'])
             if self.beard_segmenter is None:
                 self.beard_segmenter = BeardSegmenter()
             mask, meta = self.beard_segmenter.segment(image, detection['pixel_xy'], **options)

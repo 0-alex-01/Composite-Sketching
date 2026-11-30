@@ -4,6 +4,11 @@ Stand: 29. November 2026. Implementiert auf `feature/appearance-inpainting`;
 `main` bleibt unverändert. Ohne Sprachmodell, Dialog, API-Key oder Colab für die
 Segmentierung. Die bestehende SDXL-Bearbeitung findet weiterhin separat in Colab statt.
 
+**Aktualisiert am 30. November:** Die eckige Schnurrbartbegrenzung wurde durch
+eine Auswahl zusammenhängender Haarflächen ersetzt. Ein zusätzlicher Modus
+erstellt Bearbeitungsflächen auf bartloser Haut; Randzugabe ist einstellbar.
+[Änderungen und aktuelle Prüfung](BEARD_MASKS_UPDATE_2026-11-30.md).
+
 ## Modellwahl und Begründung
 
 Verwendet wird der veröffentlichte **YOLOv8l-Segmentierungscheckpoint** aus
@@ -79,9 +84,10 @@ Rechner erfolgt der Download beim ersten automatischen Bartauftrag. Optional vor
    Maske; die gewünschte Inpainting-Aufgabe am besten vor der Erkennung wählen.
    Das Testpaket enthält die tatsächlich angezeigte/korrigierte Maske.
 
-Für einen neuen Bart auf einem bartlosen Gesicht weiterhin die gewünschte Fläche
-zeichnen: Ein Segmentierer erkennt vorhandene Bildinhalte und entwirft keinen
-zukünftigen Bart. Das Bild selbst wird durch die Erkennung noch nicht verändert.
+Für einen neuen Bart auf einem bartlosen Gesicht **Fläche zum Hinzufügen
+erstellen** wählen oder zeichnen. Ein Segmentierer erkennt vorhandene Bildinhalte;
+der zusätzliche Flächengenerator schlägt eine Bearbeitungsregion anhand der
+Gesichtslandmarken vor. Das Bild selbst wird dabei noch nicht verändert.
 
 ## Was Modell und Geometrie jeweils machen
 
@@ -92,18 +98,20 @@ dass genau ein Gesicht erkannt wurde. Bartinstanzen müssen dieses Gesicht
 
 Das Modell hat **keine eigenständigen Klassen für Schnurrbart, Wangenbart,
 Kinnbart oder Stoppeln**. Es erkennt eine gemeinsame Bartklasse. Die Auswahl
-**Nur Schnurrbart** begrenzt diese Vorhersage konservativ auf den Bereich zwischen
-Nasenunterseite und Oberlippe. Mundbreite und Kopfneigung kommen aus MediaPipe.
-**Bart ohne Schnurrbart** entfernt diesen Bereich aus der Bartvorhersage.
-Diese Unterscheidung ist räumliche Nachbearbeitung, kein separat erlerntes Modell.
-Sie fügt niemals Pixel hinzu. Seitlich gedrehte oder sehr breite Schnurrbartspitzen
-können dadurch abgeschnitten werden; dann „Gesamter Bart“ wählen oder nachzeichnen.
-Umgekehrt kann „Bart ohne Schnurrbart“ solche Spitzen übrig lassen.
+**Nur Schnurrbart** sucht jetzt Modellpixel über der zentralen Oberlippe und
+folgt von dort zusammenhängenden Modellpixeln bis zu den Spitzen. Eine weite,
+weich begrenzte ovale Umgebung begrenzt das Wachstum in einen verbundenen Vollbart.
+Mundbreite und Kopfneigung kommen aus MediaPipe. **Bart ohne Schnurrbart** entfernt
+die so ausgewählte Fläche. Diese Unterscheidung ist räumliche Nachbearbeitung,
+kein separat erlerntes Modell. Ohne Randzugabe fügt sie keine Pixel hinzu.
+Fehlende Modellpixel, vom Zentrum getrennte Spitzen oder verbundene Vollbärte
+können weiterhin manuelle Korrekturen erfordern.
 
 Das äußere Lippenpolygon wird ausgespart. Weiche Ränder entstehen nur innerhalb
-der erkannten Fläche; es gibt keine automatische Erweiterung auf Haut. Das ist
-für Farbtests konservativ. Für vollständige Entfernung einzelner Randhaare oder
-Stoppelschatten kann die Inpainting-Maske trotzdem manuell erweitert werden müssen.
+der erkannten Fläche. Standardmäßig ist **Randzugabe** 0; nur ein bewusst
+gewählter Wert erweitert die Fläche um bis zu 20 Bildpixel. Der Lippenschutz
+wird anschließend erneut angewendet. Für vollständige Entfernung einzelner
+Randhaare oder Stoppelschatten kann weitere manuelle Korrektur erforderlich sein.
 
 Die **Erkennungsschwelle** 0,10–0,90 ist eine Objekt-Konfidenzschwelle, keine
 pixelweise Genauigkeitsangabe und kein Konturregler. Höher bedeutet, dass unsichere
@@ -177,7 +185,7 @@ und ein anschließend vom echten Paketloader validierter SDXL-Export funktionier
 Canvas-Auslesen und Canvas-Export waren während des Tests absichtlich blockiert;
 keine JavaScript-Fehler. Diese Prüfung erzeugte kein neues SDXL-Bild.
 
-Eine erste zu breite Schnurrbartbegrenzung markierte fälschlich seitlichen
+Historischer Stand vom 29. November: Eine erste zu breite Schnurrbartbegrenzung markierte fälschlich seitlichen
 Wangenbart. Daraufhin wurde sie enger oberhalb der Oberlippe gestaltet und ein
 Regressionstest ergänzt. Das Bild mit Kinn-/Wangenbart ohne Schnurrbart liefert
 nun bei „Nur Schnurrbart“ keine Maske. Die konservative Begrenzung kürzt am

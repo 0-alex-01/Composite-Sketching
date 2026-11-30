@@ -12,6 +12,7 @@ MODEL_ID = 'diffusers/stable-diffusion-xl-1.0-inpainting-0.1'
 PRESETS = {
     'remove_beard':'A clean-shaven face with natural skin texture. Preserve the same jaw shape, lips, facial features, lighting and photographic style.',
     'add_beard':'A short neatly trimmed beard, realistic individual facial hairs. Preserve the same facial features, jaw shape and lighting.',
+    'add_moustache':'A natural realistic moustache above the upper lip, individual facial hairs. Keep the chin and cheeks clean-shaven. Preserve the lips, nose, facial features, lighting and photographic style.',
     'hairstyle':'Short naturally textured brown hair, realistic individual strands. Preserve the face, forehead shape, lighting and photographic style.',
     'custom':'',
 }
@@ -33,7 +34,7 @@ def parameters(options):
 def request_for(image,mask,region,operation,prompt,options=None,negative_prompt=DEFAULT_NEGATIVE):
     if region not in ('hair','beard','skin','iris','custom') or operation not in PRESETS:
         raise ValueError('Unbekannter Inpainting-Bereich oder Auftrag.')
-    if operation in ('remove_beard','add_beard') and region != 'beard':
+    if operation in ('remove_beard','add_beard','add_moustache') and region != 'beard':
         raise ValueError('Für einen Bartauftrag zuerst den Bereich Bart wählen und markieren.')
     if operation == 'hairstyle' and region != 'hair':raise ValueError('Für eine Frisur den Bereich Haare wählen.')
     if not isinstance(prompt,str) or not 1 <= len(prompt.strip()) <= 2000:

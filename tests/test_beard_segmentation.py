@@ -7,10 +7,10 @@ import unittest
 from unittest.mock import Mock, patch
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 
-from src.appearance.beard import (BeardSegmenter, LIP_OUTLINE,
-    MODEL_SHA256, refine_mask, validate_options, verified_weights)
+from src.appearance.beard import (BeardSegmenter, LIP_OUTLINE, creation_mask,
+    MODEL_SHA256, refine_mask, validate_options, validate_layout, verified_weights)
 from src.appearance.masks import MaskProvider
 from src.appearance.service import AppearanceService, mask_payload
 from tests.test_appearance import png, wait
@@ -40,6 +40,74 @@ def prediction(masks, classes, scores):
 
 
 class BeardTests(unittest.TestCase):
+    def test_moustache_keeps_connected_tips_and_rejects_disconnected_cheeks(self):
+        mask=Image.new('L',(100,100))
+        ImageDraw.Draw(mask).line([(18,48),(32,46),(50,48),(68,46),(82,45)],fill=255,width=5)
+        mask.paste(255,(82,56,90,65))
+        result=refine_mask(mask,landmarks(),'moustache')
+        self.assertGreater(result.getpixel((20,48)),0)  # beyond the former rectangular cut
+        self.assertGreater(result.getpixel((80,45)),0)
+        self.assertEqual(result.getpixel((86,60)),0)
+        self.assertTrue(np.all(np.asarray(result)<=np.asarray(mask)))
+
+    def test_creation_works_on_blank_skin_without_loading_a_detector(self):
+        provider=MaskProvider();image=Image.new('RGB',(100,100),(150,110,90))
+        with patch('src.appearance.masks.detect_landmarks',return_value={'pixel_xy':landmarks(),'model':{'sha256':'test'}}),\
+             patch.object(BeardSegmenter,'_load',side_effect=AssertionError('must not load YOLO')):
+            mask,meta=provider.generate(image,'beard',mode='create',part='moustache')
+        self.assertIsNone(provider.beard_segmenter)
+        self.assertTrue(mask.getbbox());self.assertEqual(meta['purpose'],'create')
+        self.assertEqual(mask.getpixel((50,60)),0)
+        self.assertTrue(np.all(np.asarray(image)==(150,110,90)))
+        other,_=creation_mask(Image.new('RGB',image.size),landmarks(),part='moustache')
+        self.assertEqual(mask.tobytes(),other.tobytes())  # geometry, not claimed hair recognition
+
+    def test_creation_scale_head_rotation_and_explicit_margin(self):
+        image=Image.new('RGB',(100,100));points=landmarks()
+        small,_=creation_mask(image,points,part='moustache',scale=.75)
+        large,_=creation_mask(image,points,part='moustache',scale=1.5)
+        self.assertGreater(np.count_nonzero(large),np.count_nonzero(small))
+        # At realistic face sizes, one-pixel polygon rasterization differences
+        # should not materially change a head-relative mask when rotated.
+        big_image=Image.new('RGB',(400,400));big_points=points*4
+        reference,_=creation_mask(big_image,big_points,part='moustache',scale=.75)
+        rotated=big_points.copy();rotated[:,0]=399-big_points[:,1];rotated[:,1]=big_points[:,0]
+        actual,_=creation_mask(big_image,rotated,part='moustache',scale=.75)
+        expected=np.asarray(reference.transpose(Image.Transpose.ROTATE_270))>127
+        support=np.asarray(actual)>127
+        self.assertGreater(np.count_nonzero(expected&support)/np.count_nonzero(expected|support),.94)
+        support=Image.new('L',image.size);support.paste(255,(35,45,65,53))
+        base=refine_mask(support,points,'all')
+        padded=refine_mask(support,points,'all',padding=8)
+        self.assertGreater(np.count_nonzero(padded),np.count_nonzero(base))
+        self.assertEqual(padded.getpixel((50,60)),0)
+
+    def test_invalid_creation_layouts_fail_before_landmark_detection(self):
+        provider=MaskProvider()
+        for options in [dict(mode='other'),dict(mode='create',scale=2),dict(mode='create',scale=True),
+                        dict(mode='create',padding=1.5),dict(mode='create',padding=21)]:
+            with patch('src.appearance.masks.detect_landmarks') as detector:
+                with self.assertRaises(ValueError):provider.generate(Image.new('RGB',(100,100)),'beard',**options)
+                detector.assert_not_called()
+
+    def test_creation_job_roundtrip_accepts_moustache_inpaint_preset(self):
+        from src.appearance.packages import load_request, PRESETS
+        image=Image.new('RGB',(100,100),(150,110,90));provider=MaskProvider()
+        with tempfile.TemporaryDirectory() as folder:
+            service=AppearanceService(folder,provider=provider);self.addCleanup(service.close)
+            ident=service.upload(png(image))['image_id'];payload=dict(image_id=ident,revision=0,region='beard')
+            with patch('src.appearance.masks.detect_landmarks',return_value={'pixel_xy':landmarks(),'model':{}}):
+                result=wait(service,service.submit(dict(payload,action='mask',beard_mode='create',beard_part='moustache')))
+            self.assertEqual(result['status'],'done',result)
+            self.assertEqual(result['outcome']['mask']['purpose'],'create')
+            with Image.open(service.artifact(ident,'mask.png')) as opened: mask=opened.copy()
+            result=wait(service,service.submit(dict(payload,action='export_inpaint',mask=mask_payload(mask),
+                operation='add_moustache',prompt=PRESETS['add_moustache'])))
+            self.assertEqual(result['status'],'done',result)
+            restored=load_request(service.artifact(ident,'request.zip',result['outcome']['run_id']))
+            self.assertEqual(restored[2]['operation'],'add_moustache')
+            self.assertEqual(restored[1].tobytes(),mask.tobytes())
+
     def test_subsets_only_remove_pixels_and_keep_lips_protected(self):
         mask = Image.new('L', (100, 100)); mask.paste(255, (20, 40, 80, 90))
         complete = refine_mask(mask, landmarks(), 'all')
@@ -119,7 +187,8 @@ class BeardTests(unittest.TestCase):
             payload=dict(image_id=ident,revision=0,region='beard')
             outcome=wait(service,service.submit(dict(payload,action='mask',beard_part='beard-only',beard_confidence=.35)))
             self.assertEqual(outcome['status'],'done',outcome)
-            self.assertEqual(provider.generate.call_args.kwargs,dict(part='beard-only',confidence=.35))
+            self.assertEqual(provider.generate.call_args.kwargs,dict(part='beard-only',confidence=.35,
+                mode='detect',scale=1.,padding=0))
             color=wait(service,service.submit(dict(payload,action='color',mask=mask_payload(mask),parameters={'color':'#855527'})))
             self.assertEqual(color['status'],'done',color)
             self.assertTrue(color['outcome']['metrics']['outside_mask_identical'])

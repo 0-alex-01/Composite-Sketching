@@ -172,12 +172,16 @@ class AppearanceService:
                 region = payload.get('region')
                 if region not in REGIONS:raise ValueError('Unbekannter Bereich.')
                 if action == 'mask':
-                    self.jobs[job_id]['phase'] = ('MediaPipe-Iris' if region == 'iris' else
+                    self.jobs[job_id]['phase'] = ('MediaPipe-Bearbeitungsfläche (ohne Bartdetektor)' if
+                        region == 'beard' and payload.get('beard_mode') == 'create' else
+                        'MediaPipe-Iris' if region == 'iris' else
                         'Bartsegmentierung (CPU; erster Aufruf lädt ggf. 92 MB Gewichte)' if region == 'beard' else
                         'Haut-/Haarsegmentierung (CPU)')
                     options = dict(side=payload.get('side', 'all'), pupil_fraction=payload.get('pupil_fraction', .32)) if region == 'iris' else {}
                     if region == 'beard':
-                        options = dict(part=payload.get('beard_part', 'all'), confidence=payload.get('beard_confidence', .25))
+                        options = dict(part=payload.get('beard_part', 'all'), confidence=payload.get('beard_confidence', .25),
+                            mode=payload.get('beard_mode', 'detect'), scale=payload.get('beard_scale', 1.),
+                            padding=payload.get('beard_padding', 0))
                     mask, meta = self.provider.generate(entry['base'], region, **options)
                     validate_mask(mask, entry['base'].size).save(entry['folder'] / 'mask.png')
                     entry['mask_meta'] = dict(meta, region=region, revision=entry['revision'], mask_sha256=digest(mask))

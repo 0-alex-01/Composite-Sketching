@@ -8,6 +8,11 @@ Branches: `feature/appearance-colors` enthält die Farb-/Maskenoberfläche;
 Colab-Notebook und Ergebnisimport. Im zweiten Branch sind beide Erweiterungen
 gemeinsam verfügbar. Anleitung: [Inpainting ohne LLM](INPAINTING.md).
 
+**Neu am 30. November:** [Schnurrbartkonturen und Flächen zum Hinzufügen](BEARD_MASKS_UPDATE_2026-11-30.md).
+Die rechteckige Schnurrbartbegrenzung ist entfernt. Für **Schnurrbart hinzufügen**
+oder **Bart hinzufügen** lässt sich nun auch auf bartloser Haut eine abgerundete,
+größenverstellbare Bearbeitungsfläche aus den Gesichtslandmarken erstellen.
+
 **Neu am 29. November:** [Automatische Bart-/Schnurrbartsegmentierung](BEARD_SEGMENTATION.md)
 mit einem vortrainierten YOLO-Modell auf CPU. Im Bereich **Bart / Schnurrbart**
 kann jetzt eine automatische, weiter editierbare Maske erstellt werden.
@@ -41,7 +46,8 @@ unabhängig auf Port 8765 weiterlaufen. Kein Sprachmodell wird geladen.
 3. Die rote Maske prüfen. Mit dem Pinsel ergänzen, mit **Radieren** verkleinern.
    Schwarz schützt Pixel; Weiß erlaubt die volle Änderung; Grau blendet sie ein.
    Freie Bereiche werden manuell markiert. Beim Bart ist automatische Erkennung
-   vorhandener Haare möglich; zum Hinzufügen eines neuen Bartes eine Fläche zeichnen.
+   vorhandener Haare möglich. Zum Hinzufügen **Fläche zum Hinzufügen erstellen**
+   verwenden oder eine Fläche zeichnen; anschließend als Colab-Testpaket exportieren.
 4. Zielfarbe, Farbanteil, Helligkeit und Sättigung einstellen. **Farbe anwenden**.
 5. Original, Ergebnis und verstärkte Differenz vergleichen; Ergebnis oder ZIP
    herunterladen. Messwerte beziehen sich auf den aktuellen Bearbeitungsschritt,

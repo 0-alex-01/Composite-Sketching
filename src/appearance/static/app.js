@@ -13,9 +13,13 @@ function controls(){
   $('adopt').disabled=state.busy||!state.run;
   $('apply').disabled=state.busy||!state.image||state.maskPixels===0;
   $('apply').textContent=state.busy?'Wird verarbeitet …':'Farbe anwenden';
-  $('mask-state').textContent=state.maskPixels?`Maske bereit: ${state.maskPixels.toLocaleString('de-DE')} Pixel. „Farbe anwenden“ verwendet sie direkt; Herunterladen ist optional.`:'Noch keine Maske. Bereich automatisch bestimmen oder einzeichnen. Ein Download ist nicht nötig.';
+  $('mask-state').textContent=state.maskPixels?(state.maskMeta?.purpose==='create'?`Bearbeitungsfläche bereit: ${state.maskPixels.toLocaleString('de-DE')} Pixel. Für neue Haare unten das Colab-Testpaket exportieren.`:`Maske bereit: ${state.maskPixels.toLocaleString('de-DE')} Pixel. „Farbe anwenden“ verwendet sie direkt; Herunterladen ist optional.`):'Noch keine Maske. Bereich automatisch bestimmen oder einzeichnen. Ein Download ist nicht nötig.';
   $('side-label').hidden=$('pupil-label').hidden=$('region').value!=='iris';
   $('beard-options').hidden=$('region').value!=='beard';
+  const creating=$('beard-mode').value==='create';
+  $('beard-confidence-label').hidden=creating;$('beard-scale-label').hidden=!creating;
+  $('auto-mask').textContent=$('region').value==='beard'&&creating?'Bearbeitungsfläche erstellen':'Maske automatisch bestimmen';
+  $('beard-help').textContent=creating?'Erstellt anhand von Nase, Mund und Kiefer eine runde Fläche für neue Haare, auch auf bartloser Haut. Dafür ist kein Bartmodell nötig. Fläche und Randzugabe prüfen; für Colab-Inpainting gedacht, Farbkorrektur würde Haut färben.':'YOLO erkennt vorhandenes Barthaar lokal auf CPU. Erster Aufruf: ggf. 92 MB Download. Die Schwelle verwirft unsichere Erkennungen. Randzugabe erweitert die erkannte Fläche, etwa für Haarspitzen beim Entfernen.';
 }
 async function api(path,body,binary=false){
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);
@@ -70,10 +74,11 @@ $('upload').onchange=async event=>{
     $('image-info').textContent=`${uploaded.filename} · ${uploaded.size.join(' × ')} px`;await refreshBase();status('Bild geladen. Maske automatisch bestimmen oder direkt einzeichnen.');
   }catch(error){status(error.message,true);}finally{state.busy=false;controls();event.target.value='';}
 };
-$('auto-mask').onclick=async()=>{try{clearMask();await job('mask',{side:$('side').value,pupil_fraction:Number($('pupil').value),beard_part:$('beard-part').value,beard_confidence:Number($('beard-confidence').value)},async outcome=>{receiveMask(await api(`images/${state.image.image_id}/mask-data`));state.maskMeta=outcome.mask;$('mask-info').textContent=outcome.mask.note;$('request').textContent=JSON.stringify(outcome.mask,null,2);status(outcome.message+' Du kannst die Farbe jetzt direkt anwenden.');});}catch(error){status(error.message,true);}};
+$('auto-mask').onclick=async()=>{try{clearMask();await job('mask',{side:$('side').value,pupil_fraction:Number($('pupil').value),beard_part:$('beard-part').value,beard_confidence:Number($('beard-confidence').value),beard_mode:$('beard-mode').value,beard_scale:Number($('beard-scale').value),beard_padding:Number($('beard-padding').value)},async outcome=>{receiveMask(await api(`images/${state.image.image_id}/mask-data`));state.maskMeta=outcome.mask;$('mask-info').textContent=outcome.mask.note;$('request').textContent=JSON.stringify(outcome.mask,null,2);status(outcome.mask.purpose==='create'?'Bearbeitungsfläche erstellt. Prüfen und als Colab-Testpaket exportieren.':outcome.message+' Du kannst die Farbe jetzt direkt anwenden.');});}catch(error){status(error.message,true);}};
 $('clear-mask').onclick=clearMask;
-$('region').onchange=()=>{clearMask();controls();$('mask-info').textContent=$('region').value==='custom'?'Diesen Bereich bitte einzeichnen oder eine Maske importieren.':'Automatische Maske bestimmen und visuell prüfen.';};
-for(const id of ['beard-part','beard-confidence'])$(id).onchange=()=>{clearMask();status('Bartauswahl geändert. Maske bitte erneut bestimmen.');};
+$('region').onchange=()=>{clearMask();syncBeardTask();controls();$('mask-info').textContent=$('region').value==='custom'?'Diesen Bereich bitte einzeichnen oder eine Maske importieren.':'Automatische Maske bestimmen und visuell prüfen.';};
+for(const id of ['beard-part','beard-confidence','beard-mode','beard-scale','beard-padding'])$(id).onchange=()=>{clearMask();if(id==='beard-part'||id==='beard-mode')syncBeardTask();controls();status('Bartauswahl geändert. Maske bitte erneut bestimmen.');};
+$('beard-scale').oninput=()=>$('beard-scale-value').textContent=Math.round(Number($('beard-scale').value)*100)+' %';
 for(const id of ['side','pupil'])$(id).onchange=()=>{clearMask();status('Auswahl geändert. Iris-Maske bitte erneut bestimmen.');};
 $('pupil').oninput=()=>$('pupil-value').textContent=Math.round(Number($('pupil').value)*100)+' % des Irisradius';
 $('show-mask').onchange=draw;
@@ -97,10 +102,18 @@ $('apply').onclick=async()=>{try{await job('color',{mask:maskPayload(),parameter
 for(const action of ['adopt','reset'])$(action).onclick=async()=>{try{const outcome=await job(action);state.revision=outcome.revision;await refreshBase();if(action==='reset'){state.run=null;$('result').hidden=$('difference').hidden=true;$('downloads').replaceChildren();$('metrics').textContent='Auf Original zurückgesetzt.';$('request').textContent='Noch kein Auftrag.';}status(outcome.message);controls();}catch(error){status(error.message,true);}};
 controls();
 
-const prompts={remove_beard:'A clean-shaven face with natural skin texture. Preserve the same jaw shape, lips, facial features, lighting and photographic style.',add_beard:'A short neatly trimmed beard, realistic individual facial hairs. Preserve the same facial features, jaw shape and lighting.',hairstyle:'Short naturally textured brown hair, realistic individual strands. Preserve the face, forehead shape, lighting and photographic style.',custom:''};
+const prompts={remove_beard:'A clean-shaven face with natural skin texture. Preserve the same jaw shape, lips, facial features, lighting and photographic style.',add_beard:'A short neatly trimmed beard, realistic individual facial hairs. Preserve the same facial features, jaw shape and lighting.',add_moustache:'A natural realistic moustache above the upper lip, individual facial hairs. Keep the chin and cheeks clean-shaven. Preserve the lips, nose, facial features, lighting and photographic style.',hairstyle:'Short naturally textured brown hair, realistic individual strands. Preserve the face, forehead shape, lighting and photographic style.',custom:''};
+function syncBeardTask(){
+  const current=$('inpaint-operation').value;
+  if($('region').value!=='beard'||current==='custom')return;
+  const next=$('beard-mode').value==='detect'?'remove_beard':$('beard-part').value==='moustache'?'add_moustache':'add_beard';
+  if(next!==current){$('inpaint-operation').value=next;$('inpaint-prompt').value=prompts[next];}
+}
 $('inpaint-operation').onchange=()=>{
   const operation=$('inpaint-operation').value;$('inpaint-prompt').value=prompts[operation];
-  if(operation!=='custom'){$('region').value=operation==='hairstyle'?'hair':'beard';$('region').onchange();status('Aufgabe ausgewählt. Die Maske für diesen Bereich bestimmen oder einzeichnen.');}
+  if(operation!=='custom'){$('region').value=operation==='hairstyle'?'hair':'beard';
+    if(operation!=='hairstyle'){$('beard-mode').value=['add_beard','add_moustache'].includes(operation)?'create':'detect';$('beard-part').value=operation==='add_moustache'?'moustache':'all';}
+    $('region').onchange();status('Aufgabe ausgewählt. Die Maske für diesen Bereich bestimmen oder einzeichnen.');}
   $('request-download').hidden=true;
 };
 $('export-inpaint').onclick=async()=>{try{

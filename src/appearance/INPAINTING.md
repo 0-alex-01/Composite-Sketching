@@ -4,6 +4,11 @@ Stand: 28. November 2026. Branch `feature/appearance-inpainting`, aufbauend auf
 `feature/appearance-colors`. Beide basieren auf `ui`; `main` bleibt unverändert.
 Der Inpainting-Branch enthält auch die vollständige Farboberfläche.
 
+Update vom 30. November: automatische Bearbeitungsflächen auch auf bartloser
+Haut und ein eigenes Preset **Schnurrbart hinzufügen**. Dafür das aktuelle
+Notebook herunterladen; ältere eingebettete Paketloader kennen dieses Preset
+noch nicht. [Ursache, Umsetzung und Tests](BEARD_MASKS_UPDATE_2026-11-30.md).
+
 ## Ziel und Ablauf
 
 Farbkorrektur kann keine Bartpixel durch Haut ersetzen und keine neue Frisur
@@ -15,14 +20,16 @@ die manuelle Bildbearbeitung geprüft, bevor ein LLM diese Aufträge erzeugt.
    Die Auswahl wechselt auf Bart beziehungsweise Haare und leert die alte Maske.
 3. Vorhandenen Bart automatisch bestimmen lassen (Bereich **Bart / Schnurrbart**;
    [Modell und Einrichtung](BEARD_SEGMENTATION.md)) oder mit dem Pinsel markieren.
-   Beim Hinzufügen eines neuen Bartes die gewünschte neue Fläche zeichnen.
+   Beim Hinzufügen eines neuen Bartes oder Schnurrbartes wird **Fläche zum
+   Hinzufügen erstellen** vorausgewählt. Oben auf **Bearbeitungsfläche erstellen**
+   klicken, Größe prüfen und bei Bedarf zeichnen oder radieren.
    Bei Haaren zunächst FaRL verwenden und
    korrigieren. Mund, Lippen und gewünschte Kieferkontur sorgfältig aussparen.
    Für neue/längere Haare auch die neue Zielfläche markieren. Für kürzere Haare
    die zu entfernenden Haare einschließen, damit Hintergrund entstehen kann.
 4. Die englische Bildbeschreibung anpassen; sie geht direkt an den Textencoder
    des Bildmodells, ohne LLM-Übersetzung. Presets: Bart entfernen, Bart hinzufügen,
-   Frisur ändern, eigene Beschreibung.
+   Schnurrbart hinzufügen, Frisur ändern, eigene Beschreibung.
 5. **Testpaket für Colab erstellen** lädt `request.zip` herunter. Der lokale
    Rechner lädt dabei kein Bildmodell. Das Paket enthält das aktuelle Arbeitsbild,
    die tatsächliche Pinselmaske und einen validierten Auftrag mit Pixel-Hashes.
