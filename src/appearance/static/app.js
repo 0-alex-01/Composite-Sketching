@@ -1,19 +1,25 @@
 'use strict';
 const $=id=>document.getElementById(id);
-const state={image:null,revision:0,busy:false,base:null,run:null,maskMeta:null,maskPixels:0};
+const state={image:null,revision:0,busy:false,base:null,run:null,maskMeta:null,maskPixels:0,gpu:null};
 // The authoritative mask has one byte per pixel. Canvas is display-only:
 // color management or fingerprinting protection must never modify edit masks.
 const mask={width:0,height:0,pixels:new Uint8Array(0)};
 const editor=$('mask-editor'), ctx=editor.getContext('2d');
 let drawing=false,last=null;
-function status(text,error=false){for(const id of ['status','apply-status']){$(id).textContent=text;$(id).classList.toggle('error',error);}}
+function status(text,error=false){for(const id of ['status','apply-status','inpaint-status']){$(id).textContent=text;$(id).classList.toggle('error',error);}}
 function controls(){
   document.querySelectorAll('button,input,select,textarea').forEach(el=>el.disabled=state.busy||(el.id!=='upload'&&!state.image));
+  for(const id of ['gpu-url','gpu-token','gpu-connect'])$(id).disabled=state.busy;
+  $('gpu-disconnect').disabled=state.busy||!state.gpu?.connected;
+  $('run-inpaint').disabled=state.busy||!state.image||!state.maskPixels||!state.gpu?.connected;
+  $('run-inpaint').textContent=state.busy?'Wird verarbeitet …':'Bearbeitung starten';
+  $('run-inpaint').title=!state.gpu?.connected?'Zuerst GPU-Dienst verbinden.':!state.maskPixels?'Zuerst eine Maske bestimmen oder zeichnen.':'';
+  $('export-inpaint').disabled=state.busy||!state.image||!state.maskPixels;
   $('auto-mask').disabled=state.busy||!state.image||!['iris','skin','hair','beard'].includes($('region').value);
   $('adopt').disabled=state.busy||!state.run;
   $('apply').disabled=state.busy||!state.image||state.maskPixels===0;
   $('apply').textContent=state.busy?'Wird verarbeitet …':'Farbe anwenden';
-  $('mask-state').textContent=state.maskPixels?(state.maskMeta?.purpose==='create'?`Bearbeitungsfläche bereit: ${state.maskPixels.toLocaleString('de-DE')} Pixel. Für neue Haare unten das Colab-Testpaket exportieren.`:`Maske bereit: ${state.maskPixels.toLocaleString('de-DE')} Pixel. „Farbe anwenden“ verwendet sie direkt; Herunterladen ist optional.`):'Noch keine Maske. Bereich automatisch bestimmen oder einzeichnen. Ein Download ist nicht nötig.';
+  $('mask-state').textContent=state.maskPixels?(state.maskMeta?.purpose==='create'?`Bearbeitungsfläche bereit: ${state.maskPixels.toLocaleString('de-DE')} Pixel. Für neue Haare unten „Bearbeitung starten“ verwenden.`:`Maske bereit: ${state.maskPixels.toLocaleString('de-DE')} Pixel. „Farbe anwenden“ verwendet sie direkt; Herunterladen ist optional.`):'Noch keine Maske. Bereich automatisch bestimmen oder einzeichnen. Ein Download ist nicht nötig.';
   $('side-label').hidden=$('pupil-label').hidden=$('region').value!=='iris';
   $('beard-options').hidden=$('region').value!=='beard';
   const creating=$('beard-mode').value==='create';
@@ -64,7 +70,7 @@ async function showResult(outcome){
   state.run=outcome.run_id;
   for(const id of ['result','difference']){$(id).src=path(id+'.png',state.run);$(id).hidden=false;}
   $('metrics').textContent=JSON.stringify(outcome.metrics,null,2);$('request').textContent=JSON.stringify(outcome.request,null,2);
-  $('downloads').replaceChildren();for(const [file,title] of [['result.png','Ergebnis'],['difference.png','Differenz'],['comparison.png','Vergleich'],['bundle.zip','Alles als ZIP']]){const link=document.createElement('a');link.href=path(file,state.run);link.download=file;link.textContent=title;$('downloads').append(link);}controls();status(outcome.message);
+  $('downloads').replaceChildren();for(const [file,title] of [['result.png','Ergebnis'],['difference.png','Differenz'],['comparison.png','Vergleich'],['bundle.zip','Alles als ZIP']]){const link=document.createElement('a');link.href=path(file,state.run);link.download=file;link.textContent=title;$('downloads').append(link);}controls();status(outcome.message);$('result').scrollIntoView({behavior:'smooth',block:'center'});
 }
 $('upload').onchange=async event=>{
   const file=event.target.files[0];if(!file)return;
@@ -74,7 +80,7 @@ $('upload').onchange=async event=>{
     $('image-info').textContent=`${uploaded.filename} · ${uploaded.size.join(' × ')} px`;await refreshBase();status('Bild geladen. Maske automatisch bestimmen oder direkt einzeichnen.');
   }catch(error){status(error.message,true);}finally{state.busy=false;controls();event.target.value='';}
 };
-$('auto-mask').onclick=async()=>{try{clearMask();await job('mask',{side:$('side').value,pupil_fraction:Number($('pupil').value),beard_part:$('beard-part').value,beard_confidence:Number($('beard-confidence').value),beard_mode:$('beard-mode').value,beard_scale:Number($('beard-scale').value),beard_padding:Number($('beard-padding').value)},async outcome=>{receiveMask(await api(`images/${state.image.image_id}/mask-data`));state.maskMeta=outcome.mask;$('mask-info').textContent=outcome.mask.note;$('request').textContent=JSON.stringify(outcome.mask,null,2);status(outcome.mask.purpose==='create'?'Bearbeitungsfläche erstellt. Prüfen und als Colab-Testpaket exportieren.':outcome.message+' Du kannst die Farbe jetzt direkt anwenden.');});}catch(error){status(error.message,true);}};
+$('auto-mask').onclick=async()=>{try{clearMask();await job('mask',{side:$('side').value,pupil_fraction:Number($('pupil').value),beard_part:$('beard-part').value,beard_confidence:Number($('beard-confidence').value),beard_mode:$('beard-mode').value,beard_scale:Number($('beard-scale').value),beard_padding:Number($('beard-padding').value)},async outcome=>{receiveMask(await api(`images/${state.image.image_id}/mask-data`));state.maskMeta=outcome.mask;$('mask-info').textContent=outcome.mask.note;$('request').textContent=JSON.stringify(outcome.mask,null,2);status(outcome.mask.purpose==='create'?'Bearbeitungsfläche erstellt. Prüfen und unten die Inpainting-Bearbeitung starten.':outcome.message+' Du kannst die Farbe jetzt direkt anwenden.');});}catch(error){status(error.message,true);}};
 $('clear-mask').onclick=clearMask;
 $('region').onchange=()=>{clearMask();syncBeardTask();controls();$('mask-info').textContent=$('region').value==='custom'?'Diesen Bereich bitte einzeichnen oder eine Maske importieren.':'Automatische Maske bestimmen und visuell prüfen.';};
 for(const id of ['beard-part','beard-confidence','beard-mode','beard-scale','beard-padding'])$(id).onchange=()=>{clearMask();if(id==='beard-part'||id==='beard-mode')syncBeardTask();controls();status('Bartauswahl geändert. Maske bitte erneut bestimmen.');};
@@ -116,12 +122,29 @@ $('inpaint-operation').onchange=()=>{
     $('region').onchange();status('Aufgabe ausgewählt. Die Maske für diesen Bereich bestimmen oder einzeichnen.');}
   $('request-download').hidden=true;
 };
+function inpaintPayload(){return {mask:maskPayload(),operation:$('inpaint-operation').value,prompt:$('inpaint-prompt').value,
+    negative_prompt:$('inpaint-negative').value,parameters:{seed:Number($('seed').value),steps:Number($('steps').value),max_side:Number($('max-side').value),strength:Number($('strength').value),guidance:Number($('guidance').value)}};}
 $('export-inpaint').onclick=async()=>{try{
-  const outcome=await job('export_inpaint',{mask:maskPayload(),operation:$('inpaint-operation').value,prompt:$('inpaint-prompt').value,
-    negative_prompt:'different person, changed facial features, distorted face, blurry, waxy skin, artifacts',parameters:{seed:Number($('seed').value),steps:Number($('steps').value),max_side:Number($('max-side').value),strength:Number($('strength').value),guidance:Number($('guidance').value)}});
+  const outcome=await job('export_inpaint',inpaintPayload());
   const link=$('request-download');link.href=path('request.zip',outcome.run_id);link.hidden=false;
   $('request').textContent=JSON.stringify(outcome.request,null,2);status(outcome.message);link.click();
 }catch(error){status(error.message,true);}};
+$('run-inpaint').onclick=async()=>{try{await job('inpaint',inpaintPayload(),showResult);}catch(error){status(error.message,true);}};
+function connectionStatus(data){
+  state.gpu=data;
+  $('gpu-connection-status').classList.remove('error');
+  $('gpu-connection-status').textContent=data.connected?`Verbindung eingerichtet: ${data.model.model_id}. ${data.model.loaded?'Modell ist geladen.':'Modell wird beim ersten Auftrag geladen.'}`:'Nicht verbunden. Farbe und Masken funktionieren weiterhin lokal.';
+  if(data.url)$('gpu-url').value=data.url;
+  controls();
+}
+async function configureGpu(disconnect=false){
+  state.busy=true;controls();$('gpu-connection-status').textContent='Verbindung wird geprüft …';
+  try{const data=await api('inpainting/connection',disconnect?{disconnect:true}:{url:$('gpu-url').value.trim(),token:$('gpu-token').value.trim()});connectionStatus(data);$('gpu-token').value='';}
+  catch(error){$('gpu-connection-status').textContent=error.message;$('gpu-connection-status').classList.add('error');}
+  finally{state.busy=false;controls();}
+}
+$('gpu-connect').onclick=()=>configureGpu();$('gpu-disconnect').onclick=()=>configureGpu(true);
+api('inpainting/connection').then(connectionStatus).catch(error=>{$('gpu-connection-status').textContent=error.message;});
 $('import-inpaint').onchange=async event=>{const file=event.target.files[0];if(!file)return;try{
   if(file.size>20_000_000)throw Error('Ergebnis-ZIP maximal 20 MB; gegebenenfalls mit einem kleineren Bild testen.');
   const outcome=await job('import_inpaint',{content:(await encode(file)).split(',')[1]});await showResult(outcome);

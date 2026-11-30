@@ -44,6 +44,9 @@ def create_server(service, port=8766):
                 if path == '/':return self.file(STATIC / 'index.html')
                 if path == '/appearance_inpainting.ipynb':
                     return self.file(Path(__file__).resolve().parents[2] / 'notebooks' / 'appearance' / 'appearance_inpainting.ipynb')
+                if path == '/appearance_gpu_service.ipynb':
+                    return self.file(Path(__file__).resolve().parents[2] / 'notebooks' / 'appearance' / 'appearance_gpu_service.ipynb')
+                if path == '/api/inpainting/connection':return self.send(200,service.connection())
                 if path in ('/app.js', '/style.css'):return self.file(STATIC / path[1:])
                 parts = path.strip('/').split('/')
                 if len(parts) == 3 and parts[:2] == ['api', 'jobs']:
@@ -70,6 +73,9 @@ def create_server(service, port=8766):
                 if path == '/api/images':
                     return self.send(200, service.upload(base64.b64decode(data.get('content', ''), validate=True), data.get('filename', 'image')))
                 if path == '/api/jobs':return self.send(202, service.submit(data))
+                if path == '/api/inpainting/connection':
+                    return self.send(200,service.configure_remote(data.get('url'),data.get('token'),
+                        disconnect=data.get('disconnect') is True))
                 if path in ('/api/masks/decode', '/api/masks/png'):
                     entry = service.entry(data.get('image_id'))
                     mask = read_mask(data.get('mask'), entry['base'].size)

@@ -32,9 +32,10 @@ class SdxlInpainter:
         self.pipeline.enable_vae_tiling()
         return self
 
-    def run(self,source,output):
+    def run(self,source,output,*,progress=None):
         # Validate pixels and manifest before any model download or allocation.
         original,mask,request=load_request(source)
+        if progress:progress('SDXL laden (beim ersten Aufruf ggf. Gewichte herunterladen)')
         self.load()
         import torch
         options=request['parameters'];started=time.perf_counter()
@@ -47,11 +48,20 @@ class SdxlInpainter:
         binary=Image.fromarray((np.asarray(mask)>0).astype('uint8')*255).resize(size,Image.Resampling.NEAREST)
         padded=Image.new('RGB',inference_size);padded.paste(resized)
         padded_mask=Image.new('L',inference_size);padded_mask.paste(binary)
+        callbacks = {}
+        if progress:
+            progress('Bild vorbereiten und Diffusion starten')
+            def step(pipe, index, _timestep, tensors):
+                total = int(getattr(pipe,'num_timesteps',max(1,int(options['steps']*options['strength']))))
+                progress(f'Diffusion Schritt {index+1}/{total}')
+                return tensors
+            callbacks = dict(callback_on_step_end=step,callback_on_step_end_tensor_inputs=[])
         with torch.inference_mode():
             generated=self.pipeline(image=padded,mask_image=padded_mask,prompt=request['prompt'],
                 negative_prompt=request['negative_prompt'],width=inference_size[0],height=inference_size[1],
                 num_inference_steps=options['steps'],guidance_scale=options['guidance'],strength=options['strength'],
-                generator=torch.Generator(device='cpu').manual_seed(options['seed'])).images[0]
+                generator=torch.Generator(device='cpu').manual_seed(options['seed']),**callbacks).images[0]
+        if progress:progress('Ergebnis zusammensetzen und Pixelschutz prüfen')
         if generated.size!=inference_size:raise ValueError('Unerwartete Ausgabegröße des Bildmodells.')
         generated=generated.convert('RGB').crop((0,0,*size)).resize(original.size,Image.Resampling.LANCZOS)
         result=Image.composite(generated,original,mask)

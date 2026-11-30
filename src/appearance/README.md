@@ -8,6 +8,12 @@ Branches: `feature/appearance-colors` enthält die Farb-/Maskenoberfläche;
 Colab-Notebook und Ergebnisimport. Im zweiten Branch sind beide Erweiterungen
 gemeinsam verfügbar. Anleitung: [Inpainting ohne LLM](INPAINTING.md).
 
+**Direkt aus dem Browser:** Das Inpainting-Panel kann jetzt einen geladenen
+SDXL-GPU-Dienst verbinden. Bild, Maske und Ergebnis werden automatisch übertragen;
+kein manueller ZIP-Austausch nötig. [Einrichtung und Prüfgrenzen](DIRECT_GPU.md).
+Server neu starten, Browser mit `Strg+F5` aktualisieren und das neue
+`appearance_gpu_service.ipynb` über den Link im Panel herunterladen.
+
 **Neu am 30. November:** [Schnurrbartkonturen und Flächen zum Hinzufügen](BEARD_MASKS_UPDATE_2026-11-30.md).
 Die rechteckige Schnurrbartbegrenzung ist entfernt. Für **Schnurrbart hinzufügen**
 oder **Bart hinzufügen** lässt sich nun auch auf bartloser Haut eine abgerundete,

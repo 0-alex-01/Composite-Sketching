@@ -107,12 +107,28 @@ def save_result(folder, original, baseline, mask, result, request, seconds):
 
 
 class AppearanceService:
-    def __init__(self, workspace, *, provider=None):
+    def __init__(self, workspace, *, provider=None, remote=None):
         self.workspace = Path(workspace).resolve()
         self.provider = provider or MaskProvider()
         self.images, self.jobs = {}, {}
         self.lock = threading.RLock()
+        self.remote = remote
         self.pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix='appearance')
+
+    def connection(self):
+        with self.lock:
+            return dict(connected=self.remote is not None,
+                url=self.remote.url if self.remote else '', model=dict(self.remote.metadata) if self.remote else {})
+
+    def configure_remote(self, url=None, token=None, *, disconnect=False):
+        from .remote_inpainting import RemoteInpainter
+        with self.lock:
+            if any(job['status']=='running' and job.get('action')=='inpaint' for job in self.jobs.values()):
+                raise ValueError('Die laufende GPU-Bearbeitung zuerst abwarten.')
+            # The token stays in this server process, never in artifacts or localStorage.
+            candidate = None if disconnect else RemoteInpainter(url,token).connect()
+            self.remote = candidate
+            return self.connection()
 
     def upload(self, data, filename='image'):
         image = read_image(data)
@@ -134,13 +150,13 @@ class AppearanceService:
     def submit(self, payload):
         ident = payload.get('image_id')
         entry = self.entry(ident)
-        if payload.get('action') not in ('mask', 'color', 'adopt', 'reset', 'export_inpaint', 'import_inpaint'):
+        if payload.get('action') not in ('mask', 'color', 'adopt', 'reset', 'export_inpaint', 'import_inpaint', 'inpaint'):
             raise ValueError('Unbekannte Bearbeitung.')
         with self.lock:
             if entry['busy']:raise ValueError('Bitte den laufenden Auftrag abwarten.')
             entry['busy'] = True
             job_id = uuid4().hex
-            self.jobs[job_id] = dict(id=job_id, status='running', started=time.monotonic(), phase='Vorbereitung')
+            self.jobs[job_id] = dict(id=job_id, status='running', started=time.monotonic(), phase='Vorbereitung', action=payload['action'])
         self.pool.submit(self._run, job_id, entry, dict(payload))
         return dict(id=job_id)
 
@@ -186,37 +202,27 @@ class AppearanceService:
                     validate_mask(mask, entry['base'].size).save(entry['folder'] / 'mask.png')
                     entry['mask_meta'] = dict(meta, region=region, revision=entry['revision'], mask_sha256=digest(mask))
                     outcome = dict(status='mask', mask=entry['mask_meta'], message='Maske erstellt. Bitte prüfen und bei Bedarf korrigieren.')
-                elif action == 'export_inpaint':
+                elif action in ('export_inpaint','inpaint'):
                     from .packages import request_for, write_request
                     mask = read_mask(payload.get('mask'), entry['base'].size)
                     request = request_for(entry['base'], mask, region, payload.get('operation'),
                         payload.get('prompt'), payload.get('parameters'), payload.get('negative_prompt', ''))
-                    run_id = uuid4().hex
-                    write_request(entry['folder'] / 'runs' / run_id / 'request.zip', entry['base'], mask, request)
-                    outcome = dict(status='exported', run_id=run_id, request=request,
-                        message='Testpaket bereit. In Colab hochladen; dabei wird hier kein Bildmodell geladen.')
+                    if action == 'export_inpaint':
+                        run_id = uuid4().hex
+                        write_request(entry['folder'] / 'runs' / run_id / 'request.zip', entry['base'], mask, request)
+                        outcome = dict(status='exported', run_id=run_id, request=request,
+                            message='Testpaket bereit. In Colab hochladen; dabei wird hier kein Bildmodell geladen.')
+                    else:
+                        with self.lock:remote = self.remote
+                        if remote is None:raise ValueError('Zuerst den GPU-Dienst im Inpainting-Panel verbinden.')
+                        source = write_request(entry['folder'] / 'requests' / job_id / 'request.zip',entry['base'],mask,request)
+                        def progress(phase):
+                            with self.lock:self.jobs[job_id]['phase'] = phase
+                        content = remote.run(source,progress)
+                        outcome = self._import_result(entry,content,job_id,expected=request,remote=remote)
                 elif action == 'import_inpaint':
-                    from .packages import zip_members, request_for
                     content = base64.b64decode(payload.get('content', ''), validate=True)
-                    if len(content) > 20_000_000:raise ValueError('Ergebnis-ZIP maximal 20 MB.')
-                    data = zip_members(BytesIO(content), ('base.png','mask.png','result.png','request.json'))
-                    original = read_image(data['base.png'])
-                    result = read_image(data['result.png'])
-                    mask = read_mask(base64.b64encode(data['mask.png']).decode(), entry['base'].size)
-                    request = json.loads(data['request.json'])
-                    if not isinstance(request, dict):raise ValueError('Ungültiger Ergebnisauftrag.')
-                    expected = request_for(original, mask, request.get('region'), request.get('operation'),
-                        request.get('prompt'), request.get('parameters'), request.get('negative_prompt', ''))
-                    if any(request.get(key) != value for key, value in expected.items()):
-                        raise ValueError('Ungültige Bildbindung oder Inpainting-Metadaten.')
-                    if digest(original) != digest(entry['base']) or result.size != entry['base'].size:
-                        raise ValueError('Das Ergebnis gehört nicht zum aktuellen Arbeitsbild.')
-                    run = entry['folder'] / 'runs' / uuid4().hex
-                    metrics = save_result(run, entry['original'], entry['base'], mask, result, request,
-                        time.monotonic() - self.jobs[job_id]['started'])
-                    entry['latest'] = run
-                    outcome = dict(status='edited', run_id=run.name, metrics=metrics, request=request,
-                        message=f"Inpainting-Ergebnis importiert: {metrics['changed_pixels']} Pixel verändert.")
+                    outcome = self._import_result(entry,content,job_id)
                 else:
                     self.jobs[job_id]['phase'] = 'Farbe und Differenz berechnen'
                     mask = read_mask(payload.get('mask'), entry['base'].size)
@@ -239,6 +245,33 @@ class AppearanceService:
             with self.lock:self.jobs[job_id].update(status='error', error=str(error), traceback=traceback.format_exc())
         finally:
             with self.lock:entry['busy'] = False
+
+    def _import_result(self, entry, content, job_id, *, expected=None, remote=None):
+        from .packages import zip_members, request_for
+        if len(content) > 20_000_000:raise ValueError('Ergebnis-ZIP maximal 20 MB.')
+        data = zip_members(BytesIO(content), ('base.png','mask.png','result.png','request.json'))
+        original = read_image(data['base.png']);result = read_image(data['result.png'])
+        mask = read_mask(base64.b64encode(data['mask.png']).decode(),entry['base'].size)
+        request = json.loads(data['request.json'])
+        if not isinstance(request,dict):raise ValueError('Ungültiger Ergebnisauftrag.')
+        canonical = request_for(original,mask,request.get('region'),request.get('operation'),
+            request.get('prompt'),request.get('parameters'),request.get('negative_prompt',''))
+        if any(request.get(key)!=value for key,value in canonical.items()):
+            raise ValueError('Ungültige Bildbindung oder Inpainting-Metadaten.')
+        if expected is not None and any(request.get(key)!=value for key,value in expected.items()):
+            raise ValueError('GPU-Ergebnis stimmt nicht mit dem gesendeten Auftrag überein.')
+        if digest(original)!=digest(entry['base']) or result.size!=entry['base'].size:
+            raise ValueError('Das Ergebnis gehört nicht zum aktuellen Arbeitsbild.')
+        if remote is not None:
+            request = dict(request,transport='direct-gpu',remote_model=dict(remote.metadata),
+                revision=entry['revision'],mask_origin=entry['mask_meta'],
+                mask_manually_changed=entry['mask_meta'] is None or entry['mask_meta'].get('mask_sha256')!=digest(mask))
+        run = entry['folder'] / 'runs' / uuid4().hex
+        metrics = save_result(run,entry['original'],entry['base'],mask,result,request,
+            time.monotonic()-self.jobs[job_id]['started'])
+        entry['latest'] = run
+        return dict(status='edited',run_id=run.name,metrics=metrics,request=request,
+            message=f"Inpainting fertig: {metrics['changed_pixels']} Pixel verändert; außerhalb der Maske unverändert.")
 
     def artifact(self, ident, name, run_id=None):
         entry = self.entry(ident)

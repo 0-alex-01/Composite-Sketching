@@ -11,7 +11,8 @@ ROOT=Path(__file__).resolve().parents[2]
 
 def build_notebook():
     stream=BytesIO()
-    names=['src/appearance/'+name+'.py' for name in ('__init__','colors','masks','beard','service','packages','inpainting')]
+    names=['src/appearance/'+name+'.py' for name in ('__init__','colors','masks','beard','service','packages','inpainting',
+        'gpu_service','gpu_tunnel','remote_inpainting')]
     names+=['src/landmarks/__init__.py','src/landmarks/mapping.py']
     with ZipFile(stream,'w',ZIP_DEFLATED) as archive:
         archive.writestr(ZipInfo('src/__init__.py',date_time=(1980,1,1,0,0,0)),b'')

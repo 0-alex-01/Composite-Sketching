@@ -4,6 +4,11 @@ Stand: 28. November 2026. Branch `feature/appearance-inpainting`, aufbauend auf
 `feature/appearance-colors`. Beide basieren auf `ui`; `main` bleibt unverändert.
 Der Inpainting-Branch enthält auch die vollständige Farboberfläche.
 
+**Direkter Browserweg:** Für Tests ohne manuellen ZIP-Transfer den neuen
+GPU-Dienst mit `appearance_gpu_service.ipynb` verbinden und **Bearbeitung starten**
+verwenden. [Schrittweise Einrichtung, Architektur und Grenzen](DIRECT_GPU.md).
+Der folgende Ablauf bleibt als manueller Alternativweg erhalten.
+
 Update vom 30. November: automatische Bearbeitungsflächen auch auf bartloser
 Haut und ein eigenes Preset **Schnurrbart hinzufügen**. Dafür das aktuelle
 Notebook herunterladen; ältere eingebettete Paketloader kennen dieses Preset
