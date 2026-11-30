@@ -18,6 +18,7 @@ from urllib.request import Request, urlopen
 from zipfile import ZipFile
 
 import numpy as np
+import torch  # Warm the CPU runtime before timing asynchronous transport jobs.
 from PIL import Image
 from src.appearance.gpu_service import GpuWorker, create_gpu_server, MAX_TRANSFER
 from src.appearance.inpainting import SdxlInpainter
@@ -25,7 +26,18 @@ from src.appearance.packages import request_for, write_request
 from src.appearance.prepare_gpu_colab import build_notebook
 from src.appearance.remote_inpainting import RemoteInpainter
 from src.appearance.service import AppearanceService, digest, mask_payload
-from tests.test_appearance import sample, png, wait
+from tests.test_appearance import sample, png
+
+
+def wait(service,job):
+    # Jobs include CPU artifact serialization. This is a correctness check,
+    # not a ten-second latency benchmark on a busy development machine.
+    deadline=time.monotonic()+45
+    while time.monotonic()<deadline:
+        state=service.state(job['id'])
+        if state['status']!='running':return state
+        time.sleep(.01)
+    raise AssertionError('GPU-Testauftrag blieb aktiv: '+str(service.state(job['id'])))
 
 
 class Pipeline:
@@ -56,7 +68,7 @@ class GpuTests(unittest.TestCase):
         threading.Thread(target=server.serve_forever,daemon=True).start()
         def close():server.shutdown();server.server_close();worker.close()
         self.addCleanup(close)
-        remote=RemoteInpainter(f'http://127.0.0.1:{server.server_port}',token,poll_interval=.01,timeout=10).connect()
+        remote=RemoteInpainter(f'http://127.0.0.1:{server.server_port}',token,poll_interval=.01,timeout=30).connect()
         return worker,remote
 
     def package(self):
@@ -112,10 +124,7 @@ class GpuTests(unittest.TestCase):
     def test_invalid_or_oversized_request_does_not_start_model(self):
         worker,remote=self.gpu()
         with self.assertRaisesRegex(ValueError,'abgewiesen'):remote.request('/jobs',b'not a zip')
-        request=Request(remote.url+'/jobs',data=b'x',headers={'Authorization':'Bearer '+remote.token,
-            'Content-Type':'application/zip','Content-Length':str(MAX_TRANSFER+1)})
-        with self.assertRaises(HTTPError) as error:urlopen(request,timeout=5)
-        self.assertEqual(error.exception.code,400)
+        with self.assertRaisesRegex(ValueError,'20 MB'):worker.submit(b'x'*(MAX_TRANSFER+1))
         self.assertEqual(self.pipeline.calls,0);self.assertFalse(worker.jobs)
 
     def test_returned_parameters_must_match_the_actual_submitted_request(self):

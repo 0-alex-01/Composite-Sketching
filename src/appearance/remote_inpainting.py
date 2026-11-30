@@ -30,7 +30,8 @@ class RemoteInpainter:
     def request(self, path, content=None, *, binary=False):
         limit = MAX_TRANSFER if binary else 32_000
         request = Request(self.url+path,data=content,headers={
-            'Authorization':'Bearer '+self.token,'Content-Type':'application/zip' if content is not None else 'application/json'})
+            'Authorization':'Bearer '+self.token,'ngrok-skip-browser-warning':'1',
+            'Content-Type':'application/zip' if content is not None else 'application/json'})
         try:
             with build_opener(NoRedirect).open(request,timeout=60 if content is not None or binary else 12) as response:
                 result = response.read(limit+1)
@@ -75,4 +76,4 @@ class RemoteInpainter:
             if state.get('status')!='running':raise ValueError('Unbekannter GPU-Auftragsstatus.')
             progress('GPU: '+str(state.get('phase','Verarbeitung'))[:300])
             time.sleep(self.poll_interval)
-        raise ValueError('GPU-Zeitlimit nach 30 Minuten erreicht. Notebook prüfen; kein automatischer Neustart des Auftrags.')
+        raise ValueError(f'GPU-Zeitlimit nach {self.timeout:g} Sekunden erreicht. Notebook prüfen; kein automatischer Neustart des Auftrags.')

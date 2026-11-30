@@ -47,6 +47,53 @@ erreichbar. Es werden keine Beschränkungen der Laufzeit umgangen.
 
 ## Verbindung und erneutes Ausführen
 
+**Cloudflare-Fehler `quick tunnel provisioning failed with status 429`:** Der
+Tunnel-Anbieter begrenzt die Erstellung. Aus dieser Meldung lässt sich weder die
+genaue Ursache noch eine verlässliche Wartezeit ablesen. Das ist kein SDXL- oder
+GPU-Speicherfehler. Keine schnellen Wiederholungen und kein Neustart der GPU-
+Laufzeit: später erneut versuchen oder im aktualisierten Notebook die Tunnel-
+Zelle auf `TUNNEL_PROVIDER = 'ngrok'` setzen. Die Fehlererkennung wartet bei diesem
+Fall nicht mehr 35 Sekunden auf eine unmögliche Adresse und startet nicht erneut.
+
+ngrok ist optional und erfordert ein eigenes Konto mit persönlichem
+[ngrok-Authtoken](https://dashboard.ngrok.com/get-started/your-authtoken).
+Dieser wird maskiert eingegeben; er ist **nicht** der GPU-Verbindungscode und
+gehört nicht in den Chat. Das [Free-Angebot](https://ngrok.com/docs/pricing-limits/free-plan-limits)
+hat eigene Kontingente. Kein kostenpflichtiger Tarif wird automatisch gebucht.
+Die Daten werden bei Auswahl von ngrok durch dessen Tunnel statt Cloudflare
+übertragen. Der GPU-Dienst erfordert weiterhin seinen eigenen Verbindungscode.
+
+Für ein bereits geladenes **altes** Notebook lässt sich die Verbindung ohne
+Quellpaketwechsel oder erneutes Modellladen in einer neuen Colab-Zelle herstellen:
+
+```python
+import subprocess, sys, getpass
+from pathlib import Path
+from types import SimpleNamespace
+subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', 'pyngrok==9.1.5'], check=True)
+from pyngrok import ngrok, conf
+
+if globals().get('gpu_tunnel') is not None:
+    gpu_tunnel.stop()
+folder = Path('/content/appearance_ngrok')
+folder.mkdir(exist_ok=True)
+cfg = conf.PyngrokConfig(
+    ngrok_path=str(folder / 'ngrok'), config_path=str(folder / 'ngrok.yml'),
+    config_version='2', auth_token=getpass.getpass('Persönlichen ngrok-Authtoken eingeben: '))
+tunnel = ngrok.connect(gpu_server.server_port, 'http', pyngrok_config=cfg,
+                      bind_tls=True, inspect=False)
+gpu_tunnel = SimpleNamespace(url=tunnel.public_url,
+    stop=lambda: ngrok.disconnect(tunnel.public_url, pyngrok_config=cfg))
+print('Dienst-Adresse:', gpu_tunnel.url)
+print('Verbindungscode:', gpu_code)
+```
+
+Die dabei ausgegebenen Dienstwerte lokal verbinden. SDXL und `gpu_server` werden
+von dieser Zelle nicht neu geladen. Im aktualisierten Notebook ist diese Auswahl
+bereits eingebaut. Der Helfer verwendet eine eigene ngrok-Konfiguration und einen
+eigenen Agentpfad; er verändert keine globalen ngrok-Einstellungen. Die Verbindung
+wird per HTTPS erstellt und die Request-Inspektion deaktiviert.
+
 - Nach neuem Tunnel ändert sich die Adresse; lokal erneut verbinden. Nur die
   Tunnel-Zelle erneut ausführen lädt das Modell nicht neu.
 - Nach erneutem Dienststart kann sich der Code ändern. Adresse und Code stammen
@@ -126,6 +173,10 @@ Browser: Bild / Masken-Bytearray / Beschreibung / Parameter
   `56f13335143ec0e22772963290683a84a04114a35ec64cbc794a4d39ff9bb8cf`.
   Die Datei wird vor Ausführung gegen Größe und Hash geprüft. Quick Tunnels sind
   für Entwicklung/Tests, haben keine Verfügbarkeitsgarantie und ändern ihre Adresse.
+  Als manuell wählbare Alternative steht `start_ngrok` mit `pyngrok==9.1.5` bereit;
+  es gibt keinen automatischen Anbieterwechsel. Der lokale HTTP-Client sendet den
+  von ngrok dokumentierten Header gegen die HTML-Zwischenseite. Bearer-Authentifizierung
+  und Redirect-Schutz bleiben erhalten.
 
 ## Diagnose und Grenzen
 
@@ -183,6 +234,18 @@ neuen Dienst sowie ein externer Colab-/Cloudflare-Tunnel konnten hier nicht
 ausgeführt werden. Die Tests belegen den lokalen Übertragungs- und Prüfablauf,
 keine neue Aussage zur Bildqualität oder GPU-Laufzeit. Diese Prüfung erfolgt
 beim anschließenden Einsatz des vorbereiteten Notebooks.
+
+Ergänzende Tunnelprüfung nach dem gemeldeten Cloudflare-429: Sechs neue Tests
+prüfen den sofortigen Abbruch ohne Wiederholung, frühzeitiges Prozessende,
+erfolgreiche Adresserkennung, isolierte ngrok-Konfiguration, HTTPS/Inspektion,
+keine Tokenübernahme in Fehlermeldungen und den ngrok-HTTP-Header. Zusammen mit
+den 14 GPU-Transporttests bestehen 20 gezielte Tests. Die Tunnel-Prozesse und
+ngrok-Aufrufe werden dabei kontrolliert simuliert; ein echter ngrok-Tunnel kann
+hier ohne persönliches Konto/Authtoken nicht geprüft werden.
+
+```powershell
+.venv/Scripts/python.exe -m unittest tests.test_gpu_tunnel tests.test_appearance_gpu
+```
 
 Notebooks reproduzierbar neu erzeugen:
 

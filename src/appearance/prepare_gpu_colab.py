@@ -18,7 +18,7 @@ def build_notebook():
         '3. Dienst und Tunnel starten; Adresse und Verbindungscode lokal eintragen.\n'
         '4. Im Browser Maske prüfen und **Bearbeitung starten** drücken.\n\n'
         'Beim Start einer Bearbeitung werden das Arbeitsbild, die Maske und die '
-        'Bildbeschreibung über HTTPS/Cloudflare an diese Laufzeit übertragen. Die Adresse allein '
+        'Bildbeschreibung über HTTPS und den gewählten Tunnel-Anbieter an diese Laufzeit übertragen. Die Adresse allein '
         'genügt nicht: Alle Dienstendpunkte benötigen den zufälligen Verbindungscode. '
         'Code nicht weitergeben. Es handelt sich nicht um einen kostenpflichtigen API-Schlüssel.\n\n'
         '**Laufzeit beachten:** Kostenloses Colab schränkt primäre Nutzung über externe '
@@ -46,11 +46,27 @@ def build_notebook():
     add('markdown','## Verbindung zum Browser\n\nNur diese Tunnel-Zelle erneut ausführen, '
         'falls die Adresse nicht erreichbar ist. SDXL bleibt geladen. '
         'Der Tunnel-Helfer lädt eine feste Cloudflare-Version mit SHA-256-Prüfung. '
-        'Die Adresse ändert sich bei einem neuen Tunnel und muss lokal neu verbunden werden.')
-    add('code',"from src.appearance.gpu_tunnel import start_tunnel\n"
+        'Bei Cloudflare **HTTP 429** keine schnellen Wiederholungen: später erneut versuchen '
+        'oder unten `TUNNEL_PROVIDER = "ngrok"` setzen. ngrok erfordert ein eigenes Konto '
+        'und einen persönlichen [Authtoken](https://dashboard.ngrok.com/get-started/your-authtoken), '
+        'der maskiert abgefragt wird. Dieser ist nicht der Verbindungscode des GPU-Dienstes. '
+        'Das ngrok-Free-Angebot hat eigene Nutzungsgrenzen; kein kostenpflichtiger Tarif wird automatisch gebucht. '
+        '[ngrok-Limits](https://ngrok.com/docs/pricing-limits/free-plan-limits)\n\n'
+        'Nach einem Anbieter-/Adresswechsel lokal neu verbinden. Keinen Laufzeitneustart vornehmen; '
+        'Modell und Dienst müssen dafür nicht neu geladen werden.')
+    add('code',"from src.appearance.gpu_tunnel import start_tunnel, start_ngrok\n"
+        "TUNNEL_PROVIDER = 'cloudflare'  # Bei HTTP 429 optional auf 'ngrok' setzen.\n"
+        "if TUNNEL_PROVIDER not in ('cloudflare', 'ngrok'):\n    raise ValueError('cloudflare oder ngrok auswählen.')\n"
         "old_tunnel = globals().get('gpu_tunnel')\n"
         "if old_tunnel is not None:\n    old_tunnel.stop()\n"
-        "gpu_tunnel = start_tunnel(gpu_server.server_port, Path('/content/appearance_tunnel'))\n"
+        "if TUNNEL_PROVIDER == 'cloudflare':\n"
+        "    gpu_tunnel = start_tunnel(gpu_server.server_port, Path('/content/appearance_tunnel'))\n"
+        "else:\n"
+        "    import getpass, subprocess, sys\n"
+        "    subprocess.run([sys.executable, '-m', 'pip', 'install', '--quiet', 'pyngrok==9.1.5'], check=True)\n"
+        "    ngrok_secret = getpass.getpass('Persönlichen ngrok-Authtoken eingeben (nicht den GPU-Code): ')\n"
+        "    try:\n        gpu_tunnel = start_ngrok(gpu_server.server_port, Path('/content/appearance_ngrok'), ngrok_secret)\n"
+        "    finally:\n        del ngrok_secret\n"
         "print('Dienst-Adresse:', gpu_tunnel.url)\nprint('Verbindungscode:', gpu_code)\n"
         "print('Im lokalen Gesichtslabor unter GPU-Dienst verbinden eintragen. Danach Bearbeitung starten.')\n")
     add('markdown','## Prüfen und testen\n\nDie folgende Zelle prüft nur den lokalen Dienst. '
