@@ -12,6 +12,25 @@ from .packages import MODEL_ID, load_request
 from .service import save_result
 
 
+def inference_crop(image, mask, operation):
+    """Give local beard edits face context rather than mostly background.
+
+    This selects model INPUT, not edit permission. The original full-size mask
+    remains authoritative when the generated patch is placed back into the image.
+    """
+    if operation not in ('add_beard', 'add_moustache', 'remove_beard'):
+        return (0, 0, *image.size)
+    left, top, right, bottom = mask.getbbox()
+    width, height = right-left, bottom-top
+    side = max(64, int(np.ceil(max(width*1.7, height*2.1))))
+    crop_width, crop_height = min(side, image.width), min(side, image.height)
+    # Include more context above the beard: nose, eyes and upper cheeks.
+    cx, cy = (left+right)/2, (top+bottom)/2-height*.25
+    x = max(0, min(image.width-crop_width, round(cx-crop_width/2)))
+    y = max(0, min(image.height-crop_height, round(cy-crop_height/2)))
+    return (x, y, x+crop_width, y+crop_height)
+
+
 class SdxlInpainter:
     def __init__(self,*,pipeline=None,device='cuda',local_files_only=False):
         self.pipeline=pipeline
@@ -38,19 +57,32 @@ class SdxlInpainter:
         if progress:progress('SDXL laden (beim ersten Aufruf ggf. Gewichte herunterladen)')
         self.load()
         import torch
+        gpu_memory=dict(cuda_available=False)
+        if self.device=='cuda' and torch.cuda.is_available():
+            torch.cuda.reset_peak_memory_stats()
+            free,total=torch.cuda.mem_get_info()
+            gpu_memory=dict(cuda_available=True,total_bytes=total,free_bytes_before=free,
+                allocated_bytes_before=torch.cuda.memory_allocated(),reserved_bytes_before=torch.cuda.memory_reserved())
         options=request['parameters'];started=time.perf_counter()
-        scale=min(1.,options['max_side']/max(original.size))
-        size=tuple(max(1,round(dimension*scale)) for dimension in original.size)
+        crop=inference_crop(original,mask,request['operation'])
+        content=original.crop(crop)
+        # SDXL was trained at 1024px. Beard patches should use the selected
+        # resolution even when the source face is small. Other edits retain
+        # the existing full-image sizing behavior.
+        local_edit=request['operation'] in ('add_beard','add_moustache','remove_beard')
+        scale=options['max_side']/max(content.size)
+        if not local_edit:scale=min(1.,scale)
+        size=tuple(max(1,round(dimension*scale)) for dimension in content.size)
         inference_size=tuple(max(64,(dimension+63)//64*64) for dimension in size)
-        resized=original.resize(size,Image.Resampling.LANCZOS)
+        resized=content.resize(size,Image.Resampling.LANCZOS)
         # Generation sees the entire allowed support; final compositing uses the
         # actual soft mask. Padding is never authorized for generation.
-        binary=Image.fromarray((np.asarray(mask)>0).astype('uint8')*255).resize(size,Image.Resampling.NEAREST)
+        binary=Image.fromarray((np.asarray(mask.crop(crop))>0).astype('uint8')*255).resize(size,Image.Resampling.NEAREST)
         padded=Image.new('RGB',inference_size);padded.paste(resized)
         padded_mask=Image.new('L',inference_size);padded_mask.paste(binary)
         callbacks = {}
         if progress:
-            progress('Bild vorbereiten und Diffusion starten')
+            progress('Gesichtsausschnitt vorbereiten und Diffusion starten' if local_edit else 'Bild vorbereiten und Diffusion starten')
             def step(pipe, index, _timestep, tensors):
                 total = int(getattr(pipe,'num_timesteps',max(1,int(options['steps']*options['strength']))))
                 progress(f'Diffusion Schritt {index+1}/{total}')
@@ -62,10 +94,17 @@ class SdxlInpainter:
                 num_inference_steps=options['steps'],guidance_scale=options['guidance'],strength=options['strength'],
                 generator=torch.Generator(device='cpu').manual_seed(options['seed']),**callbacks).images[0]
         if progress:progress('Ergebnis zusammensetzen und Pixelschutz prüfen')
+        if gpu_memory['cuda_available']:
+            torch.cuda.synchronize()
+            gpu_memory.update(peak_allocated_bytes=torch.cuda.max_memory_allocated(),
+                peak_reserved_bytes=torch.cuda.max_memory_reserved(),free_bytes_after=torch.cuda.mem_get_info()[0])
         if generated.size!=inference_size:raise ValueError('Unerwartete Ausgabegröße des Bildmodells.')
-        generated=generated.convert('RGB').crop((0,0,*size)).resize(original.size,Image.Resampling.LANCZOS)
-        result=Image.composite(generated,original,mask)
+        generated=generated.convert('RGB').crop((0,0,*size)).resize(content.size,Image.Resampling.LANCZOS)
+        restored=original.copy();restored.paste(generated,crop[:2])
+        result=Image.composite(restored,original,mask)
         recorded=dict(request,inference_size=list(inference_size),inference_content_size=list(size),
+            inference_crop=list(crop),preparation_version=2,
+            gpu_memory=gpu_memory,
             device=self.device,versions={name:importlib.metadata.version(name) for name in ('torch','diffusers','transformers')})
         folder=Path(output)/uuid4().hex
         metrics=save_result(folder,original,original,mask,result,recorded,time.perf_counter()-started)

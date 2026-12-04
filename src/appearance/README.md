@@ -1,6 +1,14 @@
 # Manuelle Tests für Farbe, Iris und Masken
 
-Stand: 28. November 2026. Eigenständige Anwendung ohne LLM, Dialog oder API-Key.
+**1. Dezember:** [Bart-/Haarerkennung mit Maskenprüfung](DETECTION_REVIEW_2026-12-01.md)
+und [getrennt testbarer Qwen-/JSON-Auftrag](../face_actions/README.md).
+Der manuelle Weg bleibt ohne LLM nutzbar. Neue Arbeiten liegen auf
+`feature/appearance-validation-actions`.
+
+Aktuelle Korrektur: [Vollbartfläche, passende Prompts und Gesichtsausschnitt](FULL_BEARD_UPDATE_2026-12-01.md).
+
+Basisstand: 28. November 2026. Eigenständiger manueller Testweg ohne LLM oder API-Key;
+seit 1. Dezember mit optionalem, getrenntem Qwen-Prüfbereich.
 Entwicklungsbasis ist der UI-Branch. `main` wird weder ausgecheckt noch verändert.
 
 Branches: `feature/appearance-colors` enthält die Farb-/Maskenoberfläche;

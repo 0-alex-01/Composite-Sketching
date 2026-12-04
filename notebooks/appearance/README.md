@@ -1,5 +1,11 @@
 # Bildbearbeitung ohne LLM: direkt oder per Testpaket
 
+Zusätzlich: [`face_actions_qwen.ipynb`](face_actions_qwen.ipynb) prüft 20 feste
+Textfälle für Warping, Farbe und Bart auf einer getrennten Qwen-GPU. Es verändert
+keine Bilder und startet standardmäßig keinen Tunnel. Der neue Browserbereich
+kann denselben Auftrag auch als JSON **ohne Qwen** prüfen und anwenden.
+[Anleitung und offene GPU-Abnahme](../../src/face_actions/README.md).
+
 Lokal starten:
 
 ```powershell

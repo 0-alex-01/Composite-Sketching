@@ -1,0 +1,124 @@
+"""One versioned JSON contract for warping, color and bounded beard edits."""
+import copy
+import json
+from pathlib import Path
+
+VERSION=1
+PROTOCOL='face-actions-v1'
+PROMPT_VERSION='face-actions-v1.0'
+LEVELS=('small','medium','strong')
+SIDES=('all','image-left','image-right')
+STYLES=('full_beard','moustache','goatee','stubble','beard_only')
+REASONS=('ambiguous','ambiguous_side','multiple_changes','unsupported','no_change','capabilities')
+PALETTES={
+    'hair':('black','dark_brown','brown','blond','red','gray','white'),
+    'beard':('black','dark_brown','brown','blond','red','gray','white'),
+    'iris':('brown','blue','green','gray','hazel'),
+}
+
+
+def obj(properties):
+    return dict(type='object',properties=properties,required=list(properties),additionalProperties=False)
+
+
+def enum(values):return dict(type='string',enum=list(values))
+
+
+def warp_keys():
+    if 'FROZEN_WARP_KEYS' in globals():return FROZEN_WARP_KEYS
+    snapshot=Path(__file__).with_name('warp_keys.json')
+    if snapshot.is_file():return [tuple(item) for item in json.loads(snapshot.read_text(encoding='utf8'))]
+    from src.llm_edit.catalog import CATALOG
+    return sorted(CATALOG)
+
+
+def schema(keys=None):
+    keys=warp_keys() if keys is None else keys
+    shared=dict(intensity=enum(LEVELS),selection=enum(SIDES),reference=enum(('current',)))
+    warp=obj(dict(tool=enum(('warp',)),region=enum(sorted({r for r,o in keys})),
+        operation=enum(sorted({o for r,o in keys})),direction=enum(('increase','decrease')),**shared))
+    color=obj(dict(tool=enum(('color',)),operation=enum(('recolor',)),region=enum(PALETTES),
+        color=enum(sorted({c for colors in PALETTES.values() for c in colors})),**shared))
+    brightness=obj(dict(tool=enum(('color',)),operation=enum(('brightness',)),
+        region=enum(('hair','beard','iris','skin')),direction=enum(('increase','decrease')),**shared))
+    beard=obj(dict(tool=enum(('inpaint',)),region=enum(('beard',)),operation=enum(('add','remove')),
+        style=enum(STYLES),color=enum(('current',*PALETTES['beard'])),**shared))
+    return obj(dict(schema_version=dict(type='integer',enum=[VERSION]),
+        status=enum(('edit','clarify','noop','help')),
+        action=dict(anyOf=[warp,color,brightness,beard,dict(type='null')]),
+        reason=dict(anyOf=[enum(REASONS),dict(type='null')]),
+        question=dict(anyOf=[dict(type='string',minLength=1,maxLength=240),dict(type='null')])))
+
+
+def validate(value,keys=None):
+    """Grammar is not authorization. Check combinations again before any effect."""
+    if not isinstance(value,dict) or set(value)!={'schema_version','status','action','reason','question'}:
+        raise ValueError('Unvollständiger oder erweiterter Auftragsrahmen.')
+    if type(value['schema_version']) is not int or value['schema_version']!=VERSION:
+        raise ValueError('Unbekannte Auftragsversion.')
+    status,action,reason,question=(value[k] for k in ('status','action','reason','question'))
+    if not isinstance(status,str) or (reason is not None and not isinstance(reason,str)):
+        raise ValueError('Status und Grund müssen Textwerte sein.')
+    if status!='edit':
+        allowed={'clarify':REASONS[:4],'noop':('no_change',),'help':('capabilities',)}
+        if status not in allowed or action is not None or reason not in allowed[status]:
+            raise ValueError('Widersprüchliche Nichtbearbeitung.')
+        if status=='clarify':
+            if not isinstance(question,str) or not question.strip() or len(question)>240:
+                raise ValueError('Konkrete Rückfrage fehlt.')
+        elif question is not None:raise ValueError('Unerwartete Rückfrage.')
+        return copy.deepcopy(value)
+    if reason is not None or question is not None or not isinstance(action,dict):
+        raise ValueError('Eine Bearbeitung darf keine Rückfrage enthalten.')
+    if not all(isinstance(item,str) for item in action.values()):raise ValueError('Werkzeugparameter müssen Textwerte sein.')
+    if action.get('intensity') not in LEVELS or action.get('selection') not in SIDES or action.get('reference')!='current':
+        raise ValueError('Ungültige Intensität, Seite oder Referenz.')
+    tool,region,operation=(action.get(k) for k in ('tool','region','operation'))
+    common={'tool','region','operation','intensity','selection','reference'}
+    if tool=='warp':
+        expected=common|{'direction'}
+        if (region,operation) not in (warp_keys() if keys is None else keys):
+            raise ValueError('Dieser Warping-Regler existiert nicht.')
+        if action.get('direction') not in ('increase','decrease'):raise ValueError('Ungültige Richtung.')
+        if action['selection']!='all' and region not in ('eyes','ears','eyebrows'):
+            raise ValueError('Keine Seitenauswahl für diesen Regler.')
+    elif tool=='color':
+        if operation=='recolor':
+            expected=common|{'color'}
+            if region not in PALETTES or action.get('color') not in PALETTES[region]:
+                raise ValueError('Nicht unterstützte Farbe für diesen Bereich.')
+        elif operation=='brightness':
+            expected=common|{'direction'}
+            if region not in ('hair','beard','iris','skin') or action.get('direction') not in ('increase','decrease'):
+                raise ValueError('Ungültige Helligkeitsänderung.')
+        else:raise ValueError('Unbekannte Farboperation.')
+        if action['selection']!='all' and region!='iris':raise ValueError('Nur Iris unterstützt eine Farb-Seitenauswahl.')
+    elif tool=='inpaint':
+        expected=common|{'style','color'}
+        if region!='beard' or operation not in ('add','remove') or action.get('style') not in STYLES:
+            raise ValueError('Nicht unterstützter Bartauftrag.')
+        if operation=='remove' and action['style'] not in ('full_beard','moustache','beard_only'):
+            raise ValueError('Zum Entfernen ganzen Bart, Schnurrbart oder Bart ohne Schnurrbart nennen.')
+        if action.get('color') not in ('current',*PALETTES['beard']) or (operation=='remove' and action['color']!='current'):
+            raise ValueError('Bartfarbe nur beim Hinzufügen angeben; sonst current verwenden.')
+        if action['selection']!='all':raise ValueError('Einseitige Bartstile werden noch nicht unterstützt.')
+    else:raise ValueError('Unbekanntes Werkzeug; kein automatischer Diffusions-Fallback.')
+    if set(action)!=expected:raise ValueError('Zusätzliche oder fehlende Werkzeugparameter.')
+    return copy.deepcopy(value)
+
+
+def unique_fields(pairs):
+    result={}
+    for key,value in pairs:
+        if key in result:raise ValueError('Doppeltes JSON-Feld: '+key)
+        result[key]=value
+    return result
+
+
+def decode_semantic(content):return validate(json.loads(content,object_pairs_hook=unique_fields))
+
+
+def signature(decision):
+    value=validate(decision)
+    if value['status']!='edit':return [value['status'],value['reason']]
+    return value['action']

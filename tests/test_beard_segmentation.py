@@ -90,6 +90,41 @@ class BeardTests(unittest.TestCase):
                 with self.assertRaises(ValueError):provider.generate(Image.new('RGB',(100,100)),'beard',**options)
                 detector.assert_not_called()
 
+    def test_goatee_protects_upper_lip_and_cheeks(self):
+        points=landmarks()
+        jaw_ids=[234,93,132,58,172,136,150,149,176,148,152,377,400,378,379,365,397,288,361,323,454]
+        for ident,angle in zip(jaw_ids,np.linspace(0,np.pi,len(jaw_ids))):
+            points[ident]=(50-40*np.cos(angle),40+55*np.sin(angle))
+        image=Image.new('RGB',(100,100))
+        mask,meta=creation_mask(image,points,part='beard-only',style='goatee')
+        full,_=creation_mask(image,points,part='beard-only')
+        self.assertGreater(mask.getpixel((50,80)),100)
+        for point in [(15,65),(85,65),(50,49),(50,60)]:self.assertEqual(mask.getpixel(point),0)
+        self.assertTrue(np.all(np.asarray(mask)<=np.asarray(full)))
+        self.assertEqual(meta['style'],'goatee')
+
+    def test_full_beard_covers_cheeks_and_below_lip_instead_of_just_jaw(self):
+        points=landmarks()
+        jaw_ids=[234,93,132,58,172,136,150,149,176,148,152,377,400,378,379,365,397,288,361,323,454]
+        for ident,angle in zip(jaw_ids,np.linspace(0,np.pi,len(jaw_ids))):
+            points[ident]=(50-40*np.cos(angle),40+55*np.sin(angle))
+        image=Image.new('RGB',(100,100))
+        complete,meta=creation_mask(image,points,part='all')
+        beard,_=creation_mask(image,points,part='beard-only')
+        for mask in (complete,beard):
+            for point in [(30,56),(70,56),(50,70),(50,88)]:
+                self.assertGreater(mask.getpixel(point),100,point)
+            for point in [(50,60),(50,45),(50,30),(5,70)]:
+                self.assertEqual(mask.getpixel(point),0,point)
+        self.assertGreater(complete.getpixel((50,49)),100)
+        self.assertEqual(beard.getpixel((50,49)),0)
+        self.assertEqual(meta['layout_version'],2)
+        rotated=points.copy();rotated[:,0]=99-points[:,1];rotated[:,1]=points[:,0]
+        actual,_=creation_mask(image,rotated,part='all')
+        expected=np.asarray(complete.transpose(Image.Transpose.ROTATE_270))>127
+        support=np.asarray(actual)>127
+        self.assertGreater(np.count_nonzero(expected&support)/np.count_nonzero(expected|support),.94)
+
     def test_creation_job_roundtrip_accepts_moustache_inpaint_preset(self):
         from src.appearance.packages import load_request, PRESETS
         image=Image.new('RGB',(100,100),(150,110,90));provider=MaskProvider()

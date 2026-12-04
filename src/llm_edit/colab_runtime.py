@@ -49,6 +49,10 @@ class ColabInterpreter:
         self.payload = payload
         self.contract = contract_for(payload)
         self.model = None
+        self.n_ctx=payload.get('context_tokens',4096)
+        self.max_tokens=payload.get('max_output_tokens',256 if hasattr(self.contract,'messages_for_request') else 128)
+        if type(self.n_ctx) is not int or self.n_ctx not in (4096,8192) or type(self.max_tokens) is not int or self.max_tokens not in (128,256,384):
+            raise ValueError('Nicht unterstütztes Kontext-/Ausgabelimit.')
 
     def load(self):
         import torch
@@ -105,9 +109,9 @@ class ColabInterpreter:
                                    'lm-format-enforcer', 'huggingface-hub', 'tokenizers')},
             prompt_version=self.payload['prompt_version'],
             generation_policy='explicit-greedy-v1',
-            settings=dict(n_ctx=4096, do_sample=False, use_model_defaults=False,num_beams=1,
+            settings=dict(n_ctx=self.n_ctx, do_sample=False, use_model_defaults=False,num_beams=1,
                           temperature=1.,top_p=1.,top_k=None,seed=42,
-                          max_tokens=256 if hasattr(self.contract,'messages_for_request') else 128,
+                          max_tokens=self.max_tokens,
                           repeat_penalty=1., enable_thinking=False),
             chat_template_sha256=digest(self.tokenizer.chat_template))
         print('Modell geladen. Es findet kein Training statt.', flush=True)
@@ -133,8 +137,8 @@ class ColabInterpreter:
                     add_generation_prompt=True, enable_thinking=False)
         inputs = self.tokenizer(prompt, return_tensors='pt', add_special_tokens=False).to('cuda:0')
         length = inputs['input_ids'].shape[-1]
-        max_tokens=256 if hasattr(self.contract,'messages_for_request') else 128
-        if length + max_tokens > 4096:
+        max_tokens=self.max_tokens
+        if length + max_tokens > self.n_ctx:
             raise ValueError('Anweisung überschreitet den Vergleichskontext; kein Abschneiden.')
         # A new parser per independent request; no state from the previous answer.
         schema = self.contract.schema_for_request(text) if hasattr(self.contract, 'schema_for_request') else self.payload['schema']
@@ -188,7 +192,7 @@ def reuse_loaded_interpreter(existing, payload):
     if 'settings' in engine.metadata:
         engine.metadata['settings']=dict(engine.metadata['settings'],
             do_sample=False,use_model_defaults=False,num_beams=1,temperature=1.,top_p=1.,top_k=None,
-            max_tokens=256 if hasattr(engine.contract,'messages_for_request') else 128)
+            n_ctx=engine.n_ctx,max_tokens=engine.max_tokens)
     return engine
 
 

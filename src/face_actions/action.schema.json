@@ -1,0 +1,421 @@
+{
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "type": "integer",
+      "enum": [
+        1
+      ]
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "edit",
+        "clarify",
+        "noop",
+        "help"
+      ]
+    },
+    "action": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "tool": {
+              "type": "string",
+              "enum": [
+                "warp"
+              ]
+            },
+            "region": {
+              "type": "string",
+              "enum": [
+                "cloth",
+                "ears",
+                "eyebrows",
+                "eyes",
+                "face",
+                "hair",
+                "lips",
+                "lower_lip",
+                "mouth",
+                "neck",
+                "nose",
+                "upper_lip"
+              ]
+            },
+            "operation": {
+              "type": "string",
+              "enum": [
+                "alar_width",
+                "arch",
+                "arch_position",
+                "bridge_width",
+                "cheek_width",
+                "chin_length",
+                "chin_shift",
+                "chin_width",
+                "collar_depth",
+                "collar_width",
+                "corner_lift",
+                "cupid_lift",
+                "cupid_width",
+                "curve",
+                "forehead_width",
+                "gaze_x",
+                "gaze_y",
+                "hairline_curve",
+                "hairline_lift",
+                "height",
+                "inner_lift",
+                "inner_thickness",
+                "iris_scale",
+                "jaw_width",
+                "left_alar_lift",
+                "left_alar_width",
+                "left_fullness",
+                "left_lift",
+                "left_volume",
+                "left_width",
+                "lobe_length",
+                "lobe_shift",
+                "lobe_size",
+                "lower_center_fullness",
+                "lower_curve",
+                "lower_lid",
+                "lower_thickness",
+                "lower_width",
+                "nostril_lift",
+                "nostril_spacing",
+                "opening",
+                "outer_lift",
+                "protrusion",
+                "right_alar_lift",
+                "right_alar_width",
+                "right_fullness",
+                "right_lift",
+                "right_volume",
+                "right_width",
+                "shift_x",
+                "shift_y",
+                "size",
+                "spacing",
+                "tail_thickness",
+                "temple_width",
+                "tilt_deg",
+                "tip_lift",
+                "tip_shift",
+                "tip_width",
+                "top_height",
+                "upper_center_fullness",
+                "upper_curve",
+                "upper_height",
+                "upper_lid",
+                "upper_thickness",
+                "upper_width",
+                "width"
+              ]
+            },
+            "direction": {
+              "type": "string",
+              "enum": [
+                "increase",
+                "decrease"
+              ]
+            },
+            "intensity": {
+              "type": "string",
+              "enum": [
+                "small",
+                "medium",
+                "strong"
+              ]
+            },
+            "selection": {
+              "type": "string",
+              "enum": [
+                "all",
+                "image-left",
+                "image-right"
+              ]
+            },
+            "reference": {
+              "type": "string",
+              "enum": [
+                "current"
+              ]
+            }
+          },
+          "required": [
+            "tool",
+            "region",
+            "operation",
+            "direction",
+            "intensity",
+            "selection",
+            "reference"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "tool": {
+              "type": "string",
+              "enum": [
+                "color"
+              ]
+            },
+            "operation": {
+              "type": "string",
+              "enum": [
+                "recolor"
+              ]
+            },
+            "region": {
+              "type": "string",
+              "enum": [
+                "hair",
+                "beard",
+                "iris"
+              ]
+            },
+            "color": {
+              "type": "string",
+              "enum": [
+                "black",
+                "blond",
+                "blue",
+                "brown",
+                "dark_brown",
+                "gray",
+                "green",
+                "hazel",
+                "red",
+                "white"
+              ]
+            },
+            "intensity": {
+              "type": "string",
+              "enum": [
+                "small",
+                "medium",
+                "strong"
+              ]
+            },
+            "selection": {
+              "type": "string",
+              "enum": [
+                "all",
+                "image-left",
+                "image-right"
+              ]
+            },
+            "reference": {
+              "type": "string",
+              "enum": [
+                "current"
+              ]
+            }
+          },
+          "required": [
+            "tool",
+            "operation",
+            "region",
+            "color",
+            "intensity",
+            "selection",
+            "reference"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "tool": {
+              "type": "string",
+              "enum": [
+                "color"
+              ]
+            },
+            "operation": {
+              "type": "string",
+              "enum": [
+                "brightness"
+              ]
+            },
+            "region": {
+              "type": "string",
+              "enum": [
+                "hair",
+                "beard",
+                "iris",
+                "skin"
+              ]
+            },
+            "direction": {
+              "type": "string",
+              "enum": [
+                "increase",
+                "decrease"
+              ]
+            },
+            "intensity": {
+              "type": "string",
+              "enum": [
+                "small",
+                "medium",
+                "strong"
+              ]
+            },
+            "selection": {
+              "type": "string",
+              "enum": [
+                "all",
+                "image-left",
+                "image-right"
+              ]
+            },
+            "reference": {
+              "type": "string",
+              "enum": [
+                "current"
+              ]
+            }
+          },
+          "required": [
+            "tool",
+            "operation",
+            "region",
+            "direction",
+            "intensity",
+            "selection",
+            "reference"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "tool": {
+              "type": "string",
+              "enum": [
+                "inpaint"
+              ]
+            },
+            "region": {
+              "type": "string",
+              "enum": [
+                "beard"
+              ]
+            },
+            "operation": {
+              "type": "string",
+              "enum": [
+                "add",
+                "remove"
+              ]
+            },
+            "style": {
+              "type": "string",
+              "enum": [
+                "full_beard",
+                "moustache",
+                "goatee",
+                "stubble",
+                "beard_only"
+              ]
+            },
+            "color": {
+              "type": "string",
+              "enum": [
+                "current",
+                "black",
+                "dark_brown",
+                "brown",
+                "blond",
+                "red",
+                "gray",
+                "white"
+              ]
+            },
+            "intensity": {
+              "type": "string",
+              "enum": [
+                "small",
+                "medium",
+                "strong"
+              ]
+            },
+            "selection": {
+              "type": "string",
+              "enum": [
+                "all",
+                "image-left",
+                "image-right"
+              ]
+            },
+            "reference": {
+              "type": "string",
+              "enum": [
+                "current"
+              ]
+            }
+          },
+          "required": [
+            "tool",
+            "region",
+            "operation",
+            "style",
+            "color",
+            "intensity",
+            "selection",
+            "reference"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "reason": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "ambiguous",
+            "ambiguous_side",
+            "multiple_changes",
+            "unsupported",
+            "no_change",
+            "capabilities"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "question": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "schema_version",
+    "status",
+    "action",
+    "reason",
+    "question"
+  ],
+  "additionalProperties": false
+}

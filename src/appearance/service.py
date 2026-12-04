@@ -4,6 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 import hashlib
 from io import BytesIO
 import json
+import secrets
 from pathlib import Path
 import threading
 import time
@@ -113,6 +114,7 @@ class AppearanceService:
         self.images, self.jobs = {}, {}
         self.lock = threading.RLock()
         self.remote = remote
+        self.actions_remote = None
         self.pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix='appearance')
 
     def connection(self):
@@ -139,7 +141,7 @@ class AppearanceService:
         Image.new('L', image.size).save(folder / 'mask.png')
         with self.lock:
             self.images[ident] = dict(original=image, base=image.copy(), folder=folder,
-                busy=False, revision=0, latest=None, mask_meta=None)
+                busy=False, revision=0, latest=None, mask_meta=None, mask_review=None,prepared_action=None)
         return dict(image_id=ident, size=list(image.size), filename=Path(filename).name, revision=0)
 
     def entry(self, ident):
@@ -147,7 +149,11 @@ class AppearanceService:
             if ident not in self.images:raise ValueError('Bild nicht gefunden. Bitte neu hochladen.')
             return self.images[ident]
 
-    def submit(self, payload):
+    def submit(self, payload,*,validated_action=None):
+        if any(key.startswith('_') for key in payload):raise ValueError('Interne Auftragsfelder sind nicht erlaubt.')
+        if validated_action is not None:
+            from src.face_actions.contract import validate
+            payload=dict(payload,_validated_action=validate(validated_action))
         ident = payload.get('image_id')
         entry = self.entry(ident)
         if payload.get('action') not in ('mask', 'color', 'adopt', 'reset', 'export_inpaint', 'import_inpaint', 'inpaint'):
@@ -159,6 +165,83 @@ class AppearanceService:
             self.jobs[job_id] = dict(id=job_id, status='running', started=time.monotonic(), phase='Vorbereitung', action=payload['action'])
         self.pool.submit(self._run, job_id, entry, dict(payload))
         return dict(id=job_id)
+
+    def actions_connection(self):
+        with self.lock:
+            remote=self.actions_remote
+            return dict(connected=remote is not None,url=remote.url if remote else '',
+                model=remote.metadata if remote else {})
+
+    def configure_actions(self,payload):
+        from src.face_actions.remote import RemoteActions
+        remote=None if payload.get('disconnect') is True else RemoteActions(payload.get('url'),payload.get('token')).connect()
+        with self.lock:self.actions_remote=remote
+        return self.actions_connection()
+
+    def interpret_action(self,text):
+        if not isinstance(text,str) or not text.strip() or len(text)>4000:raise ValueError('1 bis 4000 Zeichen angeben.')
+        with self.lock:
+            remote=self.actions_remote
+            if remote is None:raise ValueError('Qwen verbinden oder unten ein JSON ohne LLM prüfen.')
+            if any(j['status']=='running' and j.get('action')=='interpret_action' for j in self.jobs.values()):
+                raise ValueError('Eine Textprüfung läuft bereits.')
+            ident=uuid4().hex
+            self.jobs[ident]=dict(id=ident,status='running',started=time.monotonic(),phase='Qwen interpretiert Text; kein Bild wird verändert',action='interpret_action')
+        self.pool.submit(self._interpret_action,ident,remote,text);return dict(id=ident)
+
+    def _interpret_action(self,ident,remote,text):
+        from src.face_actions.plans import plan_for
+        try:
+            decision,details=remote.interpret(text);plan=plan_for(decision)
+            with self.lock:self.jobs[ident].update(status='done',outcome=dict(decision=plan['decision'],plan=plan,details=details))
+        except Exception as error:
+            with self.lock:self.jobs[ident].update(status='error',error=str(error))
+
+    @staticmethod
+    def action_plan(value):
+        from src.face_actions.contract import decode_semantic,validate
+        from src.face_actions.plans import plan_for
+        return plan_for(decode_semantic(value) if isinstance(value,str) else validate(value))
+
+    def prepare_action(self,payload):
+        plan=self.action_plan(payload.get('decision'))
+        if not plan['executable']:raise ValueError('Rückfrage, Hilfe oder Nichtänderung: kein Bildauftrag.')
+        if plan['tool']=='warp':raise ValueError('Warping-Auftrag in der bestehenden Warping-Anwendung oder per JSON-Import testen.')
+        return self.submit(dict(image_id=payload.get('image_id'),revision=payload.get('revision'),
+            action='mask',**plan['mask']),validated_action=plan['decision'])
+
+    def apply_action(self,payload):
+        plan=self.action_plan(payload.get('decision'))
+        if not plan['executable'] or plan['tool']=='warp':raise ValueError('Kein ausführbarer Appearance-Auftrag.')
+        entry=self.entry(payload.get('image_id'))
+        with self.lock:
+            prepared=entry.get('prepared_action') or {}
+            if prepared.get('decision')!=plan['decision'] or prepared.get('revision')!=entry['revision']:
+                raise ValueError('Zuerst die Maske genau für diesen JSON-Auftrag vorbereiten.')
+        # Caller-supplied job fields and SDXL prompts are never used here.
+        return self.submit(dict(plan['job'],image_id=payload.get('image_id'),revision=payload.get('revision'),
+            mask=payload.get('mask'),review_token=payload.get('review_token')),validated_action=plan['decision'])
+
+    def review_mask(self,payload):
+        entry=self.entry(payload.get('image_id'))
+        with self.lock:
+            if entry['busy']:raise ValueError('Laufenden Auftrag zuerst abwarten.')
+            if payload.get('confirmed') is not True:raise ValueError('Maske zuerst visuell prüfen und bestätigen.')
+            if payload.get('revision')!=entry['revision']:raise ValueError('Arbeitsbild geändert. Maske erneut prüfen.')
+            mask=read_mask(payload.get('mask'),entry['base'].size)
+            reviewed=dict(token=secrets.token_urlsafe(24),image_sha256=digest(entry['base']),
+                mask_sha256=digest(mask),revision=entry['revision'])
+            entry['mask_review']=reviewed
+            return dict(review_token=reviewed['token'],message='Diese Maske wurde ausdrücklich geprüft.')
+
+    def require_mask_review(self,entry,mask,payload):
+        if not (entry['mask_meta'] or {}).get('review_required'):return
+        reviewed=entry.get('mask_review') or {}
+        if (not reviewed or payload.get('review_token')!=reviewed.get('token') or
+            reviewed.get('revision')!=entry['revision'] or reviewed.get('image_sha256')!=digest(entry['base']) or
+            reviewed.get('mask_sha256')!=digest(mask)):
+            raise ValueError('Automatischen Haar-/Bartvorschlag zuerst visuell prüfen und „Maske geprüft“ bestätigen. '
+                'Nach Änderungen an Maske oder Arbeitsbild erneut bestätigen.')
 
     def state(self, ident):
         with self.lock:
@@ -181,6 +264,8 @@ class AppearanceService:
                 entry['base'].save(entry['folder'] / 'base.png')
                 Image.new('L', entry['base'].size).save(entry['folder'] / 'mask.png')
                 entry['mask_meta'] = None
+                entry['mask_review'] = None
+                entry['prepared_action'] = None
                 outcome = dict(status=action, revision=entry['revision'], message='Arbeitsbild aktualisiert. Maske bitte neu bestimmen.')
             else:
                 if payload.get('revision') != entry['revision']:
@@ -198,13 +283,19 @@ class AppearanceService:
                         options = dict(part=payload.get('beard_part', 'all'), confidence=payload.get('beard_confidence', .25),
                             mode=payload.get('beard_mode', 'detect'), scale=payload.get('beard_scale', 1.),
                             padding=payload.get('beard_padding', 0))
+                        if payload.get('beard_style') is not None:options['style']=payload['beard_style']
                     mask, meta = self.provider.generate(entry['base'], region, **options)
+                    validated=payload.get('_validated_action')
+                    if validated is not None:meta=dict(meta,review_required=True)
                     validate_mask(mask, entry['base'].size).save(entry['folder'] / 'mask.png')
                     entry['mask_meta'] = dict(meta, region=region, revision=entry['revision'], mask_sha256=digest(mask))
+                    entry['mask_review']=None
+                    entry['prepared_action']=dict(decision=validated,revision=entry['revision']) if validated else None
                     outcome = dict(status='mask', mask=entry['mask_meta'], message='Maske erstellt. Bitte prüfen und bei Bedarf korrigieren.')
                 elif action in ('export_inpaint','inpaint'):
                     from .packages import request_for, write_request
                     mask = read_mask(payload.get('mask'), entry['base'].size)
+                    self.require_mask_review(entry,mask,payload)
                     request = request_for(entry['base'], mask, region, payload.get('operation'),
                         payload.get('prompt'), payload.get('parameters'), payload.get('negative_prompt', ''))
                     if action == 'export_inpaint':
@@ -219,13 +310,15 @@ class AppearanceService:
                         def progress(phase):
                             with self.lock:self.jobs[job_id]['phase'] = phase
                         content = remote.run(source,progress)
-                        outcome = self._import_result(entry,content,job_id,expected=request,remote=remote)
+                        outcome = self._import_result(entry,content,job_id,expected=request,remote=remote,
+                            review_token=payload.get('review_token'),validated_action=payload.get('_validated_action'))
                 elif action == 'import_inpaint':
                     content = base64.b64decode(payload.get('content', ''), validate=True)
-                    outcome = self._import_result(entry,content,job_id)
+                    outcome = self._import_result(entry,content,job_id,review_token=payload.get('review_token'))
                 else:
                     self.jobs[job_id]['phase'] = 'Farbe und Differenz berechnen'
                     mask = read_mask(payload.get('mask'), entry['base'].size)
+                    self.require_mask_review(entry,mask,payload)
                     options = payload.get('parameters', {})
                     if not isinstance(options, dict):raise ValueError('Parameterobjekt erwartet.')
                     result = recolor(entry['base'], mask, **options)
@@ -234,6 +327,7 @@ class AppearanceService:
                         parameters=options, image_sha256=digest(entry['base']), mask_sha256=digest(mask),
                         mask_origin=entry['mask_meta'], mask_manually_changed=entry['mask_meta'] is None or
                             entry['mask_meta'].get('mask_sha256') != digest(mask), revision=entry['revision'])
+                    if payload.get('_validated_action') is not None:request['validated_action']=payload['_validated_action']
                     metrics = save_result(run, entry['original'], entry['base'], mask, result, request,
                                           time.monotonic() - self.jobs[job_id]['started'])
                     entry['latest'] = run
@@ -246,12 +340,13 @@ class AppearanceService:
         finally:
             with self.lock:entry['busy'] = False
 
-    def _import_result(self, entry, content, job_id, *, expected=None, remote=None):
+    def _import_result(self, entry, content, job_id, *, expected=None, remote=None,review_token=None,validated_action=None):
         from .packages import zip_members, request_for
         if len(content) > 20_000_000:raise ValueError('Ergebnis-ZIP maximal 20 MB.')
         data = zip_members(BytesIO(content), ('base.png','mask.png','result.png','request.json'))
         original = read_image(data['base.png']);result = read_image(data['result.png'])
         mask = read_mask(base64.b64encode(data['mask.png']).decode(),entry['base'].size)
+        self.require_mask_review(entry,mask,dict(review_token=review_token))
         request = json.loads(data['request.json'])
         if not isinstance(request,dict):raise ValueError('Ungültiger Ergebnisauftrag.')
         canonical = request_for(original,mask,request.get('region'),request.get('operation'),
@@ -266,6 +361,7 @@ class AppearanceService:
             request = dict(request,transport='direct-gpu',remote_model=dict(remote.metadata),
                 revision=entry['revision'],mask_origin=entry['mask_meta'],
                 mask_manually_changed=entry['mask_meta'] is None or entry['mask_meta'].get('mask_sha256')!=digest(mask))
+        if validated_action is not None:request=dict(request,validated_action=validated_action)
         run = entry['folder'] / 'runs' / uuid4().hex
         metrics = save_result(run,entry['original'],entry['base'],mask,result,request,
             time.monotonic()-self.jobs[job_id]['started'])

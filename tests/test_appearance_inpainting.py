@@ -12,7 +12,7 @@ from zipfile import ZipFile
 import numpy as np
 from PIL import Image
 
-from src.appearance.inpainting import SdxlInpainter
+from src.appearance.inpainting import SdxlInpainter, inference_crop
 from src.appearance.packages import load_request, parameters, request_for, write_request
 from src.appearance.prepare_colab import build_notebook
 from src.appearance.service import AppearanceService, digest
@@ -56,7 +56,7 @@ class AppearanceInpaintingTests(unittest.TestCase):
             first=editor.run(path,Path(folder)/'results');second=editor.run(path,Path(folder)/'results')
             self.assertEqual(model.call_count,2)
             call=model.call_args.kwargs
-            self.assertEqual((call['width'],call['height']),(64,64))
+            self.assertEqual((call['width'],call['height']),(1024,768))
             self.assertEqual(call['mask_image'].getpixel((0,60)),0)
             self.assertEqual(call['generator'].initial_seed(),123)
             with Image.open(Path(first['folder'])/'result.png') as output:
@@ -64,6 +64,41 @@ class AppearanceInpaintingTests(unittest.TestCase):
                 self.assertTrue(np.array_equal(source[np.asarray(mask)==0],after[np.asarray(mask)==0]))
                 self.assertTrue(np.any(source!=after))
             self.assertNotEqual(first['folder'],second['folder'])
+
+    def test_beard_patch_uses_resolution_and_restores_location_with_soft_mask(self):
+        image=Image.new('RGB',(900,700),(80,100,120))
+        mask=Image.new('L',image.size);mask.paste(255,(600,500,660,550));mask.putpixel((610,510),128)
+        with tempfile.TemporaryDirectory() as folder:
+            request=request_for(image,mask,'beard','add_beard','A dense full beard',{'max_side':512})
+            path=write_request(Path(folder)/'request.zip',image,mask,request)
+            model=pipeline();outcome=SdxlInpainter(pipeline=model,device='cpu').run(path,folder)
+            call=model.call_args.kwargs
+            self.assertEqual((call['width'],call['height']),(512,512))
+            self.assertEqual(call['image'].getpixel((0,0)),image.getpixel((0,0)))
+            with Image.open(Path(outcome['folder'])/'result.png') as result:
+                self.assertEqual(result.size,image.size)
+                self.assertEqual(result.getpixel((630,525)),(255,255,255))
+                expected=Image.composite(Image.new('RGB',image.size,'white'),image,mask)
+                self.assertEqual(result.getpixel((610,510)),expected.getpixel((610,510)))
+                self.assertTrue(np.array_equal(np.asarray(result)[np.asarray(mask)==0],
+                    np.asarray(image)[np.asarray(mask)==0]))
+            recorded=json.loads((Path(outcome['folder'])/'request.json').read_text(encoding='utf8'))
+            left,top,right,bottom=recorded['inference_crop']
+            self.assertLessEqual(left,600);self.assertLessEqual(top,500)
+            self.assertGreaterEqual(right,660);self.assertGreaterEqual(bottom,550)
+            self.assertLess(right-left,image.width)
+            self.assertEqual(recorded['preparation_version'],2)
+
+    def test_crop_keeps_edge_masks_and_does_not_crop_other_operations(self):
+        image=Image.new('RGB',(300,200))
+        for box in [(0,0,5,5),(290,190,300,200),(0,190,300,200),(290,0,300,200)]:
+            mask=Image.new('L',image.size);mask.paste(255,box)
+            left,top,right,bottom=inference_crop(image,mask,'add_beard')
+            self.assertLessEqual(left,box[0]);self.assertLessEqual(top,box[1])
+            self.assertGreaterEqual(right,box[2]);self.assertGreaterEqual(bottom,box[3])
+            self.assertGreaterEqual(left,0);self.assertGreaterEqual(top,0)
+            self.assertLessEqual(right,image.width);self.assertLessEqual(bottom,image.height)
+            self.assertEqual(inference_crop(image,mask,'hairstyle'),(0,0,*image.size))
 
     def test_bad_manifest_rejected_before_model_loading(self):
         with tempfile.TemporaryDirectory() as folder:

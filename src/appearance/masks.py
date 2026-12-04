@@ -101,12 +101,15 @@ class MaskProvider:
             from .beard import BeardSegmenter, creation_mask, validate_options, validate_layout
             mode = options.pop('mode', 'detect')
             scale = options.pop('scale', 1.)
+            style = options.pop('style',None)
+            if style not in (None,'goatee') or (style is not None and mode!='create'):
+                raise ValueError('Dieser Bartstil ist nur beim Hinzufügen verfügbar.')
             validate_options(options.get('part', 'all'), options.get('confidence', .25))
             validate_layout(mode, scale, options.get('padding', 0))
             detection = detect_landmarks(image)
             if mode == 'create':
                 mask, meta = creation_mask(image, detection['pixel_xy'], part=options.get('part', 'all'),
-                    scale=scale, padding=options.get('padding', 0))
+                    scale=scale, padding=options.get('padding', 0),style=style)
                 return mask, dict(meta, landmark_model=detection['model'])
             if self.beard_segmenter is None:
                 self.beard_segmenter = BeardSegmenter()
@@ -123,11 +126,26 @@ class MaskProvider:
         if self.segmenter is None:
             from src.segmentation.segmentation_utils import FaceSegmenter
             self.segmenter = FaceSegmenter(device='cpu')
-        labels = self.segmenter.segment(image, require_single=True)
+        confidence=None
+        if region=='hair' and hasattr(self.segmenter,'segment_with_confidence'):
+            labels,confidence=self.segmenter.segment_with_confidence(image,require_single=True)
+        else:labels = self.segmenter.segment(image, require_single=True)
         names = tuple(self.segmenter.parser.label_names)
         wanted = ('hair',) if region == 'hair' else ('face', 'skin', 'nose', 'lr', 'rr', 'neck')
         ids = [index for index, name in enumerate(names) if name in wanted]
         mask = Image.fromarray(np.isin(np.asarray(labels), ids).astype('uint8') * 255)
         mask = feather_inside(validate_mask(mask, image.size), 2)
-        return mask, dict(provider='facer-farl/celebm/448', classes=[names[i] for i in ids],
+        meta=dict(provider='facer-farl/celebm/448', classes=[names[i] for i in ids],
             note='Keine eigenen Klassen für Iris oder Bart; Hautmaske schließt Hals und Ohren ein.')
+        if region=='hair':
+            selected=np.asarray(mask)>0
+            scores=np.asarray(confidence)[selected] if confidence is not None else np.array([])
+            area=float(selected.mean())
+            uncertain=not scores.size or float(scores.mean())<.75 or area>.5 or area<.002 or float((scores<.60).mean())>.15
+            meta.update(review_required=True,confidence_status='uncertain' if uncertain else 'plausible',
+                area_fraction=round(area,6),mean_probability=round(float(scores.mean()),4) if scores.size else None,
+                low_confidence_fraction=round(float((scores<.60).mean()),4) if scores.size else None,
+                note=('Unsicherer Haarvorschlag. ' if uncertain else 'Haarvorschlag. ')+
+                    'Haaransatz, Hut, Ohren und Hintergrund prüfen; vor Bearbeitung Maske ausdrücklich bestätigen. '
+                    'Modellwahrscheinlichkeiten sind keine kalibrierte Qualitätsgarantie.')
+        return mask,meta

@@ -17,6 +17,7 @@ MODEL_BYTES = 92_276_690
 MODEL_PATH = ROOT / '.cache/beard-segmentation/beard-hair-yolov8l.pt'
 PARTS = ('all', 'moustache', 'beard-only')
 MODES = ('detect', 'create')
+REVIEW_SCORE = .70  # Review label only; never raises the .25 candidate cutoff.
 LIP_OUTLINE = [61, 185, 40, 39, 37, 0, 267, 269, 270, 409, 291,
                375, 321, 405, 314, 17, 84, 181, 91, 146]
 
@@ -143,10 +144,12 @@ def refine_mask(mask, points, part, *, padding=0):
     return finish_mask(values, points, padding=padding)
 
 
-def creation_mask(image, points, *, part='moustache', scale=1., padding=0):
+def creation_mask(image, points, *, part='moustache', scale=1., padding=0,style=None):
     """A proposed inpainting area, even on clean skin. No beard detector involved."""
     validate_options(part, .25)
     validate_layout('create', scale, padding)
+    if style not in (None,'goatee'):raise ValueError('Unbekannter geometrischer Bartstil.')
+    if style=='goatee' and part!='beard-only':raise ValueError('Kinnbart benötigt den Bereich ohne Schnurrbart.')
     frame = mouth_frame(points, image.size)
     points, center, horizontal, down, width, u, v, local = frame
     nose, lip = local[2, 1], local[0, 1]
@@ -177,20 +180,32 @@ def creation_mask(image, points, *, part='moustache', scale=1., padding=0):
         ImageDraw.Draw(roi).polygon([tuple(p) for p in (pixels-low)*3], fill=255)
         roi = roi.resize(tuple(high-low), Image.Resampling.LANCZOS)
         values[low[1]:high[1],low[0]:high[0]] = np.asarray(roi)
+        # Lanczos can ring above the outline. Keep the nose boundary protected
+        # instead of turning those faint resampling pixels into edit permission.
+        values[v < nose + .025] = 0
     if part in ('all', 'beard-only'):
         jaw_ids = [234,93,132,58,172,136,150,149,176,148,152,377,400,378,379,365,397,288,361,323,454]
         jaw = center + (points[jaw_ids] - center) * scale
         face = Image.new('L',image.size)
         ImageDraw.Draw(face).polygon([tuple(p) for p in jaw],fill=255)
-        # Curved cheek line and a central opening below the lower lip.
-        cheek_line = local[17,1] + .13 - .65 * np.abs(u / scale) ** 1.4
+        # A full beard needs cheeks AND the area immediately below the lower
+        # lip. The former low, steep opening left only a narrow jaw strap.
+        # The lip polygon itself stays protected in finish_mask; do not protect
+        # a second large triangle of bare skin around it.
+        cheek_line = local[17,1] + .02 - .95 * np.abs(u / scale) ** 1.15
         band = np.clip((v-cheek_line)*width/2,0,1)
         values = np.maximum(values,np.rint(np.asarray(face)*band).astype('uint8'))
+    if style=='goatee':
+        # A chin beard must not authorize cheek or upper-lip changes.
+        envelope=np.clip((.65-np.abs(u/scale))*width/2,0,1)
+        envelope*=np.clip((v-local[17,1]-.02)*width/2,0,1)
+        values=np.minimum(values,np.rint(envelope*255).astype('uint8'))
     mask = finish_mask(values, points, padding=padding)
     if not mask.getbbox():
         raise ValueError('Keine plausible Bearbeitungsfläche. Landmarken und Bildausschnitt prüfen.')
     return mask, dict(provider='mediapipe-beard-layout', purpose='create', part=part,
-        scale=float(scale), padding=padding, pixels=int(np.count_nonzero(np.asarray(mask))),
+        scale=float(scale), padding=padding, layout_version=2,style=style,
+        pixels=int(np.count_nonzero(np.asarray(mask))),
         note='Vorgeschlagene Bearbeitungsfläche zum Hinzufügen, keine erkannte Haarmaske. '
              'Lippen ausgespart; Fläche prüfen und bei Bedarf zeichnen/radieren. '
              'Für Colab-Inpainting gedacht; reine Farbkorrektur würde hier die Haut färben.')
@@ -229,6 +244,9 @@ class BeardSegmenter:
                                    max_det=20, verbose=False, save=False)[0]
         values = np.zeros((image.height, image.width), dtype='uint8')
         scores = []
+        frame=mouth_frame(points,image.size)
+        below_nose=frame[6]>=frame[7][2,1]-.12
+        rejected_locations=0
         # Retain beard instances associated with the one detected face.
         left, top = np.maximum(np.floor(points.min(axis=0)).astype(int), 0)
         right, bottom = np.minimum(np.ceil(points.max(axis=0)).astype(int) + 1, image.size)
@@ -242,18 +260,33 @@ class BeardSegmenter:
                 support = support > .5
                 if support[top:bottom, left:right].sum() < max(1, support.sum() * .02):
                     continue
+                # The learned class can label HEAD HAIR as beard (05797).
+                # Keep weak lower-face beards, but never accept an instance
+                # almost entirely above the nose. Do not cut actual contours.
+                if np.count_nonzero(support&below_nose)<max(1,support.sum()*.20):
+                    rejected_locations+=1
+                    continue
                 values[support] = 255
                 scores.append(round(float(score), 4))
         mask = refine_mask(Image.fromarray(values), points, part, padding=padding)
         if not mask.getbbox():
+            if rejected_locations:
+                raise ValueError('Kein Bart an plausibler Gesichtsposition erkannt. Das Modell markierte vorwiegend '
+                    'Flächen oberhalb der Nase. Maske bei Bedarf manuell zeichnen; Schwellenwertsenkung behebt dies nicht.')
             raise ValueError('Kein Bart im gewählten Bereich sicher erkannt. Erkennungsschwelle ggf. senken '
                              'oder Maske einzeichnen; es wird keine Ersatzfläche erfunden.')
         return mask, dict(provider='yolov8l-beard-hair', model_revision=REVISION,
             weights_sha256=MODEL_SHA256, classes=['beard'], part=part,
             purpose='detect', padding=padding, selection_version=2,
             confidence_threshold=float(confidence), detection_confidences=scores,
+            rejected_anatomical_instances=rejected_locations,
+            confidence_status='plausible' if max(scores,default=0)>=REVIEW_SCORE else 'uncertain',
+            review_required=True,
             pixels=int(np.count_nonzero(np.asarray(mask))), device='cpu',
-            note='Gelernte Bartklasse; Lippen ausgespart. Schnurrbart aus zusammenhängenden '
+            note=('Unsicherer Bartvorschlag: kein Nachweis vorhandener Haare. ' if max(scores,default=0)<REVIEW_SCORE else
+                  'Plausibler Bartvorschlag, trotzdem visuell prüfen. ')+
+                 'Vor Bearbeitung ist eine ausdrückliche Maskenprüfung erforderlich. '
+                 'Gelernte Bartklasse; Lippen ausgespart. Schnurrbart aus zusammenhängenden '
                  'Haarflächen über der Oberlippe ausgewählt, keine eigene Modellklasse. '
                  'Randzugabe erweitert die Maske ausdrücklich; Kontur prüfen und ggf. korrigieren.')
 

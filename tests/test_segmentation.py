@@ -58,6 +58,13 @@ class SegmentationTests(unittest.TestCase):
         result = get_segmentation_mask(self.image, Detector(0), fail)
         self.assertFalse(result.any())
 
+    def test_optional_probability_map_follows_the_selected_foreground(self):
+        labels,probabilities=get_segmentation_mask(self.image,Detector(2),self.parser,return_confidence=True)
+        self.assertTrue(torch.equal(labels,get_segmentation_mask(self.image,Detector(2),self.parser)))
+        self.assertEqual(labels.shape,probabilities.shape)
+        self.assertTrue(torch.all(probabilities[labels==0]==0))
+        self.assertTrue(torch.all(probabilities[labels!=0]>.5))
+
     def test_single_face_mode_never_combines_multiple_people(self):
         for count in (0, 2):
             with self.subTest(count=count), self.assertRaisesRegex(ValueError, 'genau ein'):

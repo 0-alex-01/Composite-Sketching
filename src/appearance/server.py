@@ -46,7 +46,10 @@ def create_server(service, port=8766):
                     return self.file(Path(__file__).resolve().parents[2] / 'notebooks' / 'appearance' / 'appearance_inpainting.ipynb')
                 if path == '/appearance_gpu_service.ipynb':
                     return self.file(Path(__file__).resolve().parents[2] / 'notebooks' / 'appearance' / 'appearance_gpu_service.ipynb')
+                if path == '/face_actions_qwen.ipynb':
+                    return self.file(Path(__file__).resolve().parents[2] / 'notebooks/appearance/face_actions_qwen.ipynb')
                 if path == '/api/inpainting/connection':return self.send(200,service.connection())
+                if path == '/api/actions/connection':return self.send(200,service.actions_connection())
                 if path in ('/app.js', '/style.css'):return self.file(STATIC / path[1:])
                 parts = path.strip('/').split('/')
                 if len(parts) == 3 and parts[:2] == ['api', 'jobs']:
@@ -73,6 +76,12 @@ def create_server(service, port=8766):
                 if path == '/api/images':
                     return self.send(200, service.upload(base64.b64decode(data.get('content', ''), validate=True), data.get('filename', 'image')))
                 if path == '/api/jobs':return self.send(202, service.submit(data))
+                if path == '/api/masks/review':return self.send(200,service.review_mask(data))
+                if path == '/api/actions/connection':return self.send(200,service.configure_actions(data))
+                if path == '/api/actions/interpret':return self.send(202,service.interpret_action(data.get('text')))
+                if path == '/api/actions/plan':return self.send(200,service.action_plan(data.get('decision')))
+                if path == '/api/actions/prepare':return self.send(202,service.prepare_action(data))
+                if path == '/api/actions/apply':return self.send(202,service.apply_action(data))
                 if path == '/api/inpainting/connection':
                     return self.send(200,service.configure_remote(data.get('url'),data.get('token'),
                         disconnect=data.get('disconnect') is True))

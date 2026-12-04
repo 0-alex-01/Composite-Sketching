@@ -11,7 +11,7 @@ import base64
 MODEL_ID = 'diffusers/stable-diffusion-xl-1.0-inpainting-0.1'
 PRESETS = {
     'remove_beard':'A clean-shaven face with natural skin texture. Preserve the same jaw shape, lips, facial features, lighting and photographic style.',
-    'add_beard':'A short neatly trimmed beard, realistic individual facial hairs. Preserve the same facial features, jaw shape and lighting.',
+    'add_beard':'A dense full beard covering both cheeks, the chin and jaw, connected to a natural moustache. Visible realistic individual facial hairs, natural beard texture. Preserve the same person, facial features, lips, jaw shape, lighting and photographic style.',
     'add_moustache':'A natural realistic moustache above the upper lip, individual facial hairs. Keep the chin and cheeks clean-shaven. Preserve the lips, nose, facial features, lighting and photographic style.',
     'hairstyle':'Short naturally textured brown hair, realistic individual strands. Preserve the face, forehead shape, lighting and photographic style.',
     'custom':'',
