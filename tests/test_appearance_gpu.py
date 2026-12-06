@@ -116,7 +116,7 @@ class GpuTests(unittest.TestCase):
         with ZipFile(BytesIO(content)) as archive:
             recorded=json.loads(archive.read('request.json'))
             self.assertEqual(recorded['operation'],'add_glasses')
-            self.assertEqual(recorded['preparation_version'],3)
+            self.assertEqual(recorded['preparation_version'],4)
         self.assertEqual(self.pipeline.calls,1)
 
     def test_gpu_busy_is_rejected_and_progress_is_observable(self):

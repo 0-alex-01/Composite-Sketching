@@ -87,7 +87,7 @@ class AppearanceInpaintingTests(unittest.TestCase):
             self.assertLessEqual(left,600);self.assertLessEqual(top,500)
             self.assertGreaterEqual(right,660);self.assertGreaterEqual(bottom,550)
             self.assertLess(right-left,image.width)
-            self.assertEqual(recorded['preparation_version'],3)
+            self.assertEqual(recorded['preparation_version'],4)
 
     def test_crop_keeps_edge_masks_and_does_not_crop_other_operations(self):
         image=Image.new('RGB',(300,200))

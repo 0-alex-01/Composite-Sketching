@@ -99,6 +99,9 @@ class LabTests(unittest.TestCase):
         content=base64.b64encode(Path(result['archive']).read_bytes()).decode()
         imported=self.submit('variants_import',group_id=group['group_id'],content=content,review_token=payload['review_token'])
         self.assertEqual(len(imported['group']['candidates']),3);self.assertIsNone(self.entry['latest'])
+        for candidate in imported['group']['candidates']:
+            self.assertTrue(candidate['diagnostics']['available'])
+            self.assertTrue(self.service.artifact(self.ident,'raw_candidate.png',candidate['run_id']).is_file())
         self.assertEqual(pipeline.seeds,[42,43,44])
 
     def test_remote_failure_keeps_finished_candidates_without_retry_or_auto_selection(self):

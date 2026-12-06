@@ -1,5 +1,10 @@
 # Bart- und Frisurtests ohne Sprachmodell
 
+**Ergänzung vom 6. Dezember:** [Rohbild und Maskenüberblendung vergleichen](../experimental_lab/DIAGNOSTIK_2026-12-06.md).
+Vorbereitung Version 4 speichert die tatsächlichen Modelleingaben, das native
+Modellbild und den ausgerichteten Vorschlag vor der Überblendung. Beide SDXL-
+Notebooks aktualisieren; ältere Ergebnisse bleiben ohne erfundene Rohbilder nutzbar.
+
 **Ergänzung vom 4. Dezember:** Die neue
 [Experimentierwerkstatt](../experimental_lab/README.md) bietet drei Seeds pro
 Auftrag mit Kandidatenauswahl. Das aktualisierte manuelle Notebook akzeptiert

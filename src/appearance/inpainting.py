@@ -10,6 +10,7 @@ from PIL import Image
 
 from .packages import MODEL_ID, PREPARATION_VERSION, load_request
 from .service import save_result
+from .diagnostics import manifest
 
 
 def inference_crop(image, mask, operation):
@@ -100,15 +101,18 @@ class SdxlInpainter:
             gpu_memory.update(peak_allocated_bytes=torch.cuda.max_memory_allocated(),
                 peak_reserved_bytes=torch.cuda.max_memory_reserved(),free_bytes_after=torch.cuda.mem_get_info()[0])
         if generated.size!=inference_size:raise ValueError('Unerwartete Ausgabegröße des Bildmodells.')
-        generated=generated.convert('RGB').crop((0,0,*size)).resize(content.size,Image.Resampling.LANCZOS)
+        native=generated.convert('RGB')
+        generated=native.crop((0,0,*size)).resize(content.size,Image.Resampling.LANCZOS)
         restored=original.copy();restored.paste(generated,crop[:2])
         result=Image.composite(restored,original,mask)
+        diagnostics={'model_output.png':native,'raw_candidate.png':restored,
+            'inference_image.png':padded,'inference_mask.png':padded_mask}
         recorded=dict(request,inference_size=list(inference_size),inference_content_size=list(size),
             inference_crop=list(crop),preparation_version=PREPARATION_VERSION,
-            gpu_memory=gpu_memory,
+            gpu_memory=gpu_memory,diagnostics=manifest(diagnostics),
             device=self.device,versions={name:importlib.metadata.version(name) for name in ('torch','diffusers','transformers')})
         folder=Path(output)/uuid4().hex
-        metrics=save_result(folder,original,original,mask,result,recorded,time.perf_counter()-started)
+        metrics=save_result(folder,original,original,mask,result,recorded,time.perf_counter()-started,diagnostics=diagnostics)
         return dict(folder=str(folder),archive=str(folder/'bundle.zip'),metrics=metrics)
 
 

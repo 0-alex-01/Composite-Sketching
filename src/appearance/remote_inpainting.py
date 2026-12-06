@@ -55,7 +55,7 @@ class RemoteInpainter:
         response = self.request('/health')
         if response.get('service')!=PROTOCOL or response.get('model_id')!=MODEL_ID:
             raise ValueError('Falscher oder veralteter GPU-Dienst. appearance_gpu_service.ipynb ausführen.')
-        self.metadata = {key:response.get(key) for key in ('service','model_id','loaded','busy','preparation_version','supported_operations')}
+        self.metadata = {key:response.get(key) for key in ('service','model_id','loaded','busy','preparation_version','supported_operations','diagnostics_version')}
         return self
 
     def run(self, source, progress):

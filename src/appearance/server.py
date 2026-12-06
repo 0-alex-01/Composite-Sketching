@@ -73,6 +73,9 @@ def create_handler(service, *, prefix='', html_transform=None, extra_get=None, e
                             return self.send(200, mask_payload(mask))
                     return self.appearance_file(service.artifact(parts[2], parts[3]))
                 if len(parts) == 6 and parts[:2] == ['api', 'images'] and parts[3] == 'runs':
+                    if parts[5]=='mask-data':
+                        with Image.open(service.artifact(parts[2],'mask.png',parts[4])) as mask:
+                            return self.send(200,mask_payload(mask))
                     return self.appearance_file(service.artifact(parts[2], parts[5], parts[4]))
                 self.send(404, dict(error='Nicht gefunden.'))
             except (ValueError, OSError) as error:self.send(404, dict(error=str(error)))

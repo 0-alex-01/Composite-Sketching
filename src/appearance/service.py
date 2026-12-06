@@ -74,7 +74,10 @@ def json_file(path, value):
     path.write_text(json.dumps(value, ensure_ascii=False, indent=2, allow_nan=False), encoding='utf-8')
 
 
-def save_result(folder, original, baseline, mask, result, request, seconds):
+def save_result(folder, original, baseline, mask, result, request, seconds, *, diagnostics=None):
+    if diagnostics is not None:
+        from .diagnostics import validate
+        validate(diagnostics,request.get('diagnostics'),baseline,mask,result,request)
     folder.mkdir(parents=True)
     source, output = np.asarray(baseline).astype('int16'), np.asarray(result).astype('int16')
     delta = np.abs(output - source)
@@ -92,6 +95,10 @@ def save_result(folder, original, baseline, mask, result, request, seconds):
         'step_difference.png':Image.fromarray(np.clip(delta * 4, 0, 255).astype('uint8')),
         'overlay.png':Image.composite(Image.new('RGB', baseline.size, '#e34c59'), baseline,
             mask.point(lambda value: round(value * .45)))}
+    if diagnostics is not None:
+        from .diagnostics import metrics as diagnostic_metrics
+        images.update(diagnostics)
+        metrics['diagnostics']=diagnostic_metrics(diagnostics,baseline,mask,result)
     for name, image in images.items():
         image.save(folder / name)
     preview = Image.new('RGB', (min(600, original.width) * 3, min(600, original.height)))
@@ -342,8 +349,9 @@ class AppearanceService:
 
     def _import_result(self, entry, content, job_id, *, expected=None, remote=None,review_token=None,validated_action=None,set_latest=True):
         from .packages import zip_members, request_for
+        from .diagnostics import FILES,read as read_diagnostics
         if len(content) > 20_000_000:raise ValueError('Ergebnis-ZIP maximal 20 MB.')
-        data = zip_members(BytesIO(content), ('base.png','mask.png','result.png','request.json'))
+        data = zip_members(BytesIO(content), ('base.png','mask.png','result.png','request.json'),FILES)
         original = read_image(data['base.png']);result = read_image(data['result.png'])
         mask = read_mask(base64.b64encode(data['mask.png']).decode(),entry['base'].size)
         request = json.loads(data['request.json'])
@@ -357,6 +365,7 @@ class AppearanceService:
             raise ValueError('GPU-Ergebnis stimmt nicht mit dem gesendeten Auftrag überein.')
         if digest(original)!=digest(entry['base']) or result.size!=entry['base'].size:
             raise ValueError('Das Ergebnis gehört nicht zum aktuellen Arbeitsbild.')
+        diagnostics=read_diagnostics(data,request,original,mask,result)
         if remote is not None:
             request = dict(request,transport='direct-gpu',remote_model=dict(remote.metadata),
                 revision=entry['revision'],mask_origin=entry['mask_meta'],
@@ -364,10 +373,11 @@ class AppearanceService:
         if validated_action is not None:request=dict(request,validated_action=validated_action)
         run = entry['folder'] / 'runs' / uuid4().hex
         metrics = save_result(run,entry['original'],entry['base'],mask,result,request,
-            time.monotonic()-self.jobs[job_id]['started'])
+            time.monotonic()-self.jobs[job_id]['started'],diagnostics=diagnostics)
         if set_latest:entry['latest'] = run
         return dict(status='edited',run_id=run.name,metrics=metrics,request=request,
-            message=f"Inpainting fertig: {metrics['changed_pixels']} Pixel verändert; außerhalb der Maske unverändert.")
+            diagnostics=metrics.get('diagnostics',dict(available=False)),
+            message=f"Bild generiert: {metrics['changed_pixels']} Pixel verändert; außerhalb der Maske unverändert. Ob die gewünschte Änderung gelungen ist, bitte im Vergleich prüfen.")
 
     def artifact(self, ident, name, run_id=None):
         entry = self.entry(ident)
@@ -377,7 +387,8 @@ class AppearanceService:
         if not isinstance(run_id, str) or len(run_id) != 32 or any(c not in '0123456789abcdef' for c in run_id):
             raise ValueError('Ungültiger Ergebnisverweis.')
         if name not in ('original.png', 'base.png', 'mask.png', 'result.png', 'difference.png',
-                        'step_difference.png', 'overlay.png', 'comparison.png', 'request.json', 'metrics.json', 'bundle.zip', 'request.zip'):
+                        'step_difference.png', 'overlay.png', 'comparison.png', 'request.json', 'metrics.json', 'bundle.zip', 'request.zip',
+                        'model_output.png','raw_candidate.png','inference_image.png','inference_mask.png'):
             raise ValueError('Datei nicht verfügbar.')
         return entry['folder'] / 'runs' / run_id / name
 

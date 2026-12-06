@@ -1,5 +1,10 @@
 # Experimentierwerkstatt: Geometrie, Masken und Seed-Auswahl
 
+**Neu am 6. Dezember 2026:** [Masken- und Rohbildvergleich](DIAGNOSTIK_2026-12-06.md).
+Aktuelle Maske oben, unveränderliche Ergebnismaske, native Modelleingaben/-ausgabe
+und Rohbild/Endergebnis für alle drei Seeds. Für neue Rohbilder SDXL-Notebook
+aktualisieren; die Bildgenerierung bleibt eine gesondert zu prüfende Fähigkeit.
+
 **Korrektur vom 6. Dezember 2026:** [Laufzeit, Warping-Verzögerung und Brillen](FIXES_2026-12-06.md).
 Der Browser bleibt jetzt in der Hauptumgebung; MediaPipe läuft bei Bedarf
 separat. Brillen hinzufügen verwendet eine breitere Rahmenfläche mit geschützten

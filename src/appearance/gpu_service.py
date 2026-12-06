@@ -13,6 +13,7 @@ from uuid import uuid4
 from zipfile import ZipFile, ZIP_DEFLATED
 
 from .packages import MODEL_ID, PREPARATION_VERSION, PRESETS, load_request
+from .diagnostics import FILES,VERSION as DIAGNOSTICS_VERSION
 
 PROTOCOL = 'appearance-sdxl-v1'
 MAX_TRANSFER = 20_000_000
@@ -30,7 +31,7 @@ class GpuWorker:
         with self.lock:
             return dict(service=PROTOCOL, model_id=MODEL_ID, loaded=self.engine.pipeline is not None,
                         busy=self.active is not None,preparation_version=PREPARATION_VERSION,
-                        supported_operations=sorted(PRESETS))
+                        supported_operations=sorted(PRESETS),diagnostics_version=DIAGNOSTICS_VERSION)
 
     def submit(self, content):
         if not 0 < len(content) <= MAX_TRANSFER:
@@ -59,6 +60,9 @@ class GpuWorker:
             with ZipFile(archive, 'w', ZIP_DEFLATED) as target:
                 for name in ('base.png', 'mask.png', 'result.png', 'request.json'):
                     target.write(Path(outcome['folder']) / name, name)
+                for name in FILES:
+                    path=Path(outcome['folder'])/name
+                    if path.is_file():target.write(path,name)
             if archive.stat().st_size > MAX_TRANSFER:
                 raise ValueError('Ergebnis größer als 20 MB. Ein kleineres Ausgangsbild verwenden.')
             with self.lock:self.jobs[ident].update(status='done', phase='Ergebnis bereit', result=archive)

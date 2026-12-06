@@ -9,7 +9,7 @@ from .service import digest, read_image, read_mask
 import base64
 
 MODEL_ID = 'diffusers/stable-diffusion-xl-1.0-inpainting-0.1'
-PREPARATION_VERSION = 3
+PREPARATION_VERSION = 4
 PRESETS = {
     'remove_beard':'A clean-shaven face with natural skin texture. Preserve the same jaw shape, lips, facial features, lighting and photographic style.',
     'add_beard':'A dense full beard covering both cheeks, the chin and jaw, connected to a natural moustache. Visible realistic individual facial hairs, natural beard texture. Preserve the same person, facial features, lips, jaw shape, lighting and photographic style.',
@@ -59,16 +59,17 @@ def write_request(path,image,mask,request):
     return path
 
 
-def zip_members(source,required):
+def zip_members(source,required,optional=()):
     with ZipFile(source) as archive:
         names=archive.namelist()
         if len(names)!=len(set(names)) or not set(required)<=set(names):raise ValueError('Unvollständige oder doppelte ZIP-Einträge.')
         if len(names)>20 or sum(item.file_size for item in archive.infolist())>100_000_000:
             raise ValueError('ZIP-Datei enthält zu viele oder zu große Daten.')
-        for name in required:
+        selected=set(required)|(set(optional)&set(names))
+        for name in selected:
             if archive.getinfo(name).file_size>20_000_000:raise ValueError('ZIP-Eintrag größer als 20 MB.')
         if archive.getinfo('request.json').file_size>32_000:raise ValueError('Auftragsbeschreibung zu groß.')
-        return {name:archive.read(name) for name in required}
+        return {name:archive.read(name) for name in selected}
 
 
 def load_request(source):

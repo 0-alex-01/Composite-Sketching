@@ -1,6 +1,6 @@
 'use strict';
 const $=id=>document.getElementById(id);
-const state={image:null,revision:0,busy:false,base:null,run:null,maskMeta:null,maskPixels:0,gpu:null,reviewRequired:false,reviewToken:null,actions:null,actionPlan:null,actionPrepared:false};
+const state={image:null,revision:0,busy:false,base:null,run:null,resultMask:null,gpu:null,maskMeta:null,maskPixels:0,reviewRequired:false,reviewToken:null,actions:null,actionPlan:null,actionPrepared:false};
 const actionCases=[];
 const apiPrefix=location.pathname.startsWith('/lab')?'/lab/api/':'/api/';
 // The authoritative mask has one byte per pixel. Canvas is display-only:
@@ -71,8 +71,16 @@ function draw(){
   if($('request-download'))$('request-download').hidden=true;
   ctx.clearRect(0,0,editor.width,editor.height);ctx.drawImage(state.base,0,0);
   state.maskPixels=0;const pixels=ctx.createImageData(mask.width,mask.height);
-  for(let index=0;index<mask.pixels.length;index++){const a=mask.pixels[index];if(a)state.maskPixels++;const offset=index*4;pixels.data[offset]=240;pixels.data[offset+1]=65;pixels.data[offset+2]=85;pixels.data[offset+3]=Math.round(a*.48);}
-  if($('show-mask').checked){const overlay=document.createElement('canvas');overlay.width=mask.width;overlay.height=mask.height;overlay.getContext('2d').putImageData(pixels,0,0);ctx.drawImage(overlay,0,0);}
+  let changed=!!state.resultMask&&(state.resultMask.width!==mask.width||state.resultMask.height!==mask.height);
+  for(let index=0;index<mask.pixels.length;index++){const a=mask.pixels[index];if(a)state.maskPixels++;if(state.resultMask&&!changed&&state.resultMask.pixels[index]!==a)changed=true;const offset=index*4;pixels.data[offset]=240;pixels.data[offset+1]=65;pixels.data[offset+2]=85;pixels.data[offset+3]=Math.round(a*.48);}
+  const overlay=document.createElement('canvas');overlay.width=mask.width;overlay.height=mask.height;overlay.getContext('2d').putImageData(pixels,0,0);
+  if($('show-mask').checked)ctx.drawImage(overlay,0,0);
+  const preview=$('mask-preview'),previewContext=preview.getContext('2d');
+  if(preview.width!==mask.width||preview.height!==mask.height){preview.width=mask.width;preview.height=mask.height;}
+  preview.hidden=false;previewContext.clearRect(0,0,preview.width,preview.height);
+  if($('mask-preview-gray').checked){const gray=previewContext.createImageData(mask.width,mask.height);for(let i=0;i<mask.pixels.length;i++){const j=i*4;gray.data[j]=gray.data[j+1]=gray.data[j+2]=mask.pixels[i];gray.data[j+3]=255;}previewContext.putImageData(gray,0,0);}
+  else{previewContext.drawImage(state.base,0,0);previewContext.drawImage(overlay,0,0);}
+  $('mask-preview-note').textContent=(state.maskPixels?`${state.maskPixels.toLocaleString('de-DE')} freigegebene Pixel auf dem aktuellen Arbeitsbild.`:'Aktuell keine Bearbeitungsfläche freigegeben.')+(changed?' Die aktuelle Maske unterscheidet sich von der Ergebnismaske. Diese findest du unter „Verwendete Maske und Arbeitsbild“.':'');
   $('mask-download').hidden=state.maskPixels===0;controls();
 }
 function clearReview(){state.reviewToken=null;$('mask-reviewed').checked=false;}
@@ -90,10 +98,23 @@ async function showResult(outcome){
   state.run=outcome.run_id;
   for(const id of ['result','difference']){$(id).src=path(id+'.png',state.run);$(id).hidden=false;}
   $('metrics').textContent=JSON.stringify(outcome.metrics,null,2);$('request').textContent=JSON.stringify(outcome.request,null,2);
-  $('downloads').replaceChildren();for(const [file,title] of [['result.png','Ergebnis'],['difference.png','Differenz'],['comparison.png','Vergleich'],['bundle.zip','Alles als ZIP']]){const link=document.createElement('a');link.href=path(file,state.run);link.download=file;link.textContent=title;$('downloads').append(link);}controls();status(outcome.message);$('result').scrollIntoView({behavior:'smooth',block:'center'});
+  $('step-inspection').hidden=false;
+  for(const [id,file] of [['step-base','base.png'],['step-mask','overlay.png'],['step-difference','step_difference.png']])$(id).src=path(file,state.run);
+  const usedMask=await api(`images/${state.image.image_id}/runs/${state.run}/mask-data`);state.resultMask={width:usedMask.width,height:usedMask.height,pixels:Uint8Array.from(atob(usedMask.data),value=>value.charCodeAt(0))};
+  const diagnostic=outcome.diagnostics||outcome.metrics?.diagnostics;
+  $('raw-candidate').hidden=$('model-inspection').hidden=!diagnostic?.available;
+  if(diagnostic?.available){$('raw-candidate').src=path('raw_candidate.png',state.run);$('raw-note').textContent='Modellvorschlag vor der Maskenüberblendung. Änderungen außerhalb der Maske werden erst im Endergebnis zurückgenommen.';
+    for(const [id,file] of [['inference-image','inference_image.png'],['inference-mask','inference_mask.png'],['model-output','model_output.png']])$(id).src=path(file,state.run);
+    $('model-inspection-info').textContent=`Rohbild: ${diagnostic.raw_changed_pixels.toLocaleString('de-DE')} veränderte Pixel, davon ${diagnostic.raw_changed_outside_mask.toLocaleString('de-DE')} außerhalb der Maske.\nMaskenüberblendung hat ${diagnostic.compositing_changed_pixels.toLocaleString('de-DE')} Pixel des Modellvorschlags verändert. ${diagnostic.soft_mask_pixels.toLocaleString('de-DE')} Maskenpixel sind teiltransparent. Das sind Pixelmessungen, keine Bestätigung des gewünschten Inhalts.`;
+  }else{$('raw-candidate').removeAttribute('src');$('raw-note').textContent=outcome.request?.backend==='sdxl-inpaint'?'Dieses Ergebnis enthält kein gespeichertes Rohbild. Für neue Aufträge das aktuelle SDXL-Notebook verwenden. Alte Rohbilder lassen sich nicht nachträglich rekonstruieren.':'Bei Warping und Farbkorrektur gibt es keine SDXL-Rohbild-Ausgabe.';}
+  const downloads=[['result.png','Endergebnis'],['mask.png','Verwendete Maske'],['overlay.png','Maskenüberlagerung'],['difference.png','Differenz zum Original'],['step_difference.png','Differenz dieses Schritts'],['comparison.png','Vergleich'],['bundle.zip','Alles als ZIP']];
+  if(diagnostic?.available)downloads.splice(1,0,['raw_candidate.png','Modellvorschlag'],['model_output.png','Rohe Modell-Ausgabe'],['inference_image.png','Modelleingabe'],['inference_mask.png','Modellmaske']);
+  $('downloads').replaceChildren();for(const [file,title] of downloads){const link=document.createElement('a');link.href=path(file,state.run);link.download=file;link.textContent=title;$('downloads').append(link);}draw();controls();status(outcome.message);$('result').scrollIntoView({behavior:'smooth',block:'center'});
 }
+function clearResultInspection(){state.resultMask=null;$('raw-candidate').hidden=$('step-inspection').hidden=$('model-inspection').hidden=true;$('raw-candidate').removeAttribute('src');$('raw-note').textContent='Nach einer neuen Inpainting-Generierung erscheint hier das Rohbild vor der Maskenüberblendung.';}
 async function loadUploadedImage(content,filename){
     const uploaded=await api('images',{filename,content});state.image=uploaded;state.revision=0;state.run=null;
+    clearResultInspection();
     $('original').src=path('original.png');$('original').hidden=false;$('result').hidden=$('difference').hidden=true;$('downloads').replaceChildren();$('metrics').textContent='Noch keine Bearbeitung.';$('request').textContent='Noch kein Auftrag.';
     $('image-info').textContent=`${uploaded.filename} · ${uploaded.size.join(' × ')} px`;await refreshBase();status('Bild geladen. Maske automatisch bestimmen oder direkt einzeichnen.');
 }
@@ -117,6 +138,7 @@ $('beard-scale').oninput=()=>$('beard-scale-value').textContent=Math.round(Numbe
 for(const id of ['side','pupil'])$(id).onchange=()=>{clearMask();status('Auswahl geändert. Iris-Maske bitte erneut bestimmen.');};
 $('pupil').oninput=()=>$('pupil-value').textContent=Math.round(Number($('pupil').value)*100)+' % des Irisradius';
 $('show-mask').onchange=draw;
+$('mask-preview-gray').onchange=draw;
 for(const id of ['amount','brightness','saturation'])$(id).oninput=()=>$(id+'-value').textContent=id==='amount'?Math.round(Number($(id).value)*100)+' %':$(id).value;
 $('mask-import').onchange=async event=>{const file=event.target.files[0];if(!file)return;try{state.busy=true;controls();receiveMask(await api('masks/decode',{image_id:state.image.image_id,mask:(await encode(file)).split(',')[1]}));state.maskMeta=null;status('Maske importiert. Bitte prüfen.');}catch(error){status(error.message,true);}finally{state.busy=false;controls();event.target.value='';}};
 $('mask-download').onclick=async event=>{event.preventDefault();try{state.busy=true;controls();const blob=await api('masks/png',{image_id:state.image.image_id,mask:maskPayload()},true);const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='mask.png';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch(error){status(error.message,true);}finally{state.busy=false;controls();}};
@@ -135,7 +157,7 @@ editor.onpointerdown=event=>{if(state.busy||!state.image)return;drawing=true;las
 editor.onpointermove=event=>{if(!drawing)return;const next=point(event);stroke(last,next);last=next;};
 editor.onpointerup=editor.onpointercancel=()=>{drawing=false;last=null;};
 $('apply').onclick=async()=>{try{await job('color',{mask:maskPayload(),parameters:{color:$('color').value,amount:Number($('amount').value),brightness:Number($('brightness').value),saturation:Number($('saturation').value),preserve_luminance:$('preserve').checked}},showResult);}catch(error){status(error.message,true);}};
-for(const action of ['adopt','reset'])$(action).onclick=async()=>{try{const outcome=await job(action);state.revision=outcome.revision;await refreshBase();if(action==='reset'){state.run=null;$('result').hidden=$('difference').hidden=true;$('downloads').replaceChildren();$('metrics').textContent='Auf Original zurückgesetzt.';$('request').textContent='Noch kein Auftrag.';}status(outcome.message);controls();}catch(error){status(error.message,true);}};
+for(const action of ['adopt','reset'])$(action).onclick=async()=>{try{const outcome=await job(action);state.revision=outcome.revision;if(action==='reset')clearResultInspection();await refreshBase();if(action==='reset'){state.run=null;$('result').hidden=$('difference').hidden=true;$('downloads').replaceChildren();$('metrics').textContent='Auf Original zurückgesetzt.';$('request').textContent='Noch kein Auftrag.';}status(outcome.message);controls();}catch(error){status(error.message,true);}};
 controls();
 
 const prompts={remove_beard:'A clean-shaven face with natural skin texture. Preserve the same jaw shape, lips, facial features, lighting and photographic style.',add_beard:'A dense full beard covering both cheeks, the chin and jaw, connected to a natural moustache. Visible realistic individual facial hairs, natural beard texture. Preserve the same person, facial features, lips, jaw shape, lighting and photographic style.',add_moustache:'A natural realistic moustache above the upper lip, individual facial hairs. Keep the chin and cheeks clean-shaven. Preserve the lips, nose, facial features, lighting and photographic style.',hairstyle:'Short naturally textured brown hair, realistic individual strands. Preserve the face, forehead shape, lighting and photographic style.',custom:''};
@@ -169,6 +191,7 @@ function connectionStatus(data){
   state.gpu=data;
   $('gpu-connection-status').classList.remove('error');
   $('gpu-connection-status').textContent=data.connected?`Verbindung eingerichtet: ${data.model.model_id}. ${data.model.loaded?'Modell ist geladen.':'Modell wird beim ersten Auftrag geladen.'}`:'Nicht verbunden. Farbe und Masken funktionieren weiterhin lokal.';
+  if(data.connected)$('gpu-connection-status').textContent+=data.model.diagnostics_version===1?' Rohbildvergleich ist verfügbar.':' Dieser ältere Dienst liefert noch keine Rohbilder. Für den Vergleich das aktuelle SDXL-Notebook ausführen.';
   if(data.url)$('gpu-url').value=data.url;
   controls();
 }
