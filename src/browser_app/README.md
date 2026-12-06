@@ -69,6 +69,17 @@ werden muss. Es gibt keine zusätzlichen Web-Paketabhängigkeiten, keinen
 Frontend-Build und keinen Node-Start. HTTP-Server und Auftragsverwaltung verwenden
 die Python-Standardbibliothek. Oberfläche: HTML, CSS und JavaScript.
 
+Die Experimentierwerkstatt benötigt zusätzlich SciPy für Masken und Konturen.
+Bei einer älteren Landmarkenumgebung kann es dort fehlen, auch wenn es bereits
+in der Hauptumgebung installiert ist. Einmal ergänzen und danach neu starten:
+
+```powershell
+uv pip install --python src/landmarks/.venv/Scripts/python.exe "scipy>=1.11"
+.venv/Scripts/python.exe -m src.browser_app
+```
+
+Neue Einrichtungen über `src.landmarks.setup` installieren SciPy automatisch.
+
 Falls die Landmarkenumgebung noch fehlt:
 
 ```powershell
