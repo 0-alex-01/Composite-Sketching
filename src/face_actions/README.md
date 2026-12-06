@@ -1,9 +1,11 @@
 # Qwen: gemeinsamer Auftrag für Warping, Farbe und Bart
 
-Stand: 1. Dezember 2026, Branch `feature/appearance-validation-actions`.
-**Ohne GPU vorbereitet, wie zuletzt gewünscht.** Lokale Vertrags-, Adapter-
-und Transporttests sind keine echten Qwen-Sprachtests. Die Quote 18/20 wird
-erst mit dem späteren Colab-Bericht beurteilt.
+Stand: 4. Dezember 2026, Branch `feature/appearance-validation-actions`.
+Der eingereichte Qwen-Lauf der vorherigen Fassung erreichte **13/20**, ein
+ungültiger Auftrag, keine Bearbeitung in den Kontrollfällen. Prompt und Schema
+sind jetzt als `face-actions-v1.1` überarbeitet; die neue Sprachquote ist noch
+nicht gemessen. Lokale Vertrags-, Adapter- und Transporttests sind keine echten
+Qwen-Sprachtests. [Diagnose und Plan der gemeinsamen Oberfläche](../../docs/PROTOTYP_DIAGNOSE_UND_TESTPLAN_2026-12-04.md).
 
 ## Was Qwen entscheidet und was festgelegt bleibt
 
@@ -29,9 +31,10 @@ es gibt keinen beliebigen Stable-Diffusion-Fallback.
 
 Die maschinenlesbare Definition ist [action.schema.json](action.schema.json),
 die maßgebliche zusätzliche Kombinationsprüfung [contract.py](contract.py).
-JSON-Grammatik allein prüft beispielsweise noch nicht, ob eine konkrete
-Region-/Reglerkombination existiert. Vor jeder Vorbereitung und Ausführung wird
-deshalb erneut mit dem aktuellen Validator geprüft.
+Die JSON-Grammatik beschränkt bereits Region-/Reglerpaare, Farbpaletten und
+erlaubte Seiten. Vor jeder Vorbereitung und Ausführung prüft der Validator
+zusätzlich den vollständigen Auftrag und seine Zustandskombinationen. Keine
+dieser Strukturprüfungen beweist, dass der Benutzerwunsch richtig verstanden wurde.
 
 ```json
 {
@@ -116,6 +119,13 @@ CPU-Vergleich und Anleitung: [Detection Review](../appearance/DETECTION_REVIEW_2
 
 Auf derselben Seite unter **4 / Textauftrag oder JSON getrennt prüfen**:
 
+Unter **Testfälle vorbereiten – ohne GPU** lassen sich die festen 20 Fälle
+auswählen. **Referenz-JSON ohne LLM laden** validiert den erwarteten Auftrag;
+**Testtext übernehmen** bereitet die spätere Qwen-Abfrage vor. Das Laden einer
+Referenz verändert kein Bild und ist ausdrücklich kein bestandener Sprachtest.
+Eine echte Qwen-Antwort zum ausgewählten Testtext wird feldweise mit dem
+Sollauftrag verglichen.
+
 1. JSON einfügen, **JSON und Zuordnung prüfen** drücken. Das funktioniert ohne Bild.
 2. Angezeigte Werkzeugparameter mit dem beabsichtigten Auftrag vergleichen.
 3. Bild laden, **Maske für diesen Auftrag vorbereiten**.
@@ -160,6 +170,12 @@ vertraut nicht nur dem heruntergeladenen Summenfeld. Ziel: **mindestens 18/20**;
 keine Bearbeitung bei den Fällen, die Hilfe, Rückfrage oder Nichtänderung
 erwarten. Formatfehler zählen als Fehler und bleiben nicht ausführbar.
 
+Seit v1.1 nennt der Bericht abweichende Felder und zusätzlich die Anzahl gleicher
+Werkzeugaufträge. Unterschiedliche Intensitäten bei Bartentfernung können
+denselben Adapterplan ergeben. Sie bleiben im strengen Vergleich Fehler;
+die Zusatzdiagnose ändert weder die Quote noch das Ziel von 18/20.
+Schema und Validator werden zusätzlich zum Prompt getrennt gehasht.
+
 Optional `START_BROWSER_SERVICE=True` setzen und die beiden Dienst-/Tunnelzellen
 ausführen. Qwen-Adresse und Qwen-Code im vierten Browserbereich eintragen.
 Der Dienst ist ausschließlich für Text; Interpretation verändert noch kein Bild.
@@ -183,7 +199,7 @@ Implementierung: `contract.py` (Vertrag), `prompt.py` (Sprachauftrag), `plans.py
 
 ## Tatsächlich ausgeführte Softwareprüfungen
 
-156 automatisierte Tests bestanden: neue Vertrags-/Adapter-/HTTP- und
+158 automatisierte Tests bestanden (4. Dezember): Vertrags-/Adapter-/HTTP- und
 Maskenfreigabeprüfungen sowie bestehende Appearance-, Segmentierungs-, Dialog-,
 Browser-, Notebook-, Warping-Import- und Hilfetests. Ein kontrollierter
 Sprachtestadapter prüft nur die Auswertungslogik; dessen Bericht wird ausdrücklich

@@ -6,6 +6,8 @@ from contextlib import redirect_stdout
 import json
 from pathlib import Path
 import tempfile
+import subprocess
+import sys
 import threading
 import unittest
 from unittest.mock import Mock
@@ -16,7 +18,7 @@ from zipfile import ZipFile
 from src.face_actions.contract import validate,decode_semantic,schema,PROMPT_VERSION
 from src.face_actions.plans import plan_for
 from src.face_actions.prepare_colab import build_payload,build_notebook,bundle
-from src.face_actions.check import CASES,run_check,review_report
+from src.face_actions.check import CASES,run_check,review_report,compare_decision
 from src.face_actions.http_service import start_service
 from src.face_actions.remote import RemoteActions
 from src.llm_edit.colab_runtime import contract_for,MODEL_ID,MODEL_REVISION
@@ -28,7 +30,7 @@ CASES_DATA=json.loads(CASES.read_text(encoding='utf8'))
 
 def decision(case):
     expected=case['expected']
-    if isinstance(expected,dict):return dict(schema_version=1,status='edit',action=expected,reason=None,question=None)
+    if isinstance(expected,dict):return dict(schema_version=1,status='edit',action=copy.deepcopy(expected),reason=None,question=None)
     status,reason=expected
     return dict(schema_version=1,status=status,action=None,reason=reason,
         question='Welche konkrete Änderung meinst du?' if status=='clarify' else None)
@@ -108,6 +110,34 @@ class ActionTests(unittest.TestCase):
             self.assertEqual(review_report(path)['passed'],20)
             report['results'][0]['details']['raw']='{}';path.write_text(json.dumps(report),encoding='utf8')
             self.assertEqual(review_report(path)['invalid_outputs'],1)
+
+    def test_removal_intensity_equivalence_does_not_inflate_strict_language_score(self):
+        value=decision(CASES_DATA[12]);value['action']['intensity']='strong'
+        comparison=compare_decision(value,CASES_DATA[12]['expected'])
+        self.assertFalse(comparison['passed']);self.assertTrue(comparison['execution_equivalent'])
+        self.assertEqual(comparison['field_differences'],[dict(field='intensity',expected='small',actual='strong')])
+        value['action']['style']='moustache'
+        self.assertFalse(compare_decision(value,CASES_DATA[12]['expected'])['execution_equivalent'])
+        value=decision(CASES_DATA[0]);value['action']['operation']='bridge_width'
+        comparison=compare_decision(value,CASES_DATA[0]['expected'])
+        self.assertFalse(comparison['passed']);self.assertFalse(comparison['execution_equivalent'])
+        self.assertEqual(comparison['field_differences'][0]['field'],'operation')
+
+    def test_colab_bundle_can_diagnose_removal_without_local_image_modules(self):
+        with tempfile.TemporaryDirectory() as folder:
+            with ZipFile(BytesIO(bundle())) as archive:archive.extractall(folder)
+            script='''import sys,json
+sys.path.insert(0,sys.argv[1])
+from src.face_actions.check import compare_decision,CASES
+expected=json.loads(CASES.read_text(encoding='utf8'))[12]['expected']
+action=dict(expected,intensity='strong')
+value=dict(schema_version=1,status='edit',action=action,reason=None,question=None)
+result=compare_decision(value,expected)
+assert not result['passed'] and result['execution_equivalent']
+assert 'src.llm_edit.interpreter' not in sys.modules
+'''
+            result=subprocess.run([sys.executable,'-I','-c',script,folder],cwd=folder,capture_output=True,text=True)
+            self.assertEqual(result.returncode,0,result.stderr)
 
     def test_text_http_authentication_and_raw_decision_agreement(self):
         engine=ControlledEngine();server,token=start_service(engine,port=0)

@@ -5,7 +5,7 @@ from pathlib import Path
 
 VERSION=1
 PROTOCOL='face-actions-v1'
-PROMPT_VERSION='face-actions-v1.0'
+PROMPT_VERSION='face-actions-v1.1'
 LEVELS=('small','medium','strong')
 SIDES=('all','image-left','image-right')
 STYLES=('full_beard','moustache','goatee','stubble','beard_only')
@@ -34,18 +34,32 @@ def warp_keys():
 
 def schema(keys=None):
     keys=warp_keys() if keys is None else keys
-    shared=dict(intensity=enum(LEVELS),selection=enum(SIDES),reference=enum(('current',)))
-    warp=obj(dict(tool=enum(('warp',)),region=enum(sorted({r for r,o in keys})),
-        operation=enum(sorted({o for r,o in keys})),direction=enum(('increase','decrease')),**shared))
-    color=obj(dict(tool=enum(('color',)),operation=enum(('recolor',)),region=enum(PALETTES),
-        color=enum(sorted({c for colors in PALETTES.values() for c in colors})),**shared))
-    brightness=obj(dict(tool=enum(('color',)),operation=enum(('brightness',)),
-        region=enum(('hair','beard','iris','skin')),direction=enum(('increase','decrease')),**shared))
-    beard=obj(dict(tool=enum(('inpaint',)),region=enum(('beard',)),operation=enum(('add','remove')),
-        style=enum(STYLES),color=enum(('current',*PALETTES['beard'])),**shared))
+    shared=dict(intensity=enum(LEVELS),reference=enum(('current',)))
+    # Encode tool capabilities before generation, not merely after decoding.
+    # Every request still receives the SAME schema; no text selects a branch.
+    actions=[]
+    for region in sorted({r for r,o in keys}):
+        actions.append(obj(dict(tool=enum(('warp',)),region=enum((region,)),
+            operation=enum(sorted({o for r,o in keys if r==region})),
+            direction=enum(('increase','decrease')),
+            selection=enum(SIDES if region in ('eyes','ears','eyebrows') else ('all',)),**shared)))
+    for region,colors in PALETTES.items():
+        actions.append(obj(dict(tool=enum(('color',)),operation=enum(('recolor',)),
+            region=enum((region,)),color=enum(colors),
+            selection=enum(SIDES if region=='iris' else ('all',)),**shared)))
+    for region in ('hair','beard','iris','skin'):
+        actions.append(obj(dict(tool=enum(('color',)),operation=enum(('brightness',)),
+            region=enum((region,)),direction=enum(('increase','decrease')),
+            selection=enum(SIDES if region=='iris' else ('all',)),**shared)))
+    for operation in ('add','remove'):
+        actions.append(obj(dict(tool=enum(('inpaint',)),region=enum(('beard',)),
+            operation=enum((operation,)),
+            style=enum(STYLES if operation=='add' else ('full_beard','moustache','beard_only')),
+            color=enum(('current',*PALETTES['beard']) if operation=='add' else ('current',)),
+            selection=enum(('all',)),**shared)))
     return obj(dict(schema_version=dict(type='integer',enum=[VERSION]),
         status=enum(('edit','clarify','noop','help')),
-        action=dict(anyOf=[warp,color,brightness,beard,dict(type='null')]),
+        action=dict(anyOf=[*actions,dict(type='null')]),
         reason=dict(anyOf=[enum(REASONS),dict(type='null')]),
         question=dict(anyOf=[dict(type='string',minLength=1,maxLength=240),dict(type='null')])))
 

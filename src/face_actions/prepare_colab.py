@@ -29,7 +29,7 @@ def build_payload():
 
 def bundle():
     files={'src/__init__.py':b'','src/llm_edit/__init__.py':b'','src/appearance/__init__.py':b''}
-    for name in ('__init__.py','contract.py','runtime.py','http_service.py','check.py','cases.json'):
+    for name in ('__init__.py','contract.py','runtime.py','http_service.py','check.py','cases.json','plans.py'):
         files['src/face_actions/'+name]=Path(__file__).with_name(name).read_bytes()
     for name in ('src/llm_edit/colab_runtime.py','src/appearance/gpu_tunnel.py'):
         files[name]=(ROOT/name).read_bytes()
@@ -51,7 +51,9 @@ def build_notebook():
         if kind=='code':value.update(outputs=[],execution_count=None)
         cells.append(value)
     add('markdown','# Qwen: Warping, Farbe und Bart getrennt prüfen\n\n'
-        '**Vorbereitet, noch kein echter GPU-Testbericht.** 20 feste Textfälle, Ziel mindestens 18 korrekt. '
+        '**Neue Fassung face-actions-v1.1, noch ohne neuen GPU-Testbericht.** '
+        'Der eingereichte Lauf der vorherigen Fassung erreichte 13/20. '
+        '20 unveränderte Textfälle, Ziel mindestens 18 exakt korrekt. '
         'Rückfragen und Nichtänderungen bearbeiten kein Bild. Keine Wortlisten korrigieren Modellantworten.\n\n'
         f'Modell `{MODEL_ID}`, Revision `{MODEL_REVISION}`, NF4 4-Bit, Thinking aus. '
         'GPU mit 16 GiB als Testziel; tatsächlichen Bedarf messen die Zellen. Kein Training und kein kostenpflichtiger LLM-API-Key. '
@@ -93,7 +95,9 @@ def build_notebook():
         "if len(tokens)+engine.max_tokens>engine.n_ctx:\n    raise RuntimeError('Prompt zu lang; nicht still abschneiden.')\n")
     add('markdown','## Die festen 20 Fälle\n\nEs werden ausschließlich Textentscheidungen geprüft. '
         'Rohantworten und Ergebnisse werden nach jeder Anfrage gesichert. '
-        'Bei Abbruch bleibt ein erkennbarer Teilbericht. Keine Bilder werden verändert.')
+        'Abweichende Felder werden einzeln genannt. Die Zusatzdiagnose gleicher Werkzeugaufträge '
+        'ändert die strenge Quote nicht. Bei Abbruch bleibt ein erkennbarer Teilbericht. '
+        'Keine Bilder werden verändert. Kein Tunnel erforderlich.')
     add('code',"from datetime import datetime,timezone\nfrom src.face_actions.check import run_check\n"
         "report_path=Path('/content')/('face_actions_'+datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S_%fZ')+'.json')\n"
         "report=run_check(engine,report_path,payload['cases_source'])\n"

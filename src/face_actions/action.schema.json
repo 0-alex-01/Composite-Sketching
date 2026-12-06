@@ -30,89 +30,21 @@
             "region": {
               "type": "string",
               "enum": [
-                "cloth",
-                "ears",
-                "eyebrows",
-                "eyes",
-                "face",
-                "hair",
-                "lips",
-                "lower_lip",
-                "mouth",
-                "neck",
-                "nose",
-                "upper_lip"
+                "cloth"
               ]
             },
             "operation": {
               "type": "string",
               "enum": [
-                "alar_width",
-                "arch",
-                "arch_position",
-                "bridge_width",
-                "cheek_width",
-                "chin_length",
-                "chin_shift",
-                "chin_width",
                 "collar_depth",
                 "collar_width",
-                "corner_lift",
-                "cupid_lift",
-                "cupid_width",
-                "curve",
-                "forehead_width",
-                "gaze_x",
-                "gaze_y",
-                "hairline_curve",
-                "hairline_lift",
                 "height",
-                "inner_lift",
-                "inner_thickness",
-                "iris_scale",
-                "jaw_width",
-                "left_alar_lift",
-                "left_alar_width",
-                "left_fullness",
                 "left_lift",
-                "left_volume",
-                "left_width",
-                "lobe_length",
-                "lobe_shift",
-                "lobe_size",
-                "lower_center_fullness",
-                "lower_curve",
-                "lower_lid",
-                "lower_thickness",
-                "lower_width",
-                "nostril_lift",
-                "nostril_spacing",
-                "opening",
-                "outer_lift",
-                "protrusion",
-                "right_alar_lift",
-                "right_alar_width",
-                "right_fullness",
                 "right_lift",
-                "right_volume",
-                "right_width",
                 "shift_x",
                 "shift_y",
                 "size",
-                "spacing",
-                "tail_thickness",
-                "temple_width",
                 "tilt_deg",
-                "tip_lift",
-                "tip_shift",
-                "tip_width",
-                "top_height",
-                "upper_center_fullness",
-                "upper_curve",
-                "upper_height",
-                "upper_lid",
-                "upper_thickness",
-                "upper_width",
                 "width"
               ]
             },
@@ -123,20 +55,18 @@
                 "decrease"
               ]
             },
+            "selection": {
+              "type": "string",
+              "enum": [
+                "all"
+              ]
+            },
             "intensity": {
               "type": "string",
               "enum": [
                 "small",
                 "medium",
                 "strong"
-              ]
-            },
-            "selection": {
-              "type": "string",
-              "enum": [
-                "all",
-                "image-left",
-                "image-right"
               ]
             },
             "reference": {
@@ -151,8 +81,789 @@
             "region",
             "operation",
             "direction",
-            "intensity",
             "selection",
+            "intensity",
+            "reference"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "tool": {
+              "type": "string",
+              "enum": [
+                "warp"
+              ]
+            },
+            "region": {
+              "type": "string",
+              "enum": [
+                "ears"
+              ]
+            },
+            "operation": {
+              "type": "string",
+              "enum": [
+                "height",
+                "lobe_length",
+                "lobe_shift",
+                "lobe_size",
+                "protrusion",
+                "shift_x",
+                "shift_y",
+                "size",
+                "spacing",
+                "tilt_deg",
+                "upper_height",
+                "upper_width",
+                "width"
+              ]
+            },
+            "direction": {
+              "type": "string",
+              "enum": [
+                "increase",
+                "decrease"
+              ]
+            },
+            "selection": {
+              "type": "string",
+              "enum": [
+                "all",
+                "image-left",
+                "image-right"
+              ]
+            },
+            "intensity": {
+              "type": "string",
+              "enum": [
+                "small",
+                "medium",
+                "strong"
+              ]
+            },
+            "reference": {
+              "type": "string",
+              "enum": [
+                "current"
+              ]
+            }
+          },
+          "required": [
+            "tool",
+            "region",
+            "operation",
+            "direction",
+            "selection",
+            "intensity",
+            "reference"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "tool": {
+              "type": "string",
+              "enum": [
+                "warp"
+              ]
+            },
+            "region": {
+              "type": "string",
+              "enum": [
+                "eyebrows"
+              ]
+            },
+            "operation": {
+              "type": "string",
+              "enum": [
+                "arch",
+                "arch_position",
+                "height",
+                "inner_lift",
+                "inner_thickness",
+                "outer_lift",
+                "shift_x",
+                "shift_y",
+                "size",
+                "tail_thickness",
+                "tilt_deg",
+                "width"
+              ]
+            },
+            "direction": {
+              "type": "string",
+              "enum": [
+                "increase",
+                "decrease"
+              ]
+            },
+            "selection": {
+              "type": "string",
+              "enum": [
+                "all",
+                "image-left",
+                "image-right"
+              ]
+            },
+            "intensity": {
+              "type": "string",
+              "enum": [
+                "small",
+                "medium",
+                "strong"
+              ]
+            },
+            "reference": {
+              "type": "string",
+              "enum": [
+                "current"
+              ]
+            }
+          },
+          "required": [
+            "tool",
+            "region",
+            "operation",
+            "direction",
+            "selection",
+            "intensity",
+            "reference"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "tool": {
+              "type": "string",
+              "enum": [
+                "warp"
+              ]
+            },
+            "region": {
+              "type": "string",
+              "enum": [
+                "eyes"
+              ]
+            },
+            "operation": {
+              "type": "string",
+              "enum": [
+                "gaze_x",
+                "gaze_y",
+                "inner_lift",
+                "iris_scale",
+                "lower_curve",
+                "lower_lid",
+                "opening",
+                "outer_lift",
+                "shift_x",
+                "shift_y",
+                "size",
+                "spacing",
+                "tilt_deg",
+                "upper_curve",
+                "upper_lid",
+                "width"
+              ]
+            },
+            "direction": {
+              "type": "string",
+              "enum": [
+                "increase",
+                "decrease"
+              ]
+            },
+            "selection": {
+              "type": "string",
+              "enum": [
+                "all",
+                "image-left",
+                "image-right"
+              ]
+            },
+            "intensity": {
+              "type": "string",
+              "enum": [
+                "small",
+                "medium",
+                "strong"
+              ]
+            },
+            "reference": {
+              "type": "string",
+              "enum": [
+                "current"
+              ]
+            }
+          },
+          "required": [
+            "tool",
+            "region",
+            "operation",
+            "direction",
+            "selection",
+            "intensity",
+            "reference"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "tool": {
+              "type": "string",
+              "enum": [
+                "warp"
+              ]
+            },
+            "region": {
+              "type": "string",
+              "enum": [
+                "face"
+              ]
+            },
+            "operation": {
+              "type": "string",
+              "enum": [
+                "cheek_width",
+                "chin_length",
+                "chin_shift",
+                "chin_width",
+                "forehead_width",
+                "height",
+                "jaw_width",
+                "left_width",
+                "right_width",
+                "shift_x",
+                "shift_y",
+                "size",
+                "temple_width",
+                "tilt_deg",
+                "width"
+              ]
+            },
+            "direction": {
+              "type": "string",
+              "enum": [
+                "increase",
+                "decrease"
+              ]
+            },
+            "selection": {
+              "type": "string",
+              "enum": [
+                "all"
+              ]
+            },
+            "intensity": {
+              "type": "string",
+              "enum": [
+                "small",
+                "medium",
+                "strong"
+              ]
+            },
+            "reference": {
+              "type": "string",
+              "enum": [
+                "current"
+              ]
+            }
+          },
+          "required": [
+            "tool",
+            "region",
+            "operation",
+            "direction",
+            "selection",
+            "intensity",
+            "reference"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "tool": {
+              "type": "string",
+              "enum": [
+                "warp"
+              ]
+            },
+            "region": {
+              "type": "string",
+              "enum": [
+                "hair"
+              ]
+            },
+            "operation": {
+              "type": "string",
+              "enum": [
+                "hairline_curve",
+                "hairline_lift",
+                "height",
+                "left_volume",
+                "right_volume",
+                "shift_x",
+                "shift_y",
+                "size",
+                "tilt_deg",
+                "top_height",
+                "width"
+              ]
+            },
+            "direction": {
+              "type": "string",
+              "enum": [
+                "increase",
+                "decrease"
+              ]
+            },
+            "selection": {
+              "type": "string",
+              "enum": [
+                "all"
+              ]
+            },
+            "intensity": {
+              "type": "string",
+              "enum": [
+                "small",
+                "medium",
+                "strong"
+              ]
+            },
+            "reference": {
+              "type": "string",
+              "enum": [
+                "current"
+              ]
+            }
+          },
+          "required": [
+            "tool",
+            "region",
+            "operation",
+            "direction",
+            "selection",
+            "intensity",
+            "reference"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "tool": {
+              "type": "string",
+              "enum": [
+                "warp"
+              ]
+            },
+            "region": {
+              "type": "string",
+              "enum": [
+                "lips"
+              ]
+            },
+            "operation": {
+              "type": "string",
+              "enum": [
+                "corner_lift",
+                "cupid_lift",
+                "cupid_width",
+                "left_fullness",
+                "left_lift",
+                "lower_center_fullness",
+                "lower_thickness",
+                "opening",
+                "right_fullness",
+                "right_lift",
+                "shift_x",
+                "shift_y",
+                "tilt_deg",
+                "upper_center_fullness",
+                "upper_thickness",
+                "width"
+              ]
+            },
+            "direction": {
+              "type": "string",
+              "enum": [
+                "increase",
+                "decrease"
+              ]
+            },
+            "selection": {
+              "type": "string",
+              "enum": [
+                "all"
+              ]
+            },
+            "intensity": {
+              "type": "string",
+              "enum": [
+                "small",
+                "medium",
+                "strong"
+              ]
+            },
+            "reference": {
+              "type": "string",
+              "enum": [
+                "current"
+              ]
+            }
+          },
+          "required": [
+            "tool",
+            "region",
+            "operation",
+            "direction",
+            "selection",
+            "intensity",
+            "reference"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "tool": {
+              "type": "string",
+              "enum": [
+                "warp"
+              ]
+            },
+            "region": {
+              "type": "string",
+              "enum": [
+                "lower_lip"
+              ]
+            },
+            "operation": {
+              "type": "string",
+              "enum": [
+                "left_fullness",
+                "lower_center_fullness",
+                "lower_thickness",
+                "right_fullness"
+              ]
+            },
+            "direction": {
+              "type": "string",
+              "enum": [
+                "increase",
+                "decrease"
+              ]
+            },
+            "selection": {
+              "type": "string",
+              "enum": [
+                "all"
+              ]
+            },
+            "intensity": {
+              "type": "string",
+              "enum": [
+                "small",
+                "medium",
+                "strong"
+              ]
+            },
+            "reference": {
+              "type": "string",
+              "enum": [
+                "current"
+              ]
+            }
+          },
+          "required": [
+            "tool",
+            "region",
+            "operation",
+            "direction",
+            "selection",
+            "intensity",
+            "reference"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "tool": {
+              "type": "string",
+              "enum": [
+                "warp"
+              ]
+            },
+            "region": {
+              "type": "string",
+              "enum": [
+                "mouth"
+              ]
+            },
+            "operation": {
+              "type": "string",
+              "enum": [
+                "corner_lift",
+                "left_lift",
+                "opening",
+                "right_lift",
+                "shift_x",
+                "shift_y",
+                "tilt_deg",
+                "width"
+              ]
+            },
+            "direction": {
+              "type": "string",
+              "enum": [
+                "increase",
+                "decrease"
+              ]
+            },
+            "selection": {
+              "type": "string",
+              "enum": [
+                "all"
+              ]
+            },
+            "intensity": {
+              "type": "string",
+              "enum": [
+                "small",
+                "medium",
+                "strong"
+              ]
+            },
+            "reference": {
+              "type": "string",
+              "enum": [
+                "current"
+              ]
+            }
+          },
+          "required": [
+            "tool",
+            "region",
+            "operation",
+            "direction",
+            "selection",
+            "intensity",
+            "reference"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "tool": {
+              "type": "string",
+              "enum": [
+                "warp"
+              ]
+            },
+            "region": {
+              "type": "string",
+              "enum": [
+                "neck"
+              ]
+            },
+            "operation": {
+              "type": "string",
+              "enum": [
+                "curve",
+                "height",
+                "lower_width",
+                "shift_x",
+                "shift_y",
+                "size",
+                "tilt_deg",
+                "upper_width",
+                "width"
+              ]
+            },
+            "direction": {
+              "type": "string",
+              "enum": [
+                "increase",
+                "decrease"
+              ]
+            },
+            "selection": {
+              "type": "string",
+              "enum": [
+                "all"
+              ]
+            },
+            "intensity": {
+              "type": "string",
+              "enum": [
+                "small",
+                "medium",
+                "strong"
+              ]
+            },
+            "reference": {
+              "type": "string",
+              "enum": [
+                "current"
+              ]
+            }
+          },
+          "required": [
+            "tool",
+            "region",
+            "operation",
+            "direction",
+            "selection",
+            "intensity",
+            "reference"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "tool": {
+              "type": "string",
+              "enum": [
+                "warp"
+              ]
+            },
+            "region": {
+              "type": "string",
+              "enum": [
+                "nose"
+              ]
+            },
+            "operation": {
+              "type": "string",
+              "enum": [
+                "alar_width",
+                "bridge_width",
+                "height",
+                "left_alar_lift",
+                "left_alar_width",
+                "nostril_lift",
+                "nostril_spacing",
+                "right_alar_lift",
+                "right_alar_width",
+                "shift_x",
+                "shift_y",
+                "tilt_deg",
+                "tip_lift",
+                "tip_shift",
+                "tip_width",
+                "width"
+              ]
+            },
+            "direction": {
+              "type": "string",
+              "enum": [
+                "increase",
+                "decrease"
+              ]
+            },
+            "selection": {
+              "type": "string",
+              "enum": [
+                "all"
+              ]
+            },
+            "intensity": {
+              "type": "string",
+              "enum": [
+                "small",
+                "medium",
+                "strong"
+              ]
+            },
+            "reference": {
+              "type": "string",
+              "enum": [
+                "current"
+              ]
+            }
+          },
+          "required": [
+            "tool",
+            "region",
+            "operation",
+            "direction",
+            "selection",
+            "intensity",
+            "reference"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "tool": {
+              "type": "string",
+              "enum": [
+                "warp"
+              ]
+            },
+            "region": {
+              "type": "string",
+              "enum": [
+                "upper_lip"
+              ]
+            },
+            "operation": {
+              "type": "string",
+              "enum": [
+                "cupid_lift",
+                "cupid_width",
+                "left_fullness",
+                "right_fullness",
+                "upper_center_fullness",
+                "upper_thickness"
+              ]
+            },
+            "direction": {
+              "type": "string",
+              "enum": [
+                "increase",
+                "decrease"
+              ]
+            },
+            "selection": {
+              "type": "string",
+              "enum": [
+                "all"
+              ]
+            },
+            "intensity": {
+              "type": "string",
+              "enum": [
+                "small",
+                "medium",
+                "strong"
+              ]
+            },
+            "reference": {
+              "type": "string",
+              "enum": [
+                "current"
+              ]
+            }
+          },
+          "required": [
+            "tool",
+            "region",
+            "operation",
+            "direction",
+            "selection",
+            "intensity",
             "reference"
           ],
           "additionalProperties": false
@@ -175,24 +886,25 @@
             "region": {
               "type": "string",
               "enum": [
-                "hair",
-                "beard",
-                "iris"
+                "hair"
               ]
             },
             "color": {
               "type": "string",
               "enum": [
                 "black",
-                "blond",
-                "blue",
-                "brown",
                 "dark_brown",
-                "gray",
-                "green",
-                "hazel",
+                "brown",
+                "blond",
                 "red",
+                "gray",
                 "white"
+              ]
+            },
+            "selection": {
+              "type": "string",
+              "enum": [
+                "all"
               ]
             },
             "intensity": {
@@ -201,14 +913,6 @@
                 "small",
                 "medium",
                 "strong"
-              ]
-            },
-            "selection": {
-              "type": "string",
-              "enum": [
-                "all",
-                "image-left",
-                "image-right"
               ]
             },
             "reference": {
@@ -223,8 +927,138 @@
             "operation",
             "region",
             "color",
-            "intensity",
             "selection",
+            "intensity",
+            "reference"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "tool": {
+              "type": "string",
+              "enum": [
+                "color"
+              ]
+            },
+            "operation": {
+              "type": "string",
+              "enum": [
+                "recolor"
+              ]
+            },
+            "region": {
+              "type": "string",
+              "enum": [
+                "beard"
+              ]
+            },
+            "color": {
+              "type": "string",
+              "enum": [
+                "black",
+                "dark_brown",
+                "brown",
+                "blond",
+                "red",
+                "gray",
+                "white"
+              ]
+            },
+            "selection": {
+              "type": "string",
+              "enum": [
+                "all"
+              ]
+            },
+            "intensity": {
+              "type": "string",
+              "enum": [
+                "small",
+                "medium",
+                "strong"
+              ]
+            },
+            "reference": {
+              "type": "string",
+              "enum": [
+                "current"
+              ]
+            }
+          },
+          "required": [
+            "tool",
+            "operation",
+            "region",
+            "color",
+            "selection",
+            "intensity",
+            "reference"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "tool": {
+              "type": "string",
+              "enum": [
+                "color"
+              ]
+            },
+            "operation": {
+              "type": "string",
+              "enum": [
+                "recolor"
+              ]
+            },
+            "region": {
+              "type": "string",
+              "enum": [
+                "iris"
+              ]
+            },
+            "color": {
+              "type": "string",
+              "enum": [
+                "brown",
+                "blue",
+                "green",
+                "gray",
+                "hazel"
+              ]
+            },
+            "selection": {
+              "type": "string",
+              "enum": [
+                "all",
+                "image-left",
+                "image-right"
+              ]
+            },
+            "intensity": {
+              "type": "string",
+              "enum": [
+                "small",
+                "medium",
+                "strong"
+              ]
+            },
+            "reference": {
+              "type": "string",
+              "enum": [
+                "current"
+              ]
+            }
+          },
+          "required": [
+            "tool",
+            "operation",
+            "region",
+            "color",
+            "selection",
+            "intensity",
             "reference"
           ],
           "additionalProperties": false
@@ -247,10 +1081,7 @@
             "region": {
               "type": "string",
               "enum": [
-                "hair",
-                "beard",
-                "iris",
-                "skin"
+                "hair"
               ]
             },
             "direction": {
@@ -260,20 +1091,18 @@
                 "decrease"
               ]
             },
+            "selection": {
+              "type": "string",
+              "enum": [
+                "all"
+              ]
+            },
             "intensity": {
               "type": "string",
               "enum": [
                 "small",
                 "medium",
                 "strong"
-              ]
-            },
-            "selection": {
-              "type": "string",
-              "enum": [
-                "all",
-                "image-left",
-                "image-right"
               ]
             },
             "reference": {
@@ -288,8 +1117,190 @@
             "operation",
             "region",
             "direction",
-            "intensity",
             "selection",
+            "intensity",
+            "reference"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "tool": {
+              "type": "string",
+              "enum": [
+                "color"
+              ]
+            },
+            "operation": {
+              "type": "string",
+              "enum": [
+                "brightness"
+              ]
+            },
+            "region": {
+              "type": "string",
+              "enum": [
+                "beard"
+              ]
+            },
+            "direction": {
+              "type": "string",
+              "enum": [
+                "increase",
+                "decrease"
+              ]
+            },
+            "selection": {
+              "type": "string",
+              "enum": [
+                "all"
+              ]
+            },
+            "intensity": {
+              "type": "string",
+              "enum": [
+                "small",
+                "medium",
+                "strong"
+              ]
+            },
+            "reference": {
+              "type": "string",
+              "enum": [
+                "current"
+              ]
+            }
+          },
+          "required": [
+            "tool",
+            "operation",
+            "region",
+            "direction",
+            "selection",
+            "intensity",
+            "reference"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "tool": {
+              "type": "string",
+              "enum": [
+                "color"
+              ]
+            },
+            "operation": {
+              "type": "string",
+              "enum": [
+                "brightness"
+              ]
+            },
+            "region": {
+              "type": "string",
+              "enum": [
+                "iris"
+              ]
+            },
+            "direction": {
+              "type": "string",
+              "enum": [
+                "increase",
+                "decrease"
+              ]
+            },
+            "selection": {
+              "type": "string",
+              "enum": [
+                "all",
+                "image-left",
+                "image-right"
+              ]
+            },
+            "intensity": {
+              "type": "string",
+              "enum": [
+                "small",
+                "medium",
+                "strong"
+              ]
+            },
+            "reference": {
+              "type": "string",
+              "enum": [
+                "current"
+              ]
+            }
+          },
+          "required": [
+            "tool",
+            "operation",
+            "region",
+            "direction",
+            "selection",
+            "intensity",
+            "reference"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "tool": {
+              "type": "string",
+              "enum": [
+                "color"
+              ]
+            },
+            "operation": {
+              "type": "string",
+              "enum": [
+                "brightness"
+              ]
+            },
+            "region": {
+              "type": "string",
+              "enum": [
+                "skin"
+              ]
+            },
+            "direction": {
+              "type": "string",
+              "enum": [
+                "increase",
+                "decrease"
+              ]
+            },
+            "selection": {
+              "type": "string",
+              "enum": [
+                "all"
+              ]
+            },
+            "intensity": {
+              "type": "string",
+              "enum": [
+                "small",
+                "medium",
+                "strong"
+              ]
+            },
+            "reference": {
+              "type": "string",
+              "enum": [
+                "current"
+              ]
+            }
+          },
+          "required": [
+            "tool",
+            "operation",
+            "region",
+            "direction",
+            "selection",
+            "intensity",
             "reference"
           ],
           "additionalProperties": false
@@ -312,8 +1323,7 @@
             "operation": {
               "type": "string",
               "enum": [
-                "add",
-                "remove"
+                "add"
               ]
             },
             "style": {
@@ -339,20 +1349,18 @@
                 "white"
               ]
             },
+            "selection": {
+              "type": "string",
+              "enum": [
+                "all"
+              ]
+            },
             "intensity": {
               "type": "string",
               "enum": [
                 "small",
                 "medium",
                 "strong"
-              ]
-            },
-            "selection": {
-              "type": "string",
-              "enum": [
-                "all",
-                "image-left",
-                "image-right"
               ]
             },
             "reference": {
@@ -368,8 +1376,76 @@
             "operation",
             "style",
             "color",
-            "intensity",
             "selection",
+            "intensity",
+            "reference"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "tool": {
+              "type": "string",
+              "enum": [
+                "inpaint"
+              ]
+            },
+            "region": {
+              "type": "string",
+              "enum": [
+                "beard"
+              ]
+            },
+            "operation": {
+              "type": "string",
+              "enum": [
+                "remove"
+              ]
+            },
+            "style": {
+              "type": "string",
+              "enum": [
+                "full_beard",
+                "moustache",
+                "beard_only"
+              ]
+            },
+            "color": {
+              "type": "string",
+              "enum": [
+                "current"
+              ]
+            },
+            "selection": {
+              "type": "string",
+              "enum": [
+                "all"
+              ]
+            },
+            "intensity": {
+              "type": "string",
+              "enum": [
+                "small",
+                "medium",
+                "strong"
+              ]
+            },
+            "reference": {
+              "type": "string",
+              "enum": [
+                "current"
+              ]
+            }
+          },
+          "required": [
+            "tool",
+            "region",
+            "operation",
+            "style",
+            "color",
+            "selection",
+            "intensity",
             "reference"
           ],
           "additionalProperties": false

@@ -28,6 +28,11 @@ like 'dicker' alone is not strong intensity. No percentages or numeric strengths
 ask if exact numbers are requested. Do not invent parameters or paths.
 Left/right mean IMAGE VIEW by default. Singular eye with no side requires
 clarify.ambiguous_side. Plural eyes mean both. Hair/beard/skin use selection=all.
+Only a genuinely paired feature with a missing side needs ambiguous_side.
+A moustache, beard or upper lip is NOT a pair of eyes: singular wording does
+not imply a missing side. Missing beard style/change needs ambiguous instead.
+An explicitly unilateral beard request is unsupported; never silently apply it
+to the whole beard or ask a side question for an ordinary whole moustache.
 
 TOOLS:
 warp: geometric form change, region+operation from the controls below,
@@ -35,12 +40,17 @@ direction=increase/decrease. Positive shift_y is DOWN, so 'Auge höher' means
 decrease. Positive *_lift means UP. Whole eye size is size, eyelid aperture is
 opening. Lip thickness is upper_thickness/lower_thickness, not mouth width.
 Ambiguous lip 'schmaler' needs horizontal width vs vertical thickness clarified.
+For a whole nose narrower/wider use nose.width. Use nose.bridge_width ONLY
+when the bridge/Nasenrücken is explicitly targeted. Do not select a narrower
+subfeature just because the catalogue lists a more specific control.
 
 color: operation=recolor, region=hair/beard/iris, color from its allowed palette.
 Hair/beard: black,dark_brown,brown,blond,red,gray,white.
 Iris: brown,blue,green,gray,hazel. Eyes changing color means iris, not eye size.
 Translate ordinary German color terms into these semantic names, e.g.
 kastanienbraun is brown, dunkelbraun is dark_brown, grau is gray.
+An explicitly named target shade is recolor, including gray, black, white and
+dark_brown. The 'dark' in a named shade does not turn it into brightness.
 For 'heller/dunkler' use operation=brightness, direction=increase/decrease,
 region=hair/beard/iris/skin. Skin only supports relative brightness; do not infer
 ethnicity or assign a skin palette. A color wish without a target needs a question.
@@ -58,6 +68,8 @@ Adding/growing these styles uses add. Removing all beard or shaving clean uses
 remove+full_beard; removing moustache only uses remove+moustache; explicitly
 keeping moustache while removing the other beard uses remove+beard_only.
 Remove accepts only those three scopes; do not claim to detect a style visually.
+Removal always covers the reviewed scope completely; intensity does not
+control partial shaving. Use the canonical small intensity for removal.
 'Er hat einen Vollbart' in this editing context requests add+full_beard.
 Negation 'Bart nicht entfernen' is noop. 'Ohne Bart' or 'glatt rasieren' requests
 remove+full_beard. Color of existing beard uses color, not inpaint.
@@ -69,6 +81,17 @@ validation. No edit may bypass that review. Return an intent, not a success clai
 If supplied, prior question/last edit are context only. A NEW explicit feature
 replaces an unanswered old question. Only clear follow-ups may inherit context.
 Never replay a prior action automatically.
+
+CONTRAST EXAMPLES (generalize their meaning; do not match strings):
+- "Die gesamte Nase ein wenig breiter" => warp nose.width increase small all.
+- "Nur den Nasenrücken ein wenig breiter" => warp nose.bridge_width increase small all.
+- "Bitte die Haare silbergrau machen" => color hair recolor gray small all.
+- "Den Bart dunkelbraun tönen" => color beard recolor dark_brown small all.
+- "Den Bart etwas abdunkeln" => color beard brightness decrease small all.
+- "Einen dezenten Schnurrbart ergänzen" => inpaint beard add moustache small all current.
+- "Nur den Oberlippenbart abrasieren" => inpaint beard remove moustache small all current.
+- "Ich möchte einen anderen Bart" => clarify ambiguous; ask what style or change.
+- "Ein Auge vergrößern" => clarify ambiguous_side; ask which image side.
 '''
 
 
