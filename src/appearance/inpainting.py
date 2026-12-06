@@ -8,24 +8,25 @@ from uuid import uuid4
 import numpy as np
 from PIL import Image
 
-from .packages import MODEL_ID, load_request
+from .packages import MODEL_ID, PREPARATION_VERSION, load_request
 from .service import save_result
 
 
 def inference_crop(image, mask, operation):
-    """Give local beard edits face context rather than mostly background.
+    """Give local beard/glasses edits face context rather than mostly background.
 
     This selects model INPUT, not edit permission. The original full-size mask
     remains authoritative when the generated patch is placed back into the image.
     """
-    if operation not in ('add_beard', 'add_moustache', 'remove_beard'):
+    if operation not in ('add_beard', 'add_moustache', 'remove_beard','add_glasses','remove_glasses'):
         return (0, 0, *image.size)
     left, top, right, bottom = mask.getbbox()
     width, height = right-left, bottom-top
-    side = max(64, int(np.ceil(max(width*1.7, height*2.1))))
+    glasses=operation in ('add_glasses','remove_glasses')
+    side = max(64, int(np.ceil(max(width*(1.35 if glasses else 1.7), height*(2.5 if glasses else 2.1)))))
     crop_width, crop_height = min(side, image.width), min(side, image.height)
     # Include more context above the beard: nose, eyes and upper cheeks.
-    cx, cy = (left+right)/2, (top+bottom)/2-height*.25
+    cx, cy = (left+right)/2, (top+bottom)/2-height*(0 if glasses else .25)
     x = max(0, min(image.width-crop_width, round(cx-crop_width/2)))
     y = max(0, min(image.height-crop_height, round(cy-crop_height/2)))
     return (x, y, x+crop_width, y+crop_height)
@@ -66,10 +67,10 @@ class SdxlInpainter:
         options=request['parameters'];started=time.perf_counter()
         crop=inference_crop(original,mask,request['operation'])
         content=original.crop(crop)
-        # SDXL was trained at 1024px. Beard patches should use the selected
+        # SDXL was trained at 1024px. Local face patches use the selected
         # resolution even when the source face is small. Other edits retain
         # the existing full-image sizing behavior.
-        local_edit=request['operation'] in ('add_beard','add_moustache','remove_beard')
+        local_edit=request['operation'] in ('add_beard','add_moustache','remove_beard','add_glasses','remove_glasses')
         scale=options['max_side']/max(content.size)
         if not local_edit:scale=min(1.,scale)
         size=tuple(max(1,round(dimension*scale)) for dimension in content.size)
@@ -103,7 +104,7 @@ class SdxlInpainter:
         restored=original.copy();restored.paste(generated,crop[:2])
         result=Image.composite(restored,original,mask)
         recorded=dict(request,inference_size=list(inference_size),inference_content_size=list(size),
-            inference_crop=list(crop),preparation_version=2,
+            inference_crop=list(crop),preparation_version=PREPARATION_VERSION,
             gpu_memory=gpu_memory,
             device=self.device,versions={name:importlib.metadata.version(name) for name in ('torch','diffusers','transformers')})
         folder=Path(output)/uuid4().hex

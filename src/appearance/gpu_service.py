@@ -12,7 +12,7 @@ from urllib.parse import urlsplit
 from uuid import uuid4
 from zipfile import ZipFile, ZIP_DEFLATED
 
-from .packages import MODEL_ID, load_request
+from .packages import MODEL_ID, PREPARATION_VERSION, PRESETS, load_request
 
 PROTOCOL = 'appearance-sdxl-v1'
 MAX_TRANSFER = 20_000_000
@@ -29,7 +29,8 @@ class GpuWorker:
     def health(self):
         with self.lock:
             return dict(service=PROTOCOL, model_id=MODEL_ID, loaded=self.engine.pipeline is not None,
-                        busy=self.active is not None)
+                        busy=self.active is not None,preparation_version=PREPARATION_VERSION,
+                        supported_operations=sorted(PRESETS))
 
     def submit(self, content):
         if not 0 < len(content) <= MAX_TRANSFER:

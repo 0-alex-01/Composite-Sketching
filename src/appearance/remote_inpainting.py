@@ -4,6 +4,7 @@ import time
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
+from zipfile import ZipFile
 
 from .gpu_service import MAX_TRANSFER, PROTOCOL
 from .packages import MODEL_ID
@@ -54,10 +55,15 @@ class RemoteInpainter:
         response = self.request('/health')
         if response.get('service')!=PROTOCOL or response.get('model_id')!=MODEL_ID:
             raise ValueError('Falscher oder veralteter GPU-Dienst. appearance_gpu_service.ipynb ausführen.')
-        self.metadata = {key:response.get(key) for key in ('service','model_id','loaded','busy')}
+        self.metadata = {key:response.get(key) for key in ('service','model_id','loaded','busy','preparation_version','supported_operations')}
         return self
 
     def run(self, source, progress):
+        with ZipFile(source) as archive:operation=json.loads(archive.read('request.json'))['operation']
+        if operation in ('add_glasses','remove_glasses') and operation not in (self.metadata.get('supported_operations') or []):
+            raise ValueError('Der verbundene GPU-Dienst unterstützt den neuen Brillen-Ausschnitt noch nicht. '
+                'Aktuelles appearance_gpu_service.ipynb hochladen und Quellpaket/Dienst neu ausführen. '
+                'Die bereits geladene SDXL-Pipeline kann dabei wiederverwendet werden.')
         content = source.read_bytes()
         if not 0<len(content)<=MAX_TRANSFER:raise ValueError('Bildauftrag größer als 20 MB. Ausgangsbild verkleinern.')
         progress('Bild und Maske an GPU übertragen')

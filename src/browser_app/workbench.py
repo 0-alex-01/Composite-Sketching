@@ -1,5 +1,6 @@
 """Local image/session state, jobs and explicit manual parameter execution."""
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from pathlib import Path
 import json
 import math
@@ -24,6 +25,15 @@ from src.warping.eyes.deformation import warp_eyes
 from src.warping.eyes.editor import save_run as save_eye_run
 from src.warping.eyes.parameters import EyeParameters
 from .remote import DisconnectedInterpreter
+
+
+@contextmanager
+def browser_landmarks():
+    # Keep Torch/FACER in the main environment. The existing bridge runs
+    # MediaPipe in src/landmarks/.venv when it is unavailable in this process.
+    from types import SimpleNamespace
+    from src.appearance.masks import detect_landmarks
+    yield SimpleNamespace(detect=detect_landmarks)
 
 
 def parameter_type(feature):
@@ -97,7 +107,7 @@ def inspect_result(outcome, original):
 class Workbench:
     def __init__(self, workspace, *, detector_factory=None):
         self.workspace = Path(workspace).resolve()
-        self.detector_factory = detector_factory
+        self.detector_factory = detector_factory or browser_landmarks
         self.engine = DisconnectedInterpreter()
         self.sessions, self.jobs, self.results = {}, {}, {}
         self.lock = threading.RLock()

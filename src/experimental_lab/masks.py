@@ -1,7 +1,8 @@
 """Editable experimental support with explicit preservation of existing pixels."""
 import numpy as np
 from scipy import ndimage
-from PIL import Image,ImageDraw
+from PIL import Image,ImageDraw,ImageFilter
+from src.landmarks.mapping import EYES
 from .geometry import class_mask
 
 TASKS={
@@ -10,13 +11,15 @@ TASKS={
  'hairstyle':dict(label='Frisur neu gestalten',region='hair',operation='hairstyle',mask='hair',prompt='Long straight natural hair, realistic individual strands. Preserve the same face, hairline and lighting.'),
  'extend_hair':dict(label='Haare verlängern, bestehende Haare schützen',region='hair',operation='hairstyle',mask='extend-hair',prompt='Continue the existing hairstyle into the marked area with longer hair of the same color and texture. Natural connected strands, preserve the existing hair and face.'),
  'extend_brows':dict(label='Augenbrauenhaare verlängern, Bestand schützen',region='custom',operation='custom',mask='extend-brows',prompt='Extend the existing eyebrow hairs naturally into the marked area, same color and growth direction. Preserve the existing eyebrows, eyes and face.'),
- 'add_glasses':dict(label='Brille hinzufügen',region='custom',operation='custom',mask='glasses-create',prompt='Natural realistic thin round eyeglasses with subtle lenses. Preserve the eyes, identity and facial features.'),
- 'remove_glasses':dict(label='Brille entfernen',region='custom',operation='custom',mask='glasses-detect',prompt='A face without eyeglasses, natural unobstructed eyes and skin. Preserve the same person, eye shape and lighting.'),
+ 'add_glasses':dict(label='Brille hinzufügen (Augen geschützt)',region='custom',operation='add_glasses',mask='glasses-create',prompt='A portrait of the same person wearing clearly visible realistic eyeglasses. Two complete dark frames surrounding the eyes, a connecting nose bridge and temple arms, transparent lenses. Preserve the original eyes, gaze, identity and lighting.'),
+ 'remove_glasses':dict(label='Brille entfernen',region='custom',operation='remove_glasses',mask='glasses-detect',prompt='A face without eyeglasses, natural unobstructed eyes and skin. Preserve the same person, eye shape and lighting.'),
  'add_hat':dict(label='Hut hinzufügen (Fläche zeichnen)',region='custom',operation='custom',mask='manual',prompt='A realistic dark felt hat in the marked area, natural lighting and perspective. Preserve the same person.'),
  'remove_hat':dict(label='Hut entfernen',region='custom',operation='custom',mask='hat-detect',prompt='Natural hair in the marked area, no hat or headwear. Preserve the same face and photographic style.'),
  'scar':dict(label='Narbe hinzufügen (Ort zeichnen)',region='custom',operation='custom',mask='manual',prompt='A subtle healed linear scar inside the marked area, natural skin texture. Preserve the same face and lighting.'),
  'remove_feature':dict(label='Merkmal entfernen (Fläche zeichnen)',region='custom',operation='custom',mask='manual',prompt='Natural consistent skin texture in the marked area. Preserve the same person, surrounding features and lighting.'),
 }
+TASKS['add_glasses']['note']='Breite Rahmenfläche mit ausgesparten Augen. Erst die passende Maske neu vorbereiten und prüfen. Der Prompt vergrößert die freigegebene Fläche nicht.'
+TASKS['remove_glasses']['note']='Entfernen rekonstruiert verdeckte Haut und eventuell Augen. Vollständige Entfernung und exakt unveränderte verdeckte Augen sind nicht gleichzeitig garantiert; Maske und Differenz besonders prüfen.'
 
 
 def support(labels,names,size,kind,*,reach=40,side='all',center_x=None):
@@ -54,14 +57,27 @@ def support(labels,names,size,kind,*,reach=40,side='all',center_x=None):
     return Image.fromarray(editable.astype('uint8')*255),Image.fromarray(protected.astype('uint8')*255)
 
 
-def glasses_support(points,size):
+def glasses_support(points,size,*,return_protected=False):
     p=np.asarray(points,dtype=float);mask=Image.new('L',size);draw=ImageDraw.Draw(mask)
+    if p.shape!=(478,2) or not np.isfinite(p).all():raise ValueError('478 gültige Gesichtspunkte erforderlich.')
+    protected=Image.new('L',size);eye_draw=ImageDraw.Draw(protected)
     boxes=[]
-    for ids in ([33,133,159,145],[362,263,386,374]):
-        eye=p[ids];x0,y0=eye.min(axis=0);x1,y1=eye.max(axis=0)
-        w,h=x1-x0,max(8,y1-y0);pad=w*.22
-        box=(x0-pad,y0-h*.7,x1+pad,y1+h*.7);boxes.append(box)
-        draw.ellipse(box,outline=255,width=max(4,round(w*.15)))
+    for upper,lower,_,_ in EYES:
+        eye=p[upper+list(reversed(lower))];x0,y0=eye.min(axis=0);x1,y1=eye.max(axis=0)
+        w=x1-x0
+        if w<4:raise ValueError('Keine brauchbare Augenkontur für den Brillenschutz.')
+        # A broad frame/skin support survives the latent downsampling. It is
+        # free space for the model, not an instruction to draw a fixed frame.
+        box=(x0-w*.32,y0-w*.32,x1+w*.32,y1+w*.32);boxes.append(box)
+        draw.ellipse(box,fill=255)
+        eye_draw.polygon([tuple(point) for point in eye],fill=255)
     boxes.sort();a,b=boxes
-    draw.line([(a[2]-2,(a[1]+a[3])/2),(b[0]+2,(b[1]+b[3])/2)],fill=255,width=max(4,round((a[2]-a[0])*.13)))
-    return mask
+    thickness=max(5,round(min(a[2]-a[0],b[2]-b[0])*.17))
+    cy_a=(a[1]+a[3])/2;cy_b=(b[1]+b[3])/2
+    draw.line([(a[2]-thickness,cy_a),(b[0]+thickness,cy_b)],fill=255,width=thickness)
+    arm=max(a[2]-a[0],b[2]-b[0])*.25
+    draw.line([(a[0]-arm,cy_a-thickness/2),(a[0]+thickness,cy_a)],fill=255,width=thickness)
+    draw.line([(b[2]-thickness,cy_b),(b[2]+arm,cy_b-thickness/2)],fill=255,width=thickness)
+    protected=protected.filter(ImageFilter.MaxFilter(3))
+    mask=Image.fromarray(np.where(np.asarray(protected)>0,0,np.asarray(mask)).astype('uint8'))
+    return (mask,protected) if return_protected else mask

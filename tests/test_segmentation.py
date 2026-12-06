@@ -9,6 +9,7 @@ from PIL import Image
 
 from src.segmentation.segmentation_utils import (
     FaceSegmenter, get_feature_mask, get_segmentation_mask, save_segmentation_mask,
+    match_landmark_face,
 )
 
 
@@ -36,6 +37,20 @@ class Parser:
 
 
 class SegmentationTests(unittest.TestCase):
+    def test_false_second_face_is_matched_by_landmarks_not_detection_score(self):
+        points=np.zeros((478,2));points[[468,473,1,61,291]]=[[30,30],[70,30],[50,45],[40,60],[60,60]]
+        reference=torch.tensor(points[[468,473,1,61,291]],dtype=torch.float32)
+        faces=dict(points=torch.stack([reference+torch.tensor([0.,-50.]),reference]),
+            rects=torch.zeros(2,4),scores=torch.tensor([.999,.92]),image_ids=torch.zeros(2,dtype=torch.long))
+        matched=match_landmark_face(faces,points)
+        torch.testing.assert_close(matched['points'][0],reference)
+        self.assertEqual(len(matched['rects']),1)
+        # Two equally plausible candidates must not silently choose a person.
+        faces['points']=torch.stack([reference,reference])
+        with self.assertRaisesRegex(ValueError,'eindeutig'):match_landmark_face(faces,points)
+        faces['points']=torch.stack([reference+100,reference+200])
+        with self.assertRaisesRegex(ValueError,'eindeutig'):match_landmark_face(faces,points)
+
     def setUp(self):
         self.image = np.zeros((2, 3, 3), dtype=np.uint8)
         self.parser = Parser()

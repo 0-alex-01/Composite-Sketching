@@ -63,22 +63,27 @@ Im Projektordner:
 ```
 
 Der Browser öffnet `http://127.0.0.1:8765`. Falls nicht, diese Adresse selbst
-aufrufen. Der Starter verwendet automatisch die bereits eingerichtete Umgebung
-`src/landmarks/.venv`, damit MediaPipe nicht in der Hauptumgebung installiert
-werden muss. Es gibt keine zusätzlichen Web-Paketabhängigkeiten, keinen
+aufrufen. Der Browser bleibt in der Hauptumgebung `.venv`, in der FACER und die
+optionale Bartsegmentierung installiert sind. Nur die MediaPipe-Erkennung läuft
+bei Bedarf über einen Unterprozess in `src/landmarks/.venv`. Damit benötigt die
+Hauptumgebung weiterhin kein MediaPipe. Es gibt keine zusätzlichen Web-Paketabhängigkeiten, keinen
 Frontend-Build und keinen Node-Start. HTTP-Server und Auftragsverwaltung verwenden
 die Python-Standardbibliothek. Oberfläche: HTML, CSS und JavaScript.
 
-Die Experimentierwerkstatt benötigt zusätzlich SciPy für Masken und Konturen.
-Bei einer älteren Landmarkenumgebung kann es dort fehlen, auch wenn es bereits
-in der Hauptumgebung installiert ist. Einmal ergänzen und danach neu starten:
+Die Experimentierwerkstatt benötigt SciPy für Masken und Konturen. Es gehört zu
+den Hauptabhängigkeiten. Die zusätzliche Bartsegmentierung lässt sich dort
+ergänzen:
 
 ```powershell
-uv pip install --python src/landmarks/.venv/Scripts/python.exe "scipy>=1.11"
+uv pip install --python .venv/Scripts/python.exe -r src/appearance/requirements-beard.txt
 .venv/Scripts/python.exe -m src.browser_app
 ```
 
-Neue Einrichtungen über `src.landmarks.setup` installieren SciPy automatisch.
+Der frühere automatische Wechsel des gesamten Browsers in die schlanke
+Landmarkenumgebung verursachte `No module named 'facer'` und die irreführende
+Meldung über eine fehlende Bartsegmentierung trotz vorhandener Hauptinstallation.
+Dieser Wechsel wurde entfernt. Bestehende, explizit übergebene Testdetektoren
+werden weiterhin unverändert verwendet.
 
 Falls die Landmarkenumgebung noch fehlt:
 
@@ -87,8 +92,7 @@ Falls die Landmarkenumgebung noch fehlt:
 ```
 
 Diese bestehende Einrichtung installiert MediaPipe und lädt dessen offizielles
-Modell. Danach erneut den Browserstarter verwenden. Ohne Starter direkt
-`server.py` auszuführen umgeht die Auswahl der Landmarkenumgebung.
+Modell. Danach erneut den Browserstarter aus der Hauptumgebung verwenden.
 
 Andere Startoptionen:
 

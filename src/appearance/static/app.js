@@ -140,6 +140,8 @@ controls();
 
 const prompts={remove_beard:'A clean-shaven face with natural skin texture. Preserve the same jaw shape, lips, facial features, lighting and photographic style.',add_beard:'A dense full beard covering both cheeks, the chin and jaw, connected to a natural moustache. Visible realistic individual facial hairs, natural beard texture. Preserve the same person, facial features, lips, jaw shape, lighting and photographic style.',add_moustache:'A natural realistic moustache above the upper lip, individual facial hairs. Keep the chin and cheeks clean-shaven. Preserve the lips, nose, facial features, lighting and photographic style.',hairstyle:'Short naturally textured brown hair, realistic individual strands. Preserve the face, forehead shape, lighting and photographic style.',custom:''};
 const beardOnlyPrompt='A dense beard covering both cheeks, the chin and jaw, realistic individual facial hairs. Keep the upper lip clean-shaven, no moustache. Preserve the same person, facial features, lips, jaw shape, lighting and photographic style.';
+prompts.add_glasses='Realistic visible eyeglasses with two complete frames, a nose bridge and temple arms. Preserve the original eyes, gaze, identity and lighting.';
+prompts.remove_glasses='The same face without eyeglasses. Natural eyes and skin, preserve identity and lighting.';
 function syncBeardTask(){
   const current=$('inpaint-operation').value;
   if($('region').value!=='beard'||current==='custom')return;
@@ -150,8 +152,8 @@ function syncBeardTask(){
 }
 $('inpaint-operation').onchange=()=>{
   const operation=$('inpaint-operation').value;$('inpaint-prompt').value=prompts[operation];
-  if(operation!=='custom'){$('region').value=operation==='hairstyle'?'hair':'beard';
-    if(operation!=='hairstyle'){$('beard-mode').value=['add_beard','add_moustache'].includes(operation)?'create':'detect';$('beard-part').value=operation==='add_moustache'?'moustache':'all';}
+  if(operation!=='custom'){$('region').value=operation.includes('glasses')?'custom':operation==='hairstyle'?'hair':'beard';
+    if(operation.includes('beard')||operation==='add_moustache'){$('beard-mode').value=['add_beard','add_moustache'].includes(operation)?'create':'detect';$('beard-part').value=operation==='add_moustache'?'moustache':'all';}
     $('region').onchange();status('Aufgabe ausgewählt. Die Maske für diesen Bereich bestimmen oder einzeichnen.');}
   $('request-download').hidden=true;
 };

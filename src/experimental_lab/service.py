@@ -26,10 +26,9 @@ class LabService(AppearanceService):
     def segmentation(self,entry):
         cached=entry.get('lab_labels')
         if cached and cached[0]==entry['revision']:return cached[1:]
-        if self.provider.segmenter is None:
-            from src.segmentation.segmentation_utils import FaceSegmenter
-            self.provider.segmenter=FaceSegmenter(device='cpu')
-        labels=self.provider.segmenter.segment(entry['base'],require_single=True)
+        self.provider.get_segmenter()
+        labels=self.provider.segmenter.segment(entry['base'],require_single=True,
+            face_landmarks=self.landmarks(entry)['pixel_xy'])
         names=tuple(self.provider.segmenter.parser.label_names)
         entry['lab_labels']=(entry['revision'],np.asarray(labels),names)
         return np.asarray(labels),names
@@ -80,7 +79,8 @@ class LabService(AppearanceService):
     def check_protected(self,entry,mask):
         protected=entry.get('lab_protected')
         if protected and protected[0]==entry['revision'] and np.any((np.asarray(mask)>0)&(np.asarray(protected[1])>0)):
-            raise ValueError('Die Bearbeitungsmaske übermalt geschützte vorhandene Haare. Dort radieren oder einen anderen Bearbeitungsmodus wählen.')
+            kind='Augen' if entry.get('lab_protection_kind')=='eyes' else 'vorhandene Haare'
+            raise ValueError(f'Die Bearbeitungsmaske übermalt geschützte {kind}. Dort radieren oder einen anderen Bearbeitungsmodus wählen.')
 
     def review_mask(self,payload):
         entry=self.entry(payload.get('image_id'))
@@ -88,6 +88,10 @@ class LabService(AppearanceService):
         return super().review_mask(payload)
 
     def require_mask_review(self,entry,mask,payload):
+        protected=entry.get('lab_protected')
+        if payload.get('operation')=='add_glasses' and (not protected or
+            protected[0]!=entry['revision'] or entry.get('lab_protection_kind')!='eyes'):
+            raise ValueError('Für Brille hinzufügen zuerst die passende Maske mit Augenschutz neu vorbereiten. Eine beliebige übermalte Augenmaske reicht dafür nicht.')
         self.check_protected(entry,mask)
         reviewed=entry.get('mask_review') or {}
         if (payload.get('review_token')!=reviewed.get('token') or not reviewed or
@@ -152,11 +156,13 @@ class LabService(AppearanceService):
             if isinstance(value,bool) or not isinstance(value,(int,float)) or not math.isfinite(value) or not limits[key]['low']<=value<=limits[key]['high']:
                 raise ValueError('Regler außerhalb des getesteten Wertebereichs: '+key)
         spec=FEATURES[stored['feature']][1];edits={name:spec.parameter_type(**values) for name in names}
-        result,mask,metrics=warp_regions(entry['base'],regions,edits,spec)
+        def progress(phase):self.jobs[ident]['phase']=phase
+        result,mask,metrics=warp_regions(entry['base'],regions,edits,spec,fit_grid_step=4,progress=progress)
         request=dict(backend='experimental-warp-v1',feature=stored['feature'],revision=entry['revision'],
             image_sha256=digest(entry['base']),regions=regions,parameters=values,side=side,
             effective_geometry=metrics,metadata=stored['metadata'])
         run=entry['folder']/'runs'/uuid4().hex
+        progress('Differenzbilder und Ergebnisdateien speichern')
         measured=save_result(run,entry['original'],entry['base'],mask,result,request,time.monotonic()-self.jobs[ident]['started'])
         entry['latest']=run
         return dict(status='edited',run_id=run.name,metrics=measured,request=request,message='Experimentelles Warping fertig. Differenz und wirksame Geometrie prüfen; Übernahme ist ein eigener Schritt.')
@@ -168,7 +174,7 @@ class LabService(AppearanceService):
         if kind.startswith('beard-'):
             mask,meta=self.provider.generate(entry['base'],'beard',mode='create' if kind=='beard-create' else 'detect')
         elif kind=='glasses-create':
-            mask=glasses_support(self.landmarks(entry)['pixel_xy'],entry['base'].size);meta={}
+            mask,protected=glasses_support(self.landmarks(entry)['pixel_xy'],entry['base'].size,return_protected=True);meta={}
         elif kind=='manual':mask=Image.new('L',entry['base'].size);meta={}
         else:
             labels,names=self.segmentation(entry)
@@ -177,11 +183,16 @@ class LabService(AppearanceService):
         validate_mask(mask,entry['base'].size,allow_empty=kind=='manual').save(entry['folder']/'mask.png')
         protected.save(entry['folder']/'protected.png')
         entry['lab_protected']=(entry['revision'],protected)
+        entry['lab_protection_kind']='eyes' if kind=='glasses-create' else 'hair'
         entry['mask_meta']=dict(meta,provider=meta.get('provider','experimental-farl-support-v1'),
             task=payload['task'],region=task['region'],revision=entry['revision'],mask_sha256=digest(mask),
             review_required=True,protected_pixels=int((np.asarray(protected)>0).sum()),
+            protection_kind=entry['lab_protection_kind'],
             note='Ort und Fläche mit dem Pinsel zeichnen; die Position wird nicht geraten.' if kind=='manual' else
                 'Experimenteller Maskenvorschlag: Fläche und geschützte Haare prüfen. Vor Anwendung bestätigen.')
+        if kind=='glasses-create':
+            entry['mask_meta'].update(provider='mediapipe-glasses-support-v2',
+                note='Breite freie Fläche für Rahmen, Steg und Bügel; erkannte Augen bleiben geschützt. Augenlöcher und Brillenlage prüfen. Der Gesichtsausschnitt wird für SDXL vergrößert. Noch keine Garantie für einen vollständigen Rahmen.')
         if kind in ('glasses-detect','hat-detect'):
             entry['mask_meta'].update(confidence_status='unverified',existence_confirmed=False,
                 note='Ungeprüfter Klassenmasken-Vorschlag, kein Nachweis des Merkmals. Der Segmentierer kann Haare als Hut verwechseln und dünne Brillen übersehen. Nur bei tatsächlich vorhandenem Merkmal und passender Fläche bestätigen; sonst Maske korrigieren oder verwerfen.')

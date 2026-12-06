@@ -3,7 +3,7 @@ from pathlib import Path
 import tempfile
 from types import SimpleNamespace
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock,patch
 
 import numpy as np
 from PIL import Image
@@ -63,7 +63,8 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(wait(service,service.submit(valid))['status'],'error')
         with self.assertRaises(ValueError):service.review_mask(dict(payload,mask=mask_payload(mask),confirmed=1))
 
-    def test_hair_probability_is_a_review_signal_not_a_cutoff(self):
+    @patch('src.appearance.masks.detect_landmarks',return_value=dict(pixel_xy=landmarks()))
+    def test_hair_probability_is_a_review_signal_not_a_cutoff(self,_landmarks):
         provider=MaskProvider()
         provider.segmenter=SimpleNamespace(parser=SimpleNamespace(label_names=['background','hair']))
         for region,score,status in [((5,5,80,40),.95,'plausible'),((5,5,8,8),.8,'uncertain'),((0,0,100,100),.99,'uncertain')]:
@@ -71,6 +72,13 @@ class ReviewTests(unittest.TestCase):
             provider.segmenter.segment_with_confidence=lambda *a,**kw:(labels,np.full((100,100),score))
             mask,meta=provider.generate(Image.new('RGB',(100,100)),'hair')
             self.assertTrue(mask.getbbox());self.assertEqual(meta['confidence_status'],status);self.assertTrue(meta['review_required'])
+
+    def test_hair_segmentation_never_bypasses_multiple_face_landmark_rejection(self):
+        provider=MaskProvider();provider.segmenter=Mock()
+        with patch('src.appearance.masks.detect_landmarks',side_effect=ValueError('2 Gesichter')):
+            with self.assertRaisesRegex(ValueError,'2 Gesichter'):provider.generate(Image.new('RGB',(100,100)),'hair')
+        provider.segmenter.segment.assert_not_called()
+        provider.segmenter.segment_with_confidence.assert_not_called()
 
 
 if __name__=='__main__':unittest.main()

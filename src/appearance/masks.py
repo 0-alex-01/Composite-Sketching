@@ -96,6 +96,18 @@ class MaskProvider:
         self.segmenter = None
         self.beard_segmenter = None
 
+    def get_segmenter(self):
+        if self.segmenter is None:
+            try:
+                from src.segmentation.segmentation_utils import FaceSegmenter
+            except ImportError as error:
+                raise ValueError('Haar-/Gesichtssegmentierung fehlt in dieser Python-Umgebung. '
+                    'Den Browser aus der eingerichteten Hauptumgebung starten: '
+                    '.venv/Scripts/python.exe -m src.browser_app. '
+                    f'Aktuelle Laufzeit: {sys.executable}; fehlendes Paket: {error.name}.') from error
+            self.segmenter = FaceSegmenter(device='cpu')
+        return self.segmenter
+
     def generate(self, image, region, **options):
         if region == 'beard':
             from .beard import BeardSegmenter, creation_mask, validate_options, validate_layout
@@ -123,13 +135,12 @@ class MaskProvider:
                 note='Pupille geometrisch geschätzt; Iris-/Lidgrenzen visuell prüfen.')
         if region not in ('skin', 'hair'):
             raise ValueError('Freie Bereiche bitte einzeichnen oder eine Maske importieren.')
-        if self.segmenter is None:
-            from src.segmentation.segmentation_utils import FaceSegmenter
-            self.segmenter = FaceSegmenter(device='cpu')
+        self.get_segmenter()
+        reference=detect_landmarks(image)['pixel_xy']
         confidence=None
         if region=='hair' and hasattr(self.segmenter,'segment_with_confidence'):
-            labels,confidence=self.segmenter.segment_with_confidence(image,require_single=True)
-        else:labels = self.segmenter.segment(image, require_single=True)
+            labels,confidence=self.segmenter.segment_with_confidence(image,require_single=True,face_landmarks=reference)
+        else:labels = self.segmenter.segment(image, require_single=True,face_landmarks=reference)
         names = tuple(self.segmenter.parser.label_names)
         wanted = ('hair',) if region == 'hair' else ('face', 'skin', 'nose', 'lr', 'rr', 'neck')
         ids = [index for index, name in enumerate(names) if name in wanted]

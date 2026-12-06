@@ -1,6 +1,7 @@
 """Local, pretrained beard segmentation; learned mask, optional geometric subsets."""
 import hashlib
 import os
+import sys
 from pathlib import Path
 import tempfile
 from urllib.request import urlopen
@@ -225,7 +226,7 @@ class BeardSegmenter:
                 from ultralytics import YOLO
             except ImportError as error:
                 raise ValueError('Bartsegmentierung fehlt. Installieren: '
-                                 'uv pip install --python .venv/Scripts/python.exe -r src/appearance/requirements-beard.txt') from error
+                                 f'uv pip install --python "{sys.executable}" -r src/appearance/requirements-beard.txt') from error
             model = YOLO(str(verified_weights()), task='segment')
             if model.names != {0: 'beard', 1: 'hair'}:
                 raise ValueError('Unerwartete Klassen im Bart-Modell; keine Maske angewendet.')

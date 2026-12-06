@@ -346,9 +346,9 @@ class AppearanceService:
         data = zip_members(BytesIO(content), ('base.png','mask.png','result.png','request.json'))
         original = read_image(data['base.png']);result = read_image(data['result.png'])
         mask = read_mask(base64.b64encode(data['mask.png']).decode(),entry['base'].size)
-        self.require_mask_review(entry,mask,dict(review_token=review_token))
         request = json.loads(data['request.json'])
         if not isinstance(request,dict):raise ValueError('Ungültiger Ergebnisauftrag.')
+        self.require_mask_review(entry,mask,dict(review_token=review_token,operation=request.get('operation')))
         canonical = request_for(original,mask,request.get('region'),request.get('operation'),
             request.get('prompt'),request.get('parameters'),request.get('negative_prompt',''))
         if any(request.get(key)!=value for key,value in canonical.items()):

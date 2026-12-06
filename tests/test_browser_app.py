@@ -61,6 +61,19 @@ def wait_job(workbench,ident):
 
 
 class BrowserAppTests(unittest.TestCase):
+    def test_default_browser_detector_uses_existing_mediapipe_bridge(self):
+        detection=Detector().detect(picture()[0])
+        with tempfile.TemporaryDirectory() as folder, \
+             patch('src.edit_demo.session.build_annotations',return_value=(REGION,{})), \
+             patch('src.appearance.masks.detect_landmarks',return_value=detection) as bridge:
+            workbench=Workbench(folder)
+            try:
+                ident=workbench.upload(picture()[1],'face.png')['image_id']
+                workbench.get(ident)['manual']._detect()
+                bridge.assert_called_once()
+                self.assertIn('nose',workbench.get(ident)['manual']._recipes)
+            finally:workbench.close()
+
     def test_iterative_undo_and_manual_reference_are_isolated(self):
         with tempfile.TemporaryDirectory() as folder,patch('src.edit_demo.session.build_annotations',return_value=(REGION,{})):
             workbench=Workbench(folder,detector_factory=Detector);engine=ExampleEngine();workbench.engine=engine

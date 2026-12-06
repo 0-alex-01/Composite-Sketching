@@ -177,6 +177,32 @@ class LabTests(unittest.TestCase):
         with Image.open(self.entry['folder']/'mask.png') as mask:self.assertIsNone(mask.getbbox())
         self.assertEqual(outcome['mask']['protected_pixels'],0)
 
+    def test_glasses_support_preserves_eyes_during_all_three_generations_and_rejects_repainting(self):
+        image=Image.fromarray(np.random.default_rng(42).integers(0,256,(600,600,3),dtype='uint8'))
+        self.ident=self.service.upload(png(image))['image_id'];self.entry=self.service.entry(self.ident)
+        self.service.landmarks=lambda entry:dict(pixel_xy=mesh().tolist())
+        outcome=self.submit('lab_mask',task='add_glasses')
+        self.assertEqual(outcome['mask']['protection_kind'],'eyes')
+        with Image.open(self.entry['folder']/'protected.png') as opened:protected=np.array(opened)>0
+        with Image.open(self.entry['folder']/'mask.png') as opened:mask=opened.copy()
+        self.assertTrue(protected.any());self.assertFalse((np.asarray(mask)[protected]>0).any())
+        payload=self.approved(mask)
+        payload.update(operation='add_glasses',prompt=TASKS['add_glasses']['prompt'])
+        group=self.submit('variants',**payload)['group']
+        for candidate in group['candidates']:
+            with Image.open(self.entry['folder']/'runs'/candidate['run_id']/'result.png') as result:
+                np.testing.assert_array_equal(np.asarray(result)[protected],np.asarray(image)[protected])
+            self.assertEqual(candidate['request']['operation'],'add_glasses')
+            self.assertLess(candidate['request']['inference_crop'][2]-candidate['request']['inference_crop'][0],image.width)
+        bad=mask.copy();yy,xx=np.argwhere(protected)[0];bad.putpixel((int(xx),int(yy)),255)
+        with self.assertRaisesRegex(ValueError,'Augen'):self.approved(bad)
+
+    def test_named_glasses_job_requires_prepared_eye_protection_even_for_reviewed_manual_mask(self):
+        payload=self.approved();payload['operation']='add_glasses'
+        result=wait(self.service,self.service.submit_lab(dict(action='variants',image_id=self.ident,revision=0,**payload)))
+        self.assertEqual(result['status'],'error');self.assertIn('Augenschutz',result['error'])
+        self.assertFalse(self.remote.requests)
+
 
 class GeometryMaskTests(unittest.TestCase):
     def test_forehead_requires_actual_hair_skin_contact_and_missing_hair_does_not_fall_back(self):

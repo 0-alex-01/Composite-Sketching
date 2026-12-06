@@ -9,10 +9,13 @@ from .service import digest, read_image, read_mask
 import base64
 
 MODEL_ID = 'diffusers/stable-diffusion-xl-1.0-inpainting-0.1'
+PREPARATION_VERSION = 3
 PRESETS = {
     'remove_beard':'A clean-shaven face with natural skin texture. Preserve the same jaw shape, lips, facial features, lighting and photographic style.',
     'add_beard':'A dense full beard covering both cheeks, the chin and jaw, connected to a natural moustache. Visible realistic individual facial hairs, natural beard texture. Preserve the same person, facial features, lips, jaw shape, lighting and photographic style.',
     'add_moustache':'A natural realistic moustache above the upper lip, individual facial hairs. Keep the chin and cheeks clean-shaven. Preserve the lips, nose, facial features, lighting and photographic style.',
+    'add_glasses':'Realistic visible eyeglasses with two complete frames, a nose bridge and temple arms. Preserve the original eyes, gaze, identity and lighting.',
+    'remove_glasses':'The same face without eyeglasses. Natural eyes and skin, preserve identity and lighting.',
     'hairstyle':'Short naturally textured brown hair, realistic individual strands. Preserve the face, forehead shape, lighting and photographic style.',
     'custom':'',
 }
@@ -37,6 +40,8 @@ def request_for(image,mask,region,operation,prompt,options=None,negative_prompt=
     if operation in ('remove_beard','add_beard','add_moustache') and region != 'beard':
         raise ValueError('Für einen Bartauftrag zuerst den Bereich Bart wählen und markieren.')
     if operation == 'hairstyle' and region != 'hair':raise ValueError('Für eine Frisur den Bereich Haare wählen.')
+    if operation in ('add_glasses','remove_glasses') and region != 'custom':
+        raise ValueError('Brillenaufträge benötigen den freien Maskenbereich.')
     if not isinstance(prompt,str) or not 1 <= len(prompt.strip()) <= 2000:
         raise ValueError('Eine Bildbeschreibung mit 1 bis 2000 Zeichen angeben.')
     if not isinstance(negative_prompt,str) or len(negative_prompt)>1000:raise ValueError('Negativbeschreibung zu lang.')

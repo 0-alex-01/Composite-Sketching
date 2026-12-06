@@ -1,5 +1,10 @@
 # Experimentierwerkstatt: Geometrie, Masken und Seed-Auswahl
 
+**Korrektur vom 6. Dezember 2026:** [Laufzeit, Warping-Verzögerung und Brillen](FIXES_2026-12-06.md).
+Der Browser bleibt jetzt in der Hauptumgebung; MediaPipe läuft bei Bedarf
+separat. Brillen hinzufügen verwendet eine breitere Rahmenfläche mit geschützten
+Augen und einen vergrößerten Modell-Ausschnitt. Beide SDXL-Notebooks erneuern.
+
 Stand: 4. Dezember 2026. Arbeitsbranch `feature/experimental-face-lab`, von
 `feature/appearance-validation-actions` abgezweigt. Vorherige uncommittierte
 Arbeiten bleiben erhalten; `main` wird weder verändert noch zusammengeführt.

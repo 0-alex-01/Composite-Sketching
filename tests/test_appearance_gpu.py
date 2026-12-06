@@ -104,6 +104,21 @@ class GpuTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'Verbindungscode'):bad.connect()
         self.assertEqual(self.pipeline.calls,0)
 
+    def test_glasses_require_updated_worker_before_upload_and_run_on_compatible_worker(self):
+        worker,remote=self.gpu();image,mask=sample()
+        request=request_for(image,mask,'custom','add_glasses','Visible natural eyeglasses')
+        path=write_request(self.folder/'glasses.zip',image,mask,request)
+        capabilities=remote.metadata.pop('supported_operations')
+        with self.assertRaisesRegex(ValueError,'Brillen-Ausschnitt'):remote.run(path,lambda _:None)
+        self.assertFalse(worker.jobs);self.assertEqual(self.pipeline.calls,0)
+        remote.metadata['supported_operations']=capabilities
+        content=remote.run(path,lambda _:None)
+        with ZipFile(BytesIO(content)) as archive:
+            recorded=json.loads(archive.read('request.json'))
+            self.assertEqual(recorded['operation'],'add_glasses')
+            self.assertEqual(recorded['preparation_version'],3)
+        self.assertEqual(self.pipeline.calls,1)
+
     def test_gpu_busy_is_rejected_and_progress_is_observable(self):
         entered,release=threading.Event(),threading.Event()
         worker,remote=self.gpu(Pipeline(entered,release));self.addCleanup(release.set)
