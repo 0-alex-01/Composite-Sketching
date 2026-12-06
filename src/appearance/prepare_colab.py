@@ -12,7 +12,7 @@ ROOT=Path(__file__).resolve().parents[2]
 def build_notebook():
     stream=BytesIO()
     names=['src/appearance/'+name+'.py' for name in ('__init__','colors','masks','beard','service','packages','inpainting',
-        'gpu_service','gpu_tunnel','remote_inpainting')]
+        'gpu_service','gpu_tunnel','remote_inpainting','variants')]
     names+=['src/landmarks/__init__.py','src/landmarks/mapping.py']
     with ZipFile(stream,'w',ZIP_DEFLATED) as archive:
         archive.writestr(ZipInfo('src/__init__.py',date_time=(1980,1,1,0,0,0)),b'')
@@ -28,7 +28,7 @@ def build_notebook():
     add('markdown','# Bart und Frisur: manueller SDXL-Test\n\n'
         '1. Eine **GPU-Laufzeit** wählen, getrennt vom Qwen-Notebook.\n'
         '2. Lokal Bild und Maske vorbereiten und **Testpaket für Colab erstellen**.\n'
-        '3. Hier die Zellen ausführen und das `request.zip` hochladen.\n'
+        '3. Hier die Zellen ausführen und `request.zip` oder das Dreierpaket `seed-requests.zip` hochladen.\n'
         '4. Die heruntergeladene Ergebnis-ZIP lokal importieren.\n\n'
         'Kein Sprachmodell, Dialog, API-Key oder Tunnel. Bild und Maske werden durch den Upload '
         'in Colab verarbeitet. SDXL wird beim ersten Lauf heruntergeladen und einmal geladen. '
@@ -56,15 +56,18 @@ def build_notebook():
         "sys.path.insert(0, str(bundle_root))\n"
         "from src.appearance.packages import load_request\n"
         "from src.appearance.inpainting import SdxlInpainter\n"
+        "from src.appearance.variants import read_batch,run_batch\n"
         "print('Manueller Code bereit:', BUNDLE_SHA256[:12])\n")
     add('markdown','## Testpaket auswählen\n\nDiese Zelle für jedes weitere Paket erneut ausführen. '
         'Bildgröße, Maske, Parameter und Bildbindung werden vor dem Modellladen geprüft.')
     add('code',"from google.colab import files\n"
         "uploaded = files.upload()\n"
-        "if len(uploaded) != 1:\n    raise ValueError('Genau ein request.zip auswählen.')\n"
+        "if len(uploaded) != 1:\n    raise ValueError('Genau ein Einzel- oder Dreierpaket auswählen.')\n"
         "request_path = bundle_root / 'request.zip'\n"
         "request_path.write_bytes(next(iter(uploaded.values())))\n"
-        "source, mask, request = load_request(request_path)\n"
+        "with zipfile.ZipFile(request_path) as archive:\n    is_batch='batch.json' in archive.namelist()\n"
+        "if is_batch:\n    prepared=read_batch(request_path)\n    source,mask,request=load_request(io.BytesIO(prepared[0][1]))\n    print('Drei validierte Varianten, gleiches Bild und gleiche Maske. Seeds:',[load_request(io.BytesIO(data))[2]['parameters']['seed'] for _,data in prepared])\n"
+        "else:\n    source, mask, request = load_request(request_path)\n"
         "print('Aufgabe:', request['operation'], '| Größe:', source.size)\n"
         "print('Bildbeschreibung:', request['prompt'])\n"
         "display(source.resize((min(512, source.width), max(1, round(source.height*min(512, source.width)/source.width)))))\n")
@@ -73,10 +76,13 @@ def build_notebook():
         'Keine Echtzeit zugesichert. Bei Speichermangel mit 512 oder 768 Pixeln testen.')
     add('code',"previous = globals().get('inpainter')\n"
         "inpainter = SdxlInpainter(pipeline=getattr(previous, 'pipeline', None))\n"
-        "outcome = inpainter.run(request_path, Path('/content/appearance_results'))\n"
-        "print(outcome['metrics'])\n"
+        "from datetime import datetime,timezone\n"
+        "output_root=Path('/content/appearance_results')/datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S_%fZ')\n"
+        "outcome = run_batch(inpainter,request_path,output_root,progress=print) if is_batch else inpainter.run(request_path,output_root,progress=print)\n"
+        "print(outcome.get('metrics',outcome.get('results')))\n"
         "from PIL import Image\n"
-        "display(Image.open(Path(outcome['folder']) / 'comparison.png'))\n"
+        "if not is_batch:\n    display(Image.open(Path(outcome['folder']) / 'comparison.png'))\n"
+        "else:\n    print('seed-results.zip im Labor bei derselben Gruppe importieren. Noch keine Variante automatisch übernommen.')\n"
         "files.download(outcome['archive'])\n")
     return dict(nbformat=4,nbformat_minor=5,metadata=dict(accelerator='GPU',
         kernelspec=dict(name='python3',display_name='Python 3'),language_info=dict(name='python'),

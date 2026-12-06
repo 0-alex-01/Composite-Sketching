@@ -1,5 +1,12 @@
 # Bart- und Frisurtests ohne Sprachmodell
 
+**Ergänzung vom 4. Dezember:** Die neue
+[Experimentierwerkstatt](../experimental_lab/README.md) bietet drei Seeds pro
+Auftrag mit Kandidatenauswahl. Das aktualisierte manuelle Notebook akzeptiert
+neben Einzelpaketen auch `seed-requests.zip` und gibt `seed-results.zip` zurück.
+Eine Pipeline verarbeitet die Varianten nacheinander; Bild und Maske bleiben
+für alle drei identisch. Neue Brillen-/Hut-/Narbenversuche bleiben experimentell.
+
 Stand: 28. November 2026. Branch `feature/appearance-inpainting`, aufbauend auf
 `feature/appearance-colors`. Beide basieren auf `ui`; `main` bleibt unverändert.
 Der Inpainting-Branch enthält auch die vollständige Farboberfläche.

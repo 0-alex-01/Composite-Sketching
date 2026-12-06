@@ -340,7 +340,7 @@ class AppearanceService:
         finally:
             with self.lock:entry['busy'] = False
 
-    def _import_result(self, entry, content, job_id, *, expected=None, remote=None,review_token=None,validated_action=None):
+    def _import_result(self, entry, content, job_id, *, expected=None, remote=None,review_token=None,validated_action=None,set_latest=True):
         from .packages import zip_members, request_for
         if len(content) > 20_000_000:raise ValueError('Ergebnis-ZIP maximal 20 MB.')
         data = zip_members(BytesIO(content), ('base.png','mask.png','result.png','request.json'))
@@ -365,7 +365,7 @@ class AppearanceService:
         run = entry['folder'] / 'runs' / uuid4().hex
         metrics = save_result(run,entry['original'],entry['base'],mask,result,request,
             time.monotonic()-self.jobs[job_id]['started'])
-        entry['latest'] = run
+        if set_latest:entry['latest'] = run
         return dict(status='edited',run_id=run.name,metrics=metrics,request=request,
             message=f"Inpainting fertig: {metrics['changed_pixels']} Pixel verändert; außerhalb der Maske unverändert.")
 
