@@ -2,8 +2,9 @@
 
 ## Textanweisungen mit LLM und Warping
 
-Die neue [Browser-Testoberfläche](src/browser_app/README.md) bietet zwei getrennte
-Seiten für Textwünsche und manuelle Warping-Regler. Original, Ergebnis und
+Die [Browser-Testoberfläche](src/browser_app/README.md) bietet Textwünsche,
+manuelle Warping-Regler und eine getrennte
+[Experimentierwerkstatt](src/experimental_lab/README.md). Original, Ergebnis und
 Differenz stehen nebeneinander; JSON, Intensitätszuordnung und wirksame Geometrie
 sind einsehbar. Bilder werden lokal verarbeitet, Qwen3-14B läuft als Textdienst
 in [Colab](notebooks/browser_app/browser_llm_service.ipynb).
@@ -14,6 +15,14 @@ Undo, Zurücksetzen und Abbrechen sind direkt in der Oberfläche verfügbar.
 ```powershell
 .venv/Scripts/python.exe -m src.browser_app
 ```
+
+Im dritten Bereich lassen sich Ohrkonturen korrigieren, Kinn/Wangen/Stirn mit
+Haaransatz-Segmentierung untersuchen sowie drei Inpainting-Seeds vergleichen
+und ausdrücklich auswählen. Haar-/Augenbrauenverlängerung kann erkannte
+Bestandshaare schützen. Neue Bildfähigkeiten bleiben experimentell und werden
+nicht automatisch in den Dialog freigegeben.
+[Bedienung, Teststand und Grenzen](src/experimental_lab/README.md),
+[recherchierte Modellalternativen](src/experimental_lab/MODELLE_UND_VERGLEICH.md).
 
 Der [interaktive Colab-Prototyp](notebooks/edit_demo/README.md) verbindet
 Bild-Upload, Textwunsch, Qwen3-14B, Validierung und Warping direkt im Notebook.

@@ -1,6 +1,8 @@
 'use strict';
 const $=id=>document.getElementById(id);
 const state={image:null,revision:0,busy:false,base:null,run:null,maskMeta:null,maskPixels:0,gpu:null,reviewRequired:false,reviewToken:null,actions:null,actionPlan:null,actionPrepared:false};
+const actionCases=[];
+const apiPrefix=location.pathname.startsWith('/lab')?'/lab/api/':'/api/';
 // The authoritative mask has one byte per pixel. Canvas is display-only:
 // color management or fingerprinting protection must never modify edit masks.
 const mask={width:0,height:0,pixels:new Uint8Array(0)};
@@ -8,10 +10,12 @@ const editor=$('mask-editor'), ctx=editor.getContext('2d');
 let drawing=false,last=null;
 function status(text,error=false){for(const id of ['status','apply-status','inpaint-status']){$(id).textContent=text;$(id).classList.toggle('error',error);}}
 function controls(){
+  window.labBeforeControls?.();
   const needsReview=state.reviewRequired&&!state.reviewToken;
   document.querySelectorAll('button,input,select,textarea').forEach(el=>el.disabled=state.busy||(el.id!=='upload'&&!state.image));
   for(const id of ['gpu-url','gpu-token','gpu-connect'])$(id).disabled=state.busy;
-  for(const id of ['action-url','action-token','action-connect','action-text','action-json','action-validate','action-download'])$(id).disabled=state.busy;
+  for(const id of ['action-url','action-token','action-connect','action-text','action-json','action-validate','action-download','action-case'])$(id).disabled=state.busy;
+  for(const id of ['action-case-text','action-case-reference'])$(id).disabled=state.busy||!selectedCase();
   $('action-disconnect').disabled=state.busy||!state.actions?.connected;
   $('action-interpret').disabled=state.busy||!state.actions?.connected;
   const canPrepare=state.actionPlan?.executable&&state.actionPlan?.tool!=='warp';
@@ -39,16 +43,17 @@ function controls(){
   const parts={all:'Gesamter Bart inkl. Schnurrbart',moustache:'Nur Schnurrbart','beard-only':'Bart ohne Schnurrbart'};
   $('inpaint-mask-summary').textContent=!state.maskPixels?'Noch keine Bearbeitungsmaske. Oben eine Fläche bestimmen oder zeichnen.':
     `Aktuelle Maske: ${state.maskPixels.toLocaleString('de-DE')} Pixel${state.maskMeta?.part?' · Vorschlag: '+parts[state.maskMeta.part]:''}. Nur die rot markierte Fläche darf verändert werden. Der Prompt vergrößert diese Fläche nicht.`;
+  window.labControls?.();
 }
 async function api(path,body,binary=false){
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);
-  try{const response=await fetch('/api/'+path,{signal:controller.signal,...(body?{method:'POST',headers:{'Content-Type':'application/json','X-Appearance':'1'},body:JSON.stringify(body)}:{})});
+  try{const response=await fetch(apiPrefix+path,{signal:controller.signal,...(body?{method:'POST',headers:{'Content-Type':'application/json','X-Appearance':'1'},body:JSON.stringify(body)}:{})});
     if(binary&&response.ok)return await response.blob();
     const data=await response.json();if(!response.ok)throw Error(data.error||'Anfrage fehlgeschlagen.');return data;
   }catch(error){if(error.name==='AbortError')throw Error('Der lokale Server antwortet nicht. Server und Verbindung prüfen.');throw error;}
   finally{clearTimeout(timer);}
 }
-function path(name,run=null){return `/api/images/${state.image.image_id}/${run?'runs/'+run+'/':''}${name}`;}
+function path(name,run=null){return `${apiPrefix}images/${state.image.image_id}/${run?'runs/'+run+'/':''}${name}`;}
 function encode(file){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(Error('Datei konnte nicht gelesen werden.'));reader.readAsDataURL(file);});}
 function image(url){return new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>reject(Error('Bild konnte nicht geladen werden.'));img.src=url;});}
 function maskPayload(){
@@ -87,20 +92,24 @@ async function showResult(outcome){
   $('metrics').textContent=JSON.stringify(outcome.metrics,null,2);$('request').textContent=JSON.stringify(outcome.request,null,2);
   $('downloads').replaceChildren();for(const [file,title] of [['result.png','Ergebnis'],['difference.png','Differenz'],['comparison.png','Vergleich'],['bundle.zip','Alles als ZIP']]){const link=document.createElement('a');link.href=path(file,state.run);link.download=file;link.textContent=title;$('downloads').append(link);}controls();status(outcome.message);$('result').scrollIntoView({behavior:'smooth',block:'center'});
 }
+async function loadUploadedImage(content,filename){
+    const uploaded=await api('images',{filename,content});state.image=uploaded;state.revision=0;state.run=null;
+    $('original').src=path('original.png');$('original').hidden=false;$('result').hidden=$('difference').hidden=true;$('downloads').replaceChildren();$('metrics').textContent='Noch keine Bearbeitung.';$('request').textContent='Noch kein Auftrag.';
+    $('image-info').textContent=`${uploaded.filename} · ${uploaded.size.join(' × ')} px`;await refreshBase();status('Bild geladen. Maske automatisch bestimmen oder direkt einzeichnen.');
+}
 $('upload').onchange=async event=>{
   const file=event.target.files[0];if(!file)return;
   try{if(file.size>20_000_000)throw Error('Maximal 20 MB pro Bild.');state.busy=true;controls();status('Bild wird geladen …');
-    const uploaded=await api('images',{filename:file.name,content:(await encode(file)).split(',')[1]});state.image=uploaded;state.revision=0;state.run=null;
-    $('original').src=path('original.png');$('original').hidden=false;$('result').hidden=$('difference').hidden=true;$('downloads').replaceChildren();$('metrics').textContent='Noch keine Bearbeitung.';$('request').textContent='Noch kein Auftrag.';
-    $('image-info').textContent=`${uploaded.filename} · ${uploaded.size.join(' × ')} px`;await refreshBase();status('Bild geladen. Maske automatisch bestimmen oder direkt einzeichnen.');
+    await loadUploadedImage((await encode(file)).split(',')[1],file.name);
   }catch(error){status(error.message,true);}finally{state.busy=false;controls();event.target.value='';}
 };
 $('auto-mask').onclick=async()=>{try{clearMask();await job('mask',{side:$('side').value,pupil_fraction:Number($('pupil').value),beard_part:$('beard-part').value,beard_confidence:Number($('beard-confidence').value),beard_mode:$('beard-mode').value,beard_scale:Number($('beard-scale').value),beard_padding:Number($('beard-padding').value)},async outcome=>{state.reviewRequired=outcome.mask.review_required===true;receiveMask(await api(`images/${state.image.image_id}/mask-data`));state.maskMeta=outcome.mask;$('mask-info').textContent=outcome.mask.note;$('request').textContent=JSON.stringify(outcome.mask,null,2);status(outcome.mask.purpose==='create'?'Bearbeitungsfläche erstellt. Prüfen und unten die Inpainting-Bearbeitung starten.':outcome.mask.review_required?'Automatischer Vorschlag bereit. Maske prüfen und ausdrücklich bestätigen.':outcome.message);});}catch(error){status(error.message,true);}};
 $('mask-reviewed').onchange=async event=>{const checked=event.target.checked;clearReview();if(!checked){controls();return;}
+  $('mask-reviewed').checked=true;
   state.busy=true;controls();try{const result=await api('masks/review',{image_id:state.image.image_id,
     revision:state.revision,mask:maskPayload(),confirmed:true});state.reviewToken=result.review_token;
     $('mask-reviewed').checked=true;status(result.message);
-  }catch(error){status(error.message,true);}finally{state.busy=false;controls();}};
+  }catch(error){$('mask-reviewed').checked=false;status(error.message,true);}finally{state.busy=false;controls();}};
 $('clear-mask').onclick=clearMask;
 $('region').onchange=()=>{clearMask();syncBeardTask();controls();$('mask-info').textContent=$('region').value==='custom'?'Diesen Bereich bitte einzeichnen oder eine Maske importieren.':'Automatische Maske bestimmen und visuell prüfen.';};
 for(const id of ['beard-part','beard-confidence','beard-mode','beard-scale','beard-padding'])$(id).onchange=()=>{clearMask();if(id==='beard-part'||id==='beard-mode')syncBeardTask();controls();status('Bartauswahl geändert. Maske bitte erneut bestimmen.');};
@@ -174,6 +183,23 @@ $('import-inpaint').onchange=async event=>{const file=event.target.files[0];if(!
   const outcome=await job('import_inpaint',{content:(await encode(file)).split(',')[1]});await showResult(outcome);
 }catch(error){status(error.message,true);}finally{event.target.value='';}};
 
+function selectedCase(){return actionCases.find(item=>item.id===$('action-case').value);}
+function describeCase(){const item=selectedCase();$('action-case-result').textContent=item?item.text+'\nErwartet: '+JSON.stringify(item.expected,null,2):'Noch kein Testfall ausgewählt.';controls();}
+api('actions/cases').then(data=>{actionCases.push(...data.cases);$('action-case').replaceChildren();for(const item of actionCases){const option=document.createElement('option');option.value=item.id;option.textContent=item.id+' · '+item.text;$('action-case').append(option);}describeCase();}).catch(error=>{$('action-case-result').textContent=error.message;});
+$('action-case').onchange=describeCase;
+$('action-case-text').onclick=()=>{const item=selectedCase();if(!item)return;$('action-text').value=item.text;$('action-case-result').textContent='Testtext übernommen. Noch keine Modellanfrage und keine Bildänderung.\nErwartet: '+JSON.stringify(item.expected,null,2);};
+$('action-case-reference').onclick=async()=>{const item=selectedCase();if(!item)return;
+  const expected=item.expected, value=Array.isArray(expected)?{schema_version:1,status:expected[0],action:null,reason:expected[1],question:expected[0]==='clarify'?'Welche konkrete Änderung meinst du?':null}:{schema_version:1,status:'edit',action:expected,reason:null,question:null};
+  state.actionPrepared=false;state.actionPlan=null;$('action-text').value=item.text;$('action-json').value=JSON.stringify(value,null,2);$('action-raw').textContent='Referenz aus dem Testkatalog. Keine Qwen-Antwort. Rückfragetext ist nur ein Platzhalter.';
+  try{await validatedPlan();$('action-case-result').textContent='Referenz geladen und validiert. Kein Modelltest, kein Bild verändert.\n'+JSON.stringify(item.expected,null,2);}catch(error){$('action-status').textContent=error.message;controls();}
+};
+function compareSelectedCase(value){const item=selectedCase();if(!item||$('action-text').value.trim()!==item.text)return;
+  const actual=value.status==='edit'?value.action:[value.status,value.reason], expected=item.expected;
+  const keys=[...new Set([...Object.keys(expected),...Object.keys(actual)])];
+  const display=value=>value===undefined?'fehlt':JSON.stringify(value);
+  const changes=keys.filter(key=>expected[key]!==actual[key]).map(key=>key+': erwartet '+display(expected[key])+'; erhalten '+display(actual[key]));
+  $('action-case-result').textContent=changes.length?'Qwen-Abweichung:\n'+changes.join('\n'):'Qwen stimmt für diesen Fall mit der erwarteten Struktur überein. Bildwirkung separat prüfen.';
+}
 function actionConnection(data){state.actions=data;$('action-connection-status').textContent=data.connected?'Qwen-Auftragsdienst verbunden. Interpretation allein verändert kein Bild.':'Nicht verbunden. JSON-Tests funktionieren ohne LLM.';if(data.url)$('action-url').value=data.url;controls();}
 async function configureActions(disconnect=false){state.busy=true;controls();try{
   actionConnection(await api('actions/connection',disconnect?{disconnect:true}:{url:$('action-url').value.trim(),token:$('action-token').value.trim()}));$('action-token').value='';
@@ -192,7 +218,7 @@ async function actionJob(endpoint,payload,complete){if(state.busy)throw Error('L
     if(info.status==='done'){await complete(info.outcome);return;} $('action-status').textContent=`${info.phase} · ${info.elapsed} s`;await new Promise(resolve=>setTimeout(resolve,400));}
 }finally{state.busy=false;controls();}}
 $('action-interpret').onclick=async()=>{try{state.actionPrepared=false;await actionJob('actions/interpret',{text:$('action-text').value},async outcome=>{
-  $('action-json').value=JSON.stringify(outcome.decision,null,2);$('action-raw').textContent=JSON.stringify(outcome.details,null,2);renderPlan(outcome.plan);
+  $('action-json').value=JSON.stringify(outcome.decision,null,2);$('action-raw').textContent=JSON.stringify(outcome.details,null,2);renderPlan(outcome.plan);compareSelectedCase(outcome.decision);
 });}catch(error){state.actionPlan=null;$('action-status').textContent=error.message;controls();}};
 $('action-download').onclick=async()=>{try{const plan=await validatedPlan();const value=plan.tool==='warp'?plan.warping_decision:plan.decision;
   const url=URL.createObjectURL(new Blob([JSON.stringify(value,null,2)],{type:'application/json'}));const link=document.createElement('a');link.href=url;link.download=plan.tool==='warp'?'warping_instruction.json':'face_action.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);

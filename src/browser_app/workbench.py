@@ -310,3 +310,4 @@ class Workbench:
 
     def close(self):
         self.pool.shutdown(wait=True)
+        if hasattr(self,'lab'):self.lab.close()

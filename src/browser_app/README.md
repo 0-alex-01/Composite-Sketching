@@ -1,5 +1,14 @@
 # Browser-Testoberfläche für Textbearbeitung und manuelles Warping
 
+**Ergänzung vom 4. Dezember 2026:** Dritter Bereich
+[Experimentierwerkstatt](../experimental_lab/README.md) im Branch
+`feature/experimental-face-lab`. Korrigierbare Ohr-/Gesichtskonturen, Stirn mit
+Haarsegmentierung, geschützte Haarverlängerung und drei Inpainting-Kandidaten.
+Der Bereich wird auf demselben lokalen Server eingebettet; Textdialog und
+manuelle Regler bleiben beim Wechsel erhalten. Sein Arbeitsbild ist unabhängig
+und wird bewusst aus dem aktuellen Ergebnis kopiert. Kein neuer LLM-Dialog und
+keine automatische Freigabe experimenteller Fähigkeiten.
+
 Stand: 28. November 2026. Entwicklung im bereits ausgewählten Branch `ui`.
 
 **Lippen-/Seitenfehler korrigiert:** Benannte Lippen lassen keine Seitenfrage

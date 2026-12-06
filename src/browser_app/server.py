@@ -21,7 +21,9 @@ MAX_BODY = 29_000_000
 
 
 def create_server(workbench, port=8765):
-    class Handler(BaseHTTPRequestHandler):
+    from src.experimental_lab.web import handler_for
+    LabHandler=handler_for(workbench)
+    class Handler(LabHandler):
         def log_message(self, fmt, *args):
             # Query strings/connection payloads and prompts never enter access logs.
             pass
@@ -54,6 +56,9 @@ def create_server(workbench, port=8765):
                       path.name if download else None)
 
         def do_GET(self):
+            path=urlsplit(self.path).path
+            if path=='/lab' or path.startswith('/lab/'):
+                return super().do_GET()
             try:
                 self.check_host()
                 path = urlsplit(self.path).path
@@ -93,6 +98,8 @@ def create_server(workbench, port=8765):
                 self.send(404,dict(error=str(error)))
 
         def do_POST(self):
+            if urlsplit(self.path).path.startswith('/lab/'):
+                return super().do_POST()
             try:
                 self.check_host()
                 if self.headers.get('X-Workbench') != '1':

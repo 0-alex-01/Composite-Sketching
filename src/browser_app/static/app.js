@@ -3,6 +3,12 @@ const $ = id => document.getElementById(id);
 const state = {mode:location.pathname==='/manual'?'manual':'text', image:null, busy:false,
   connected:false, catalog:[], params:{}, results:{text:null,manual:null}, responses:{text:null,manual:null}, history:[], source:null,
   view:{zoom:1,x:.5,y:.5}, pictures:{}, loadVersion:0, dialogueStatus:null, currentText:null, currentResponse:null, viewingPast:false};
+let laboratoryBusy=false;
+function laboratorySource(){const query=new URLSearchParams({embedded:'1'});if(state.image){query.set('source_image',state.image.image_id);const current=state.results[state.mode];if(current?.result_id)query.set('source_result',current.result_id);}return '/lab?'+query;}
+function showLaboratory(push=true){if(state.busy)return;clearTimeout(autoTimer);if(push)history.pushState({},'','/lab');document.querySelector('.workspace').hidden=true;$('lab-container').hidden=false;for(const mode of ['text','manual'])$('nav-'+mode).classList.remove('active');$('nav-lab').classList.add('active');$('title').textContent='Experimentierwerkstatt';$('subtitle').textContent='Neue Merkmale, Konturen und Bildvarianten unabhängig vom Dialog testen.';document.querySelector('header .local').textContent='Lokale Werkstatt · GPU-Dienst optional';$('lab-copy-source').disabled=!state.image||laboratoryBusy;if(!$('lab-frame').getAttribute('src'))$('lab-frame').src=laboratorySource();}
+$('nav-lab').onclick=event=>{event.preventDefault();showLaboratory();};
+$('lab-copy-source').onclick=()=>{if(!state.busy&&!laboratoryBusy&&state.image)$('lab-frame').src=laboratorySource();};
+window.addEventListener('message',event=>{if(event.origin!==location.origin||event.source!==$('lab-frame').contentWindow)return;if(event.data?.type==='lab-busy'){laboratoryBusy=event.data.busy===true;$('lab-copy-source').disabled=laboratoryBusy||!state.image;}if(event.data?.type==='lab-height'){const height=event.data.height;if(Number.isFinite(height)&&height>=100&&height<=50000)$('lab-frame').style.height=Math.ceil(height)+'px';}});
 const json = value => JSON.stringify(value,null,2);
 const esc = value => String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt = value => typeof value==='number'?Number(value.toFixed(5)).toString():String(value);
@@ -60,6 +66,7 @@ $('connect').onclick=async()=>{
 
 function setMode(mode, push=true) {
   clearTimeout(autoTimer); state.mode=mode;
+  document.querySelector('.workspace').hidden=false;$('lab-container').hidden=true;$('nav-lab').classList.remove('active');document.querySelector('header .local').textContent='● Bilder bleiben lokal';
   if(push) history.pushState({},'',mode==='manual'?'/manual':'/text');
   $('nav-text').classList.toggle('active',mode==='text'); $('nav-manual').classList.toggle('active',mode==='manual');
   $('text-panel').hidden=mode!=='text'; $('manual-panel').hidden=mode!=='manual';
@@ -71,7 +78,7 @@ function setMode(mode, push=true) {
   renderOutcome(); buttons();
 }
 for(const mode of ['text','manual']) $('nav-'+mode).onclick=event=>{event.preventDefault();setMode(mode);};
-window.onpopstate=()=>setMode(location.pathname==='/manual'?'manual':'text',false);
+window.onpopstate=()=>location.pathname==='/lab'?showLaboratory(false):setMode(location.pathname==='/manual'?'manual':'text',false);
 
 function readFile(file) {
   return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(new Error('Datei konnte nicht gelesen werden.'));reader.readAsDataURL(file);});

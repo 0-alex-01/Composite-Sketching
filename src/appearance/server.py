@@ -15,7 +15,7 @@ from .service import AppearanceService, read_mask, mask_payload
 STATIC = Path(__file__).with_name('static')
 
 
-def create_server(service, port=8766):
+def create_handler(service, *, prefix='', html_transform=None, extra_get=None, extra_post=None,max_body=29_000_000):
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *_):pass
 
@@ -33,24 +33,37 @@ def create_server(service, port=8766):
             if self.headers.get('Host') not in hosts or self.headers.get('Origin', 'http://' + self.headers.get('Host', '')) not in {'http://' + host for host in hosts}:
                 raise ValueError('Nur Zugriff aus der lokalen Anwendung erlaubt.')
 
-        def file(self, path):
-            self.send(200, path.read_bytes(), mimetypes.guess_type(path.name)[0] or 'application/octet-stream',
+        def appearance_file(self, path):
+            content=path.read_bytes()
+            if path.name=='index.html':
+                html=content.decode('utf8')
+                if html_transform:html=html_transform(html)
+                if prefix:html=html.replace('href="/','href="'+prefix+'/').replace('src="/','src="'+prefix+'/')
+                content=html.encode('utf8')
+            self.send(200, content, mimetypes.guess_type(path.name)[0] or 'application/octet-stream',
                       path.name if path.suffix in ('.zip', '.json') else None)
 
         def do_GET(self):
             try:
                 self.check_host()
                 path = urlsplit(self.path).path
-                if path == '/':return self.file(STATIC / 'index.html')
+                if prefix:path=path[len(prefix):] or '/'
+                if extra_get and extra_get(self,path):return
+                if path == '/':return self.appearance_file(STATIC / 'index.html')
                 if path == '/appearance_inpainting.ipynb':
-                    return self.file(Path(__file__).resolve().parents[2] / 'notebooks' / 'appearance' / 'appearance_inpainting.ipynb')
+                    return self.appearance_file(Path(__file__).resolve().parents[2] / 'notebooks' / 'appearance' / 'appearance_inpainting.ipynb')
                 if path == '/appearance_gpu_service.ipynb':
-                    return self.file(Path(__file__).resolve().parents[2] / 'notebooks' / 'appearance' / 'appearance_gpu_service.ipynb')
+                    return self.appearance_file(Path(__file__).resolve().parents[2] / 'notebooks' / 'appearance' / 'appearance_gpu_service.ipynb')
                 if path == '/face_actions_qwen.ipynb':
-                    return self.file(Path(__file__).resolve().parents[2] / 'notebooks/appearance/face_actions_qwen.ipynb')
+                    return self.appearance_file(Path(__file__).resolve().parents[2] / 'notebooks/appearance/face_actions_qwen.ipynb')
                 if path == '/api/inpainting/connection':return self.send(200,service.connection())
                 if path == '/api/actions/connection':return self.send(200,service.actions_connection())
-                if path in ('/app.js', '/style.css'):return self.file(STATIC / path[1:])
+                if path == '/api/actions/cases':
+                    from src.face_actions.check import CASES
+                    from src.face_actions.contract import PROMPT_VERSION
+                    return self.send(200,dict(prompt_version=PROMPT_VERSION,
+                        cases=json.loads(CASES.read_text(encoding='utf8'))))
+                if path in ('/app.js', '/style.css'):return self.appearance_file(STATIC / path[1:])
                 parts = path.strip('/').split('/')
                 if len(parts) == 3 and parts[:2] == ['api', 'jobs']:
                     return self.send(200, service.state(parts[2]))
@@ -58,9 +71,9 @@ def create_server(service, port=8766):
                     if parts[3] == 'mask-data':
                         with Image.open(service.artifact(parts[2], 'mask.png')) as mask:
                             return self.send(200, mask_payload(mask))
-                    return self.file(service.artifact(parts[2], parts[3]))
+                    return self.appearance_file(service.artifact(parts[2], parts[3]))
                 if len(parts) == 6 and parts[:2] == ['api', 'images'] and parts[3] == 'runs':
-                    return self.file(service.artifact(parts[2], parts[5], parts[4]))
+                    return self.appearance_file(service.artifact(parts[2], parts[5], parts[4]))
                 self.send(404, dict(error='Nicht gefunden.'))
             except (ValueError, OSError) as error:self.send(404, dict(error=str(error)))
 
@@ -69,10 +82,12 @@ def create_server(service, port=8766):
                 self.check_host()
                 if self.headers.get('X-Appearance') != '1':raise ValueError('Anfrage muss aus der Testoberfläche stammen.')
                 size = int(self.headers.get('Content-Length', 0))
-                if not 0 < size <= 29_000_000:raise ValueError('Anfrage zu groß oder leer.')
+                if not 0 < size <= max_body:raise ValueError('Anfrage zu groß oder leer.')
                 data = json.loads(self.rfile.read(size))
                 if not isinstance(data, dict):raise ValueError('JSON-Objekt erwartet.')
                 path = urlsplit(self.path).path
+                if prefix:path=path[len(prefix):] or '/'
+                if extra_post and extra_post(self,path,data):return
                 if path == '/api/images':
                     return self.send(200, service.upload(base64.b64decode(data.get('content', ''), validate=True), data.get('filename', 'image')))
                 if path == '/api/jobs':return self.send(202, service.submit(data))
@@ -99,7 +114,11 @@ def create_server(service, port=8766):
                 traceback.print_exc()
                 self.send(500, dict(error='Interner Fehler; lokale Konsole prüfen.'))
 
-    return ThreadingHTTPServer(('127.0.0.1', port), Handler)
+    return Handler
+
+
+def create_server(service, port=8766):
+    return ThreadingHTTPServer(('127.0.0.1', port), create_handler(service))
 
 
 def main():

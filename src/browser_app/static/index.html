@@ -4,7 +4,8 @@
 <body>
 <header><a class="brand" href="/text"><span class="mark">◈</span> Gesichter <small>Warping Studio</small></a><span class="local">● Bilder bleiben lokal</span></header>
 <main>
-<div class="heading"><div><p class="eyebrow">VERGLEICHEN · VERSTEHEN · VERÄNDERN</p><h1 id="title">Gesichter per Text bearbeiten</h1><p id="subtitle">Beschreibe eine Änderung und verfolge den Weg vom Wunsch bis zum Bild.</p></div><nav aria-label="Bearbeitungsmodus"><a href="/text" id="nav-text">Text & LLM</a><a href="/manual" id="nav-manual">Manuelle Regler</a></nav></div>
+<div class="heading"><div><p class="eyebrow">VERGLEICHEN · VERSTEHEN · VERÄNDERN</p><h1 id="title">Gesichter per Text bearbeiten</h1><p id="subtitle">Beschreibe eine Änderung und verfolge den Weg vom Wunsch bis zum Bild.</p></div><nav aria-label="Bearbeitungsmodus"><a href="/text" id="nav-text">Text & LLM</a><a href="/manual" id="nav-manual">Manuelle Regler</a><a href="/lab" id="nav-lab">Experimentierwerkstatt</a></nav></div>
+<section id="lab-container" hidden><div class="lab-reference-bar"><p>Das Labor behält seinen eigenen Arbeitsstand. Textdialog und manuelle Regler bleiben beim Wechsel erhalten.</p><button id="lab-copy-source" class="secondary">Aktuellen Bildstand neu ins Labor kopieren</button></div><iframe id="lab-frame" name="experimental-lab" title="Experimentierwerkstatt für Geometrie und Inpainting" scrolling="no"></iframe></section>
 <div class="workspace">
 <aside>
 <section class="card"><div class="section-title"><span class="step">01</span><h2>Ausgangsbild</h2></div><label class="upload" for="upload"><strong>＋ Bild auswählen</strong><span>PNG, JPG oder WebP · bis 20 MB</span></label><input id="upload" type="file" accept="image/png,image/jpeg,image/webp" hidden><p id="image-info" class="muted">Ein gut sichtbares Gesicht auswählen.</p><p class="note" id="reference-note">Textwünsche verändern das aktuelle Ergebnis schrittweise. Links und rechts meinen die Bildansicht.</p></section>
