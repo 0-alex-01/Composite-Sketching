@@ -1,5 +1,23 @@
 # Composite-Sketching
 
+## Integriertes Gesichter Studio (localhost)
+
+**`start_studio.cmd` doppelklicken** oder im Projektordner starten:
+
+```powershell
+.venv/Scripts/python.exe -m src.integrated_prototype
+```
+
+Der Browser öffnet **http://localhost:8766**: helle Oberfläche mit Bildvergleich,
+Textdialog, direkter Auswahl für Geometrie/Farbe/Bart, Maskenprüfung,
+gemeinsamem Bildverlauf, Undo/Redo/Reset und PNG-Export. Technische Details bleiben
+eingeklappt. Geometrie und Farbe laufen lokal; die vorhandenen Qwen-/SDXL-Modelle
+werden über **Colab verbinden** angebunden. Das
+[zentrale Notebook](notebooks/integrated_prototype.ipynb) stellt die beiden
+GPU-Dienste bereit. Die Oberfläche wird im lokalen Browser bedient.
+
+[Einrichtung, Architektur und Prüfgrenzen](docs/INTEGRATED_PROTOTYPE.md).
+
 ## Textanweisungen mit LLM und Warping
 
 Die [Browser-Testoberfläche](src/browser_app/README.md) bietet Textwünsche,

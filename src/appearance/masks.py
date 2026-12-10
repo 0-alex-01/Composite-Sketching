@@ -92,9 +92,10 @@ def detect_landmarks(image):
 
 class MaskProvider:
     """Load segmentation models on demand and reuse them across images."""
-    def __init__(self):
+    def __init__(self, *, landmark_detector=None):
         self.segmenter = None
         self.beard_segmenter = None
+        self.landmark_detector = landmark_detector
 
     def get_segmenter(self):
         if self.segmenter is None:
@@ -109,6 +110,7 @@ class MaskProvider:
         return self.segmenter
 
     def generate(self, image, region, **options):
+        detect = self.landmark_detector or detect_landmarks
         if region == 'beard':
             from .beard import BeardSegmenter, creation_mask, validate_options, validate_layout
             mode = options.pop('mode', 'detect')
@@ -118,7 +120,7 @@ class MaskProvider:
                 raise ValueError('Dieser Bartstil ist nur beim Hinzufügen verfügbar.')
             validate_options(options.get('part', 'all'), options.get('confidence', .25))
             validate_layout(mode, scale, options.get('padding', 0))
-            detection = detect_landmarks(image)
+            detection = detect(image)
             if mode == 'create':
                 mask, meta = creation_mask(image, detection['pixel_xy'], part=options.get('part', 'all'),
                     scale=scale, padding=options.get('padding', 0),style=style)
@@ -128,7 +130,7 @@ class MaskProvider:
             mask, meta = self.beard_segmenter.segment(image, detection['pixel_xy'], **options)
             return mask, dict(meta, landmark_model=detection['model'])
         if region == 'iris':
-            detection = detect_landmarks(image)
+            detection = detect(image)
             return iris_mask(image, detection['pixel_xy'], **options), dict(
                 provider='mediapipe-478', model=detection['model'], side=options.get('side', 'all'),
                 pupil_fraction=options.get('pupil_fraction', .32),
@@ -136,7 +138,7 @@ class MaskProvider:
         if region not in ('skin', 'hair'):
             raise ValueError('Freie Bereiche bitte einzeichnen oder eine Maske importieren.')
         self.get_segmenter()
-        reference=detect_landmarks(image)['pixel_xy']
+        reference=detect(image)['pixel_xy']
         confidence=None
         if region=='hair' and hasattr(self.segmenter,'segment_with_confidence'):
             labels,confidence=self.segmenter.segment_with_confidence(image,require_single=True,face_landmarks=reference)
