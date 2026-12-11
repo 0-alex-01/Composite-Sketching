@@ -29,6 +29,39 @@ class ExistingTools:
         options = {rename.get(key, key): value for key, value in options.items()}
         return self.masks.generate(image, region, **options)[0]
 
+    def prepare_ears(self, image, plan, folder):
+        from PIL import ImageDraw
+        from src.warping.ears.detection import ear_regions
+        from src.warping.common.editor import fingerprint
+        points = np.asarray(self.detect(image)['pixel_xy'])
+        segmenter = self.masks.get_segmenter()
+        labels = segmenter.segment(image, require_single=True, face_landmarks=points)
+        regions, metadata = ear_regions(labels, segmenter.parser.label_names, image.size, float(points[1, 0]))
+        side = plan['decision']['action']['selection']
+        if side == 'all' and len(regions) != 2:
+            raise ValueError('Nur ein Ohr erkannt. Bitte die sichtbare Bildseite einzeln auswählen.')
+        if side != 'all' and side not in regions:
+            raise ValueError('Auf dieser Bildseite wurde kein sichtbares Ohr erkannt.')
+        # Protect central facial features while allowing the ear attachment to move.
+        polygons = [points[ids].tolist() for ids in (
+            [33,160,158,133,153,144], [263,387,385,362,380,373],
+            [168,98,2,327], [61,40,0,270,291,321,17,91])]
+        preview = image.copy()
+        draw = ImageDraw.Draw(preview)
+        for name, region in regions.items():
+            region['protected_polygons'] = polygons
+            if side == 'all' or side == name:
+                outline = [tuple(p) for p in region['points']]
+                draw.line(outline + outline[:1], fill='#b7a3ff', width=3)
+                for x, y in outline:
+                    draw.ellipse((x-3, y-3, x+3, y+3), fill='#7755dd')
+        folder.mkdir(parents=True, exist_ok=True)
+        path = folder / 'ears.json'
+        path.write_text(json.dumps(dict(schema_version=1, feature='ears',
+            image_size=list(image.size), image_sha256=fingerprint(image), regions=regions,
+            metadata=metadata)), encoding='utf-8')
+        return (path,), preview
+
     def warp(self, image, plan, folder, recipes=()):
         from src.landmarks.mapping import build_annotations
         from src.llm_edit.runner import execute
@@ -147,11 +180,14 @@ class IntegratedSession:
         if not plan['executable']:
             raise ValueError('Dieser Auftrag enthält keine ausführbare Änderung.')
         image = self.current
+        preview = None
+        if plan['tool'] == 'warp' and plan['decision']['action']['region'] == 'ears' and not recipes:
+            recipes, preview = self.tools.prepare_ears(image, plan, self.workspace / 'proposals' / uuid4().hex)
         if plan['tool'] != 'warp':
             mask = self.tools.mask(image, plan) if mask is None else mask
             mask = validate_mask(mask, image.size).copy()
         self.pending = dict(plan=deepcopy(plan), revision=self.revision, image_sha256=digest(image),
-                            mask=mask, recipes=tuple(recipes))
+                            mask=mask, recipes=tuple(recipes), geometry_preview=preview)
         return plan
 
     def prepare_inpainting(self, *, region, operation, prompt, mask, parameters=None,
@@ -179,7 +215,7 @@ class IntegratedSession:
         if pending['revision'] != self.revision or pending['image_sha256'] != digest(image):
             raise ValueError('Bildrevision hat sich geändert. Auftrag erneut vorbereiten.')
         plan, mask = pending['plan'], pending['mask']
-        if mask is not None and not reviewed:
+        if (mask is not None or pending.get('geometry_preview') is not None) and not reviewed:
             raise ValueError('Zuerst die angezeigte Maske prüfen und bestätigen.')
         folder = self.workspace / 'runs' / uuid4().hex
         folder.mkdir(parents=True)

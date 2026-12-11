@@ -51,13 +51,16 @@ class BrowserWorkbench:
                 mask = pending['mask']
                 images['mask'] = png(Image.composite(Image.new('RGB', current.size, '#b7a3ff'), current,
                                                       mask.point(lambda value: round(value * .55))))
+        if pending is not None and pending.get('geometry_preview') is not None:
+            images['mask'] = png(pending['geometry_preview'])
         prepared = None if pending is None else deepcopy(pending['plan'])
         pending_id = None if pending is None else pending.setdefault('browser_review_id', uuid4().hex)
         self.images = images
         self.snapshot = dict(loaded=bool(session.history), revision=session.revision,
             cursor=session.cursor, total=len(session.history), dialogue=deepcopy(session.dialogue),
             transformations=session.transformations, pending=prepared,
-            needs_review=pending is not None and pending['mask'] is not None, pending_id=pending_id,
+            needs_review=pending is not None and (pending['mask'] is not None or pending.get('geometry_preview') is not None), pending_id=pending_id,
+            geometry_review=pending is not None and pending.get('geometry_preview') is not None,
             details=deepcopy(session.last_details),
             qwen=bool(session.engine), sdxl=session.tools.inpainter is not None)
 
@@ -90,7 +93,7 @@ class BrowserWorkbench:
                     raise ValueError('Bitte einen Wunsch mit 1 bis 4000 Zeichen eingeben.')
                 session.interpret(text)
                 if session.pending is not None:
-                    if session.pending['mask'] is None:
+                    if session.pending['mask'] is None and session.pending.get('geometry_preview') is None:
                         session.apply(progress=self.progress)
                         message = 'Änderung angewendet.'
                     else:
@@ -99,7 +102,7 @@ class BrowserWorkbench:
                     message = session.dialogue[-1]['content']
             elif kind == 'prepare':
                 session.prepare(payload.get('decision'))
-                if session.pending['mask'] is None:
+                if session.pending['mask'] is None and session.pending.get('geometry_preview') is None:
                     session.apply(progress=self.progress)
                     message = 'Änderung angewendet.'
                 else:
@@ -193,9 +196,9 @@ def create_server(workbench, port=8766):
                     from src.face_actions.contract import PALETTES, STYLES
                     from src.llm_edit.catalog import CATALOG, TITLES
                     from src.landmarks.mapping import FEATURES
-                    return self.send(200, dict(regions={key: TITLES[key] for key in FEATURES},
+                    return self.send(200, dict(regions={key: TITLES[key] for key in (*FEATURES, 'ears')},
                         controls=[dict(region=region, operation=operation, label=spec.label)
-                                  for (region, operation), spec in CATALOG.items() if region in FEATURES],
+                                  for (region, operation), spec in CATALOG.items() if region in (*FEATURES, 'ears')],
                         palettes=PALETTES, styles=STYLES))
                 if path.startswith('/images/'):
                     name = path.removeprefix('/images/').removesuffix('.png')

@@ -112,6 +112,9 @@ def nose_region(points):
         if nose[a,0] > nose[b,0]:
             nose[[a,b]] = nose[[b,a]]
     region = _region(nose)
+    # Ordered outer lip contour: the shared deformation envelope keeps it fixed.
+    lip_ids = [61,185,40,39,37,0,267,269,270,409,291,375,321,405,314,17,84,181,91,146]
+    region["protected_polygons"] = [points[lip_ids].tolist()]
     region['approximation_notes'] = ['Nasenlochpunkte sind Mittelpunktschätzungen aus Meshpunkten.',
                                      'Spitzen-, Rücken- und Flügelpunkte benötigen Sichtprüfung.']
     return region

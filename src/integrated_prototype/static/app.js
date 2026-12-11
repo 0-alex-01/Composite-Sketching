@@ -1,7 +1,7 @@
 "use strict";
 const $ = id => document.getElementById(id);
 let state = null, catalog = null, difference = false, rendering = "", active = false;
-const names = {nose:"Nase",eyes:"Augen",eyebrows:"Augenbrauen",lips:"Lippen",upper_lip:"Oberlippe",lower_lip:"Unterlippe",mouth:"Mund",hair:"Haare",beard:"Bart",iris:"Iris",skin:"Haut"};
+const names = {ears:"Ohren",nose:"Nase",eyes:"Augen",eyebrows:"Augenbrauen",lips:"Lippen",upper_lip:"Oberlippe",lower_lip:"Unterlippe",mouth:"Mund",hair:"Haare",beard:"Bart",iris:"Iris",skin:"Haut"};
 const colors = {black:"Schwarz",dark_brown:"Dunkelbraun",brown:"Braun",blond:"Blond",red:"Rot",gray:"Grau",white:"Weiß",blue:"Blau",green:"Grün",hazel:"Haselnuss",current:"Passend zum Bild"};
 const styles = {full_beard:"Vollbart",moustache:"Schnurrbart",goatee:"Kinnbart",stubble:"Dreitagebart",beard_only:"Bart ohne Schnurrbart"};
 async function api(url, payload) {
@@ -45,7 +45,7 @@ function buildOptions() {
   $("direction-label").hidden=!(tool==="warp" || operation==="brightness");
   $("color-label").hidden=!(operation==="recolor" || tool==="inpaint" && operation==="add");
   $("style-label").hidden=tool!=="inpaint";
-  $("side-label").hidden=!["eyes","eyebrows","iris"].includes(region);
+  $("side-label").hidden=!["eyes","eyebrows","iris","ears"].includes(region);
   fill($("color"), (tool==="inpaint" ? ["current",...catalog.palettes.beard] : catalog.palettes[region] || []).map(key=>[key,colors[key]]));
   fill($("style"), (operation==="remove" ? ["full_beard","moustache","beard_only"] : catalog.styles).map(key=>[key,styles[key]]));
 }
@@ -75,6 +75,9 @@ function render(next) {
     $("reviewed").checked=false;
   }
   $("review-panel").hidden=!state.needs_review;
+  $("review-description").textContent=state.geometry_review
+    ? "Prüfe die violetten Ohrkonturen und Punkte. Es sind Schätzungen aus der Segmentierung. Verdeckte Ohren werden nicht ergänzt. Bei falscher Kontur bitte abbrechen; auch die Umgebung des Ohrs kann sich beim Warping bewegen."
+    : "Nur die violett markierte Fläche darf verändert werden. Wenn die Auswahl nicht passt, brich den Auftrag ab.";
   if (state.needs_review && !state.busy) $("mask").src="/images/mask.png?r="+state.revision+"&t="+Date.now();
   $("download").classList.toggle("disabled",!state.loaded || state.busy);
   $("download").setAttribute("aria-disabled",String(!state.loaded || state.busy));

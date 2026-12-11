@@ -25,6 +25,24 @@ Maskenprüfung und PNG-/JSON-Export. Technische Details bleiben eingeklappt.
 Bartoperationen ohne Sprachinterpretation. Geometrie und Farbe benötigen keinen
 Colab-Dienst; Bartgenerierung benötigt weiterhin SDXL.
 
+## Nasen- und Ohrbearbeitung
+
+Nase → Länge im Bild → Verringern verwendet kleine/mittlere/starke Verkürzung
+von 4/8/12 Prozent statt der allgemeinen 8/16/24 Prozent. Absolute Werte im
+Warping-Editor behalten ihre Bedeutung. Die automatische Nasenannotation enthält
+die äußere Lippenkontur als Schutzpolygon: Das Warping hält deren Pixel fest und
+blendet die Verschiebung am Rand weich aus. Die Sicherheitsbegrenzung des
+Warpings kann die tatsächlich wirksame Änderung weiter reduzieren.
+
+Ohren sind unter **Lieber direkt auswählen? → Geometrie → Ohren** erreichbar,
+einschließlich Größe, Breite, Länge, Läppchen und Seitenwahl. Auch der bestehende
+Qwen-Vertrag unterstützt Ohren. MediaPipe bestimmt das Gesicht, FaRL die sichtbaren
+Ohrkonturen auf dem aktuellen Arbeitsbild. Die violetten Konturen und Punkte
+vor der Anwendung prüfen und bestätigen; bei falscher Erkennung abbrechen.
+Das sind geometrische Schätzungen, keine anatomisch trainierten Ohrlandmarken.
+Verdeckte oder nicht erkannte Ohren werden nicht ergänzt. Der erste Aufruf kann
+Segmentierungsgewichte laden. Undo/Redo, Differenz und Export gelten wie bisher.
+
 ## Colab verbinden
 
 1. `notebooks/integrated_prototype.ipynb` in Colab hochladen.
