@@ -12,6 +12,28 @@ from src.integrated_prototype.final_colab import build_notebook as final_workflo
 
 
 class FinalNotebookTests(unittest.TestCase):
+    def test_filter_notebook_reads_shared_originals_and_skips_embedding_models_by_default(self):
+        import ast
+        from unittest.mock import patch
+        notebook=build_notebook()
+        settings=''.join(notebook['cells'][1]['source'])
+        self.assertIn('BUILD_EMBEDDINGS=False',settings)
+        self.assertIn('IMPORT_LIMIT=None',settings)
+        self.assertIn('/ffhq-dataset/images1024x1024',settings)
+        code=[''.join(cell['source']) for cell in notebook['cells'] if cell['cell_type']=='code']
+        install=next(cell for cell in code if 'SMOKE_TEST=' in cell)
+        smoke=next(ast.literal_eval(node.value) for node in ast.parse(install).body
+                   if isinstance(node,ast.Assign) and any(isinstance(target,ast.Name) and target.id=='SMOKE_TEST' for target in node.targets))
+        self.assertNotIn('cuda.is_available',smoke);self.assertIn('mediapipe',smoke)
+        filtering=next(cell for cell in code if 'manifest=prepare(' in cell)
+        self.assertIn('DATA_ROOT=SOURCE_DATA_ROOT',filtering)
+        self.assertIn('limit=IMPORT_LIMIT',filtering)
+        self.assertNotIn('stage_images(',filtering)
+        embedding=next(cell for cell in code if cell.startswith('encoder=None'))
+        with patch('src.data_pipeline.embeddings.HFEncoder') as load,patch('builtins.print'):
+            exec(compile(embedding,'optional-embeddings','exec'),dict(BUILD_EMBEDDINGS=False))
+            load.assert_not_called()
+
     def test_full_dataset_and_incremental_embeddings_from_extracted_notebook_sources(self):
         # Execute the shipped snapshot, not imports from the working tree. This
         # catches missing runtime assets such as the landmark environment lock.
