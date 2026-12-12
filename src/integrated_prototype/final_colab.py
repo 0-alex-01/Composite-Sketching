@@ -189,9 +189,14 @@ def build_notebook():
         'PORT=8766\n'
         "studio_url=output.eval_js(f'google.colab.kernel.proxyPort({PORT})')\n"
         "origin=urlsplit(studio_url);trusted_origin=origin.scheme+'://'+origin.netloc\n"
-        'studio_server=create_server(studio,PORT,trusted_origins=(trusted_origin,))\n'
+        'import secrets\n'
+        'from IPython.display import display,IFrame\n'
+        'studio_key=secrets.token_urlsafe(32)\n'
+        'studio_server=create_server(studio,PORT,trusted_origins=(trusted_origin,),proxy_token=studio_key)\n'
         'threading.Thread(target=studio_server.serve_forever,daemon=True).start()\n'
-        'output.serve_kernel_port_as_iframe(PORT,height=1050)\n')
+        "studio_entry=studio_url.rstrip('/')+'/?studio_key='+studio_key\n"
+        "print('Studio wird direkt unten angezeigt. Qwen und SDXL laufen in dieser Colab-Sitzung; keine separate Verbindung erforderlich.')\n"
+        'display(IFrame(studio_entry,width="100%",height=1050))\n')
     add('markdown', '## Ergebnisse sichern und Diagnose\n\n'
         'Die folgende Zelle sichert zusätzlich die aktive Sitzung und die Modellwechsel. '
         'Die Startbilder und Gewichte bleiben im privaten Cache. Bei OOM: laufenden Auftrag abwarten, '

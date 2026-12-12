@@ -84,6 +84,10 @@ Eine erkannte Hand neben dem Gesicht ist kein Ausschlussgrund: Entscheidend ist 
 
 ## 4. Wenn etwas hakt
 
+**Studio zeigt nur `Nur Zugriff über localhost erlaubt`:** Diese Ausgabe ersetzt die erwartete Browseroberfläche; es fehlt kein manuell zu suchender Verbindungslink. Der Colab-Proxy kann den HTTP-Host verändern. Das aktualisierte finale Notebook öffnet deshalb ein Iframe mit genau der ermittelten Proxy-Adresse und einem zufälligen Sitzungsschlüssel, der als sicheres HttpOnly-Cookie weitergegeben wird. Lokale Starts behalten ihre Hostprüfung; Proxy-Schreibzugriffe behalten Origin- und X-Workbench-Prüfung. Die aktualisierte Notebook-Datei verwenden; die geöffnete alte Colab-Kopie übernimmt Quelländerungen nicht automatisch. Tatsächlicher Proxy-/Cookie-Betrieb in Colab bleibt durch den Nutzer zu bestätigen.
+
+**Modelle verbinden:** Im finalen Notebook sind keine separaten Qwen-/SDXL-Dienstlinks nötig. `USE_QWEN=True` verwendet Qwen direkt beim ersten Dialogauftrag; SDXL wird direkt beim ersten generativen Auftrag geladen. Bei fehlenden Gewichten Downloadflag bewusst einschalten. Modelle werden exklusiv abwechselnd geladen. Die sichtbare Oberfläche erscheint unter der Studiozelle; ein funktionierendes Iframe allein beweist noch keine erfolgreiche Modellinferenz.
+
 **`credential propagation was unsuccessful` beim Drive-Mount:** Die Google-Anmeldung ist vor dem Paket-/Modellstart fehlgeschlagen. Derselbe Fehler ist im [Colab-Issue-Tracker](https://github.com/googlecolab/colabtools/issues/6254) gemeldet; der Traceback allein unterscheidet Browser-/Kontoprobleme nicht von einer Störung bei Google. Für den unmittelbaren Funktionstest `USE_DRIVE=False` setzen und die Setupzelle erneut ausführen. Die zusätzliche Uploadzelle nimmt eine kleine Auswahl eigener Bilder direkt entgegen. Dafür ist kein Drive-Mount erforderlich. Ergebnisse anschließend herunterladen, weil sie in diesem Modus nur in der temporären Laufzeit liegen. Keine automatische Umschaltung auf einen anderen Speicherort bei Anmeldefehlern.
 
 | Meldung / Problem | Konkreter nächster Schritt |

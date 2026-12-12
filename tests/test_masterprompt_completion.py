@@ -106,6 +106,25 @@ class ResourceTests(unittest.TestCase):
             with self.assertRaises(HTTPError):urlopen(Request(url+'/api/state',headers=headers))
         with self.assertRaises(HTTPError):urlopen(Request(url+'/api/action',data=b'{}',headers={'Host':'private.example','Origin':'https://private.example'}))
 
+    def test_authenticated_proxy_accepts_rewritten_host_but_rejects_missing_key_and_foreign_origin(self):
+        import threading
+        from urllib.request import Request,urlopen
+        from urllib.error import HTTPError
+        from src.integrated_prototype.browser import BrowserWorkbench,create_server
+        key='a'*40
+        studio=BrowserWorkbench();server=create_server(studio,0,trusted_origins=('https://private.example',),proxy_token=key)
+        threading.Thread(target=server.serve_forever,daemon=True).start()
+        self.addCleanup(studio.close);self.addCleanup(server.server_close);self.addCleanup(server.shutdown)
+        url=f'http://127.0.0.1:{server.server_port}'
+        with urlopen(Request(url+'/?studio_key='+key,headers={'Host':'rewritten.internal:8080'})) as response:
+            self.assertEqual(response.status,200)
+            self.assertIn('HttpOnly',response.headers['Set-Cookie'])
+        headers={'Host':'rewritten.internal:8080','Cookie':'studio_key='+key,'Origin':'https://private.example'}
+        with urlopen(Request(url+'/api/state',headers=headers)) as response:self.assertEqual(response.status,200)
+        for bad in ({'Host':'rewritten.internal:8080'},dict(headers,Origin='https://attacker.example')):
+            with self.assertRaises(HTTPError):urlopen(Request(url+'/api/state',headers=bad))
+        with self.assertRaises(HTTPError):urlopen(Request(url+'/api/action',data=b'{}',headers=headers))
+
 
 class OcclusionTests(unittest.TestCase):
     def test_hand_presence_alone_is_not_face_occlusion(self):

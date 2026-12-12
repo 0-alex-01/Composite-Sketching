@@ -12,6 +12,9 @@ import threading
 from urllib.parse import urlsplit
 import webbrowser
 from uuid import uuid4
+from http.cookies import SimpleCookie
+from urllib.parse import parse_qs
+import secrets
 
 from PIL import Image, ImageChops
 
@@ -214,11 +217,13 @@ class BrowserWorkbench:
         self.pool.shutdown(wait=True, cancel_futures=True)
 
 
-def create_server(workbench, port=8766, *, trusted_origins=()):
+def create_server(workbench, port=8766, *, trusted_origins=(), proxy_token=None):
     # Explicit opt-in for the authenticated Colab kernel proxy. Local runs keep
     # their original localhost-only policy; arbitrary forwarded headers do not
     # grant access. No public bind address is introduced.
     proxies = set(trusted_origins)
+    if proxy_token is not None and (not proxies or len(proxy_token)<32):
+        raise ValueError('Proxy-Zugriff benötigt einen langen Sitzungsschlüssel und explizite HTTPS-Ursprünge.')
     for origin in proxies:
         parts = urlsplit(origin)
         if parts.scheme != 'https' or not parts.hostname or parts.path not in ('', '/') or parts.query or parts.fragment:
@@ -228,8 +233,17 @@ def create_server(workbench, port=8766, *, trusted_origins=()):
             pass
 
         def check(self, *, write=False):
+            cookie=SimpleCookie()
+            try:cookie.load(self.headers.get('Cookie',''))
+            except Exception:pass
+            supplied=parse_qs(urlsplit(self.path).query).get('studio_key',[''])[0]
+            saved=cookie.get('studio_key')
+            authenticated=proxy_token is not None and any(secrets.compare_digest(value,proxy_token)
+                for value in (supplied,saved.value if saved else ''))
             allowed = {f'127.0.0.1:{self.server.server_port}', f'localhost:{self.server.server_port}'}
-            if self.headers.get('Host') not in allowed | {urlsplit(origin).netloc for origin in proxies}:
+            if proxy_token is not None and not authenticated:
+                raise ValueError('Studio-Sitzungsschlüssel fehlt. Studio über die Notebookzelle öffnen.')
+            if not authenticated and self.headers.get('Host') not in allowed | {urlsplit(origin).netloc for origin in proxies}:
                 raise ValueError('Nur Zugriff über localhost erlaubt.')
             origin = self.headers.get('Origin')
             if origin and origin not in {'http://' + host for host in allowed} | proxies:
@@ -246,6 +260,8 @@ def create_server(workbench, port=8766, *, trusted_origins=()):
             self.send_header('Cache-Control', 'no-store')
             self.send_header('X-Content-Type-Options', 'nosniff')
             self.send_header('Referrer-Policy', 'no-referrer')
+            if proxy_token and secrets.compare_digest(parse_qs(urlsplit(self.path).query).get('studio_key',[''])[0],proxy_token):
+                self.send_header('Set-Cookie',f'studio_key={proxy_token}; Path=/; HttpOnly; Secure; SameSite=None')
             if download:
                 self.send_header('Content-Disposition', f'attachment; filename="{download}"')
             self.end_headers()
