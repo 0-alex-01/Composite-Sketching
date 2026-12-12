@@ -31,6 +31,10 @@ Die Paketinstallation erhält Colabs vorhandene Torch-/Torchvision-/Torchaudio-/
 
 `MODEL_CACHE_ROOT` zeigt standardmäßig auf `/content/model-cache`: Modellgewichte verbrauchen damit nicht versehentlich das oft kleine Drive-Kontingent. Dieser Cache verschwindet beim Zurücksetzen der Laufzeit. Wenn bereits ein ausreichend großer privater Modellcache in Drive existiert, diesen Pfad eintragen. Darunter werden `huggingface/` und `torch/` verwendet. Es werden keine vorhandenen großen Gewichte umkopiert. Daten-/Index-/Ergebnisdateien liegen separat im privaten Projektcache auf Drive.
 
+Für dauerhaft gespeicherte Gewichte `USE_DRIVE=True` und `MODEL_CACHE_ROOT='/content/drive/MyDrive/Composite-Sketching/model-cache'` setzen. Das Notebook mountet Drive vor dem Anlegen der Cacheverzeichnisse. Vollständige Gewichte werden dort direkt wiederverwendet; ein bestehender temporärer Cache wird nicht automatisch übertragen. Das Laden aus Drive kann länger dauern. Erst nach ausreichender Platzprüfung fehlende Gewichte mit `ALLOW_MODEL_DOWNLOAD=True` bereitstellen.
+
+Ein einzelner Logeintrag `AsyncIOLoopKernelRestarter: restarting kernel (1/5)` direkt nach der Erfolgsmeldung der Installationszelle gehört zum vorgesehenen einmaligen Neustart. Danach Wiederverbindung abwarten und **Alle ausführen** wählen. Die zusätzlichen Hinweise zu Debugger/frozen modules oder Websocket-Pingwerten beweisen keinen Projektfehler. Wiederholte Neustarts ohne Erfolgsmeldung sind dagegen gesondert zu untersuchen.
+
 Qwen, Retrieval und SDXL werden exklusiv verwaltet: Vor dem Wechsel wird das bisherige große Modell freigegeben. Das spart gleichzeitigen VRAM, kostet Ladezeit aus dem Cache. FACER und MediaPipe bleiben für die geometrischen/segmentierungsbasierten Werkzeuge auf der CPU. Ein unverändert geladener SDXL-Stand wird für alle Seeds derselben Bearbeitung wiederverwendet.
 
 `QWEN_PROFILE` unterstützt:

@@ -26,12 +26,14 @@ def environment_cell(packages, smoke=None):
 
 def storage_cell():
     return ("# Speicherorte einrichten; erst nach abgeschlossener Paketinstallation.\n"
-        "_bootstrap['configure_caches'](MODEL_CACHE_ROOT)\n"
         "if USE_DRIVE:\n"
         "    from google.colab import drive\n"
         "    try: drive.mount('/content/drive')\n"
         "    except Exception as error:\n"
         "        raise RuntimeError('Google-Drive-Anmeldung fehlgeschlagen (credential propagation). Notebook direkt in colab.research.google.com öffnen und Google-Anmeldung prüfen. Kein stiller Wechsel des Datenbestands. Alternativ USE_DRIVE=False: vollständigen Bildbestand über den Colab-Dateibrowser nach /content/composite-private/daten hochladen.') from error\n"
+        "if not USE_DRIVE and Path(MODEL_CACHE_ROOT).is_relative_to('/content/drive'):\n"
+        "    raise RuntimeError('Modellcache auf Drive erfordert USE_DRIVE=True; sonst einen Pfad unter /content verwenden.')\n"
+        "_bootstrap['configure_caches'](MODEL_CACHE_ROOT)\n"
         "HOME=Path(PROJECT_FOLDER if USE_DRIVE else '/content/composite-private')\n"
         "SOURCE_DATA_ROOT=HOME/DATA_SUBFOLDER\n"
         "CACHE=HOME/'cache';CACHE.mkdir(parents=True,exist_ok=True)\n"

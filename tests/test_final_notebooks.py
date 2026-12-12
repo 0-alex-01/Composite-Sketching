@@ -73,11 +73,28 @@ print('13 -> 14 images; only 2 changed/new images filtered and encoded')
         colab=ModuleType('google.colab')
         colab.drive=SimpleNamespace(mount=Mock(side_effect=RuntimeError('credential propagation was unsuccessful')))
         google=ModuleType('google');google.colab=colab
+        configure=Mock()
         with patch.dict(sys.modules,{'google':google,'google.colab':colab}),patch.object(sys,'version_info',(3,12,0)),patch('subprocess.run') as install:
             with self.assertRaisesRegex(RuntimeError,'USE_DRIVE=False'):
                 exec(compile(setup,'colab-setup','exec'),{'USE_DRIVE':True,'MODEL_CACHE_ROOT':'unused',
-                     '_bootstrap':{'configure_caches':Mock()}})
+                     '_bootstrap':{'configure_caches':configure}})
             install.assert_not_called()
+            configure.assert_not_called()
+
+    def test_drive_model_cache_is_configured_after_mount(self):
+        from types import ModuleType,SimpleNamespace
+        from unittest.mock import Mock,patch
+        from src.integrated_prototype.final_colab import storage_cell
+        events=[]
+        colab=ModuleType('google.colab')
+        colab.drive=SimpleNamespace(mount=lambda path:events.append('mount'))
+        google=ModuleType('google');google.colab=colab
+        with TemporaryDirectory() as folder,patch.dict(sys.modules,{'google':google,'google.colab':colab}),patch.dict('os.environ'),patch('builtins.print'):
+            exec(compile(storage_cell(),'storage','exec'),dict(USE_DRIVE=True,Path=Path,
+                os=__import__('os'),PROJECT_FOLDER=folder,DATA_SUBFOLDER='daten',
+                MODEL_CACHE_ROOT='/content/drive/MyDrive/model-cache',
+                _bootstrap={'configure_caches':lambda path:events.append('cache')}))
+        self.assertEqual(events,['mount','cache'])
 
     def test_notebooks_match_generators_and_compile(self):
         artifacts=[(Path('notebooks/ffhq_incremental_colab.ipynb'),build_notebook()),
