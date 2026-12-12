@@ -99,6 +99,8 @@ class MaskProvider:
 
     def get_segmenter(self):
         if self.segmenter is None:
+            from src.integrated_prototype.resources import require_ram
+            require_ram(1_800_000_000,'FACER-Gesichtssegmentierung')
             try:
                 from src.segmentation.segmentation_utils import FaceSegmenter
             except ImportError as error:

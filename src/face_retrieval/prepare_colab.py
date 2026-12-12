@@ -11,6 +11,8 @@ ROOT = Path(__file__).resolve().parents[2]
 
 def bundle():
     files = {'src/__init__.py': b'', 'src/appearance/__init__.py': b''}
+    files['src/integrated_prototype/__init__.py']=b''
+    files['src/integrated_prototype/resources.py']=(ROOT/'src/integrated_prototype/resources.py').read_bytes()
     for path in (ROOT / 'src/face_retrieval').iterdir():
         if path.suffix in ('.py', '.json') and path.name != 'prepare_colab.py':
             files['src/face_retrieval/' + path.name] = path.read_bytes()
@@ -81,7 +83,8 @@ def build_notebook():
         'The UI reports invalid files and a content-bound fingerprint. This exact manifest is shared '
         'by all models. No silent sampling. Image paths are configurable. Colab cannot directly read a Windows path.')
     add('code', 'from src.face_retrieval.service import Worker\n'
-        "if 'worker' not in globals():\n    worker = Worker(WORKSPACE)\n"
+        "ALLOW_MODEL_DOWNLOAD=False  # Nur bewusst aktivieren, falls passende GPU/RAM vorhanden sind.\n"
+        "if 'worker' not in globals():\n    worker = Worker(WORKSPACE,allow_download=ALLOW_MODEL_DOWNLOAD)\n"
         "print('Dataset:', None if worker.engine.dataset is None else worker.engine.dataset['fingerprint'])\n")
     add('markdown', '## 4. Test descriptions\n\nQ01–Q10 are fixed English descriptions with categories and explicit attributes. All models receive exactly the same text.')
     add('code', "from src.face_retrieval.browser import QUERIES\nQUERIES_CONFIG = json.loads(QUERIES.read_text(encoding='utf-8'))\n"

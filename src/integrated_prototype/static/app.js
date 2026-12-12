@@ -12,6 +12,7 @@ async function api(url, payload) {
 }
 function showError(error) { $("error").hidden=false; $("error").textContent=error.message; $("message").textContent="Bitte prüfe deinen Auftrag."; $("connection-message").textContent=error.message; }
 async function action(kind, payload={}) {
+  if(kind==="cancel" && (active || state?.busy)) {try{await api("/api/action",{kind,revision:state.revision});}catch(error){showError(error);}return;}
   if (active || state?.busy) return;
   active=true; disable(true);
   try { await api("/api/action", {kind, revision:state?.revision, pending_id:state?.pending_id, ...payload}); await poll(); while(state?.busy) {await new Promise(resolve=>setTimeout(resolve,500));await poll();} }
@@ -20,13 +21,15 @@ async function action(kind, payload={}) {
 }
 function disable(busy) {
   document.querySelectorAll("button:not(.close),#upload").forEach(button => button.disabled=busy);
-  if (!state || busy) return;
-  $("send").disabled=!state.loaded || !state.qwen || !$("prompt").value.trim();
+  if (!state) return;
+  if (busy) {if(state.pending?.tool==="inpaint"){$("cancel").disabled=false;$("discard-variants").disabled=false;}return;}
+  $("send").disabled=!state.loaded || !state.text_available || !$("prompt").value.trim();
   $("direct-apply").disabled=!state.loaded;
   $("undo").disabled=!state.loaded || state.cursor===0;
   $("redo").disabled=!state.loaded || state.cursor+1>=state.total;
   $("reset").disabled=!state.loaded || state.cursor===0;
   $("apply").disabled=!state.pending || !$("reviewed").checked;
+  $("more-start").disabled=!state.retrieval || state.retrieval.offset+5>=state.retrieval.total;
 }
 function option(select, value, label) { const item=document.createElement("option"); item.value=value; item.textContent=label; select.append(item); }
 function fill(select, entries) { select.replaceChildren(); entries.forEach(([value,label])=>option(select,value,label)); }
@@ -58,13 +61,14 @@ function directDecision() {
   return {schema_version:1,status:"edit",action,reason:null,question:null};
 }
 function render(next) {
+  names.face="Gesicht";
   const previous=state; state=next;
   $("message").textContent=state.message; $("error").hidden=!state.error; $("error").textContent=state.error || "";
   $("status").classList.toggle("busy",state.busy); $("status-icon").textContent=state.busy ? "◌" : state.error ? "!" : "○";
   $("connection-message").textContent=state.error || state.message;
-  ["qwen","sdxl"].forEach(backend=>$(backend+"-state").textContent=state[backend] ? "Verbunden" : "Nicht verbunden");
+  ["qwen","sdxl","retrieval"].forEach(backend=>$(backend+"-state").textContent=(backend==="retrieval" ? state.retrieval_connected : state[backend]) ? "Verbunden" : "Nicht verbunden");
   $("connection-indicator").textContent=state.qwen ? "●" : "○";
-  $("text-hint").textContent=state.qwen ? "Eine Änderung pro Nachricht · Strg + Enter zum Senden" : "Für Textwünsche zuerst Colab verbinden. Direkte Auswahl ist schon verfügbar.";
+  $("text-hint").textContent=state.qwen ? "Textmodell verbunden · Strg + Enter zum Senden" : "Lokale deutsche Steuerung · Strg + Enter zum Senden";
   if (previous?.revision!==state.revision || !previous || previous.pending_id!==state.pending_id) {
     if (state.loaded) {
       $("original").src="/images/original.png?r="+state.revision;
@@ -74,7 +78,9 @@ function render(next) {
     }
     $("reviewed").checked=false;
   }
-  $("review-panel").hidden=!state.needs_review;
+  $("review-panel").hidden=!state.needs_review || !!state.variants;
+  $("variant-count-label").hidden=state.pending?.tool!=="inpaint";
+  $("apply").textContent=state.pending?.tool==="inpaint" ? "Varianten erzeugen" : "Änderung anwenden";
   $("review-description").textContent=state.geometry_review
     ? "Prüfe die violetten Ohrkonturen und Punkte. Es sind Schätzungen aus der Segmentierung. Verdeckte Ohren werden nicht ergänzt. Bei falscher Kontur bitte abbrechen; auch die Umgebung des Ohrs kann sich beim Warping bewegen."
     : "Nur die violett markierte Fläche darf verändert werden. Wenn die Auswahl nicht passt, brich den Auftrag ab.";
@@ -93,6 +99,7 @@ function render(next) {
     $("steps-empty").hidden=state.transformations.length>0;
   }
   $("diagnostics").textContent=JSON.stringify({pending:state.pending,interpretation:state.details,transformations:state.transformations},null,2);
+  renderCandidates(previous);
   disable(state.busy);
 }
 async function poll() {
@@ -103,6 +110,30 @@ async function upload(file) {
   if (file.size>20000000) return showError(new Error("Bitte ein Bild mit maximal 20 MB auswählen."));
   const reader=new FileReader();reader.onload=async()=>{await action("upload",{content:reader.result.split(",")[1]}); if (!state.error) $("filename").textContent=file.name;};reader.onerror=()=>showError(new Error("Die Datei konnte nicht gelesen werden."));reader.readAsDataURL(file);
 }
+function zoom(src) {$("enlarged-image").src=src;$("enlarge").showModal();}
+function card(item,src,label,choose) {
+  const figure=document.createElement("figure"),img=document.createElement("img"),button=document.createElement("button");
+  img.src=src;img.alt=label;img.tabIndex=0;img.onclick=()=>zoom(src);img.onkeydown=e=>{if(e.key==="Enter")zoom(src);};
+  button.className="secondary";button.textContent=label;button.onclick=choose;figure.append(img,button);return figure;
+}
+function renderCandidates(previous) {
+  const result=state.retrieval;
+  if(result && result.ticket!==previous?.retrieval?.ticket) {
+    $("start-results").replaceChildren();$("search-label").textContent=result.label+" · "+result.total+" Bilder";
+    result.results.forEach(item=>$("start-results").append(card(item,"/images/start-"+item.id+".png?t="+result.ticket,"Als Startbild wählen",()=>action("select-start",{id:item.id,ticket:result.ticket}))));
+  }
+  $("variant-panel").hidden=!state.variants;
+  if(state.variants?.id!==previous?.variants?.id) {
+    $("variant-results").replaceChildren();
+    if(state.variants)state.variants.candidates.forEach((item,i)=>$("variant-results").append(card(item,"/images/variant-"+item.id+".png","Variante "+(i+1)+" übernehmen",()=>action("select-variant",{id:item.id,group:state.variants.id}))));
+    $("variant-errors").textContent=state.variants?.errors.length ? state.variants.errors.length+" Varianten konnten nicht erzeugt werden. Der bestätigte Bildstand ist erhalten." : "";
+  }
+}
+$("search-start").onclick=()=>action("search",{text:$("description").value});
+$("browse-start").onclick=()=>action("search",{browse:true});
+$("more-start").onclick=()=>action("search",{text:state.retrieval.query,offset:state.retrieval.offset+5,browse:state.retrieval.mode==="browse"});
+$("discard-variants").onclick=()=>action("cancel");
+$("regenerate").onclick=()=>action("apply",{reviewed:true,count:Number($("variant-count").value)});
 $("upload").addEventListener("change",event=>upload(event.target.files[0]));
 const drop=document.querySelector(".upload");["dragover","dragleave","drop"].forEach(name=>drop.addEventListener(name,event=>{event.preventDefault();drop.classList.toggle("drag",name==="dragover");if(name==="drop") upload(event.dataTransfer.files[0]);}));
 $("prompt").addEventListener("input",()=>disable(state?.busy));
@@ -111,9 +142,9 @@ $("send").onclick=async()=>{const text=$("prompt").value;await action("text",{te
 document.querySelectorAll("[data-prompt]").forEach(button=>button.onclick=()=>{$("prompt").value=button.dataset.prompt;$("prompt").focus();disable(state.busy);});
 $("tool").onchange=buildRegions;$("region").onchange=buildOperations;$("operation").onchange=buildOptions;
 $("direct-apply").onclick=()=>action("prepare",{decision:directDecision()});
-$("reviewed").onchange=()=>disable(state.busy);$("apply").onclick=()=>action("apply",{reviewed:$("reviewed").checked});$("cancel").onclick=()=>action("cancel");
+$("reviewed").onchange=()=>disable(state.busy);$("apply").onclick=()=>action("apply",{reviewed:$("reviewed").checked,count:Number($("variant-count").value)});$("cancel").onclick=()=>action("cancel");
 ["undo","redo","reset"].forEach(name=>$(name).onclick=()=>{if(name!=="reset"||confirm("Zum Original zurückkehren? Deine Schritte bleiben über Wiederholen erreichbar."))action("control",{action:name});});
 $("difference-toggle").onclick=()=>{difference=!difference;$("difference-toggle").setAttribute("aria-pressed",String(difference));$("difference-toggle").textContent=difference ? "Ergebnis anzeigen" : "Differenz anzeigen";if(state.loaded)$("current").src="/images/"+(difference ? "difference" : "current")+".png?r="+state.revision;};
 $("open-connections").onclick=()=>$("connections").showModal();
-["qwen","sdxl"].forEach(backend=>{$("connect-"+backend).onclick=async()=>{await action("connect",{backend,url:$(backend+"-url").value,token:$(backend+"-token").value});if(!state.error)$(backend+"-token").value="";};$("disconnect-"+backend).onclick=()=>action("disconnect",{backend});});
+["qwen","sdxl","retrieval"].forEach(backend=>{$("connect-"+backend).onclick=async()=>{await action("connect",{backend,url:$(backend+"-url").value,token:$(backend+"-token").value});if(!state.error)$(backend+"-token").value="";};$("disconnect-"+backend).onclick=()=>action("disconnect",{backend});});
 (async()=>{try{catalog=await api("/api/catalog");buildRegions();await poll();}catch(error){showError(error);}setInterval(()=>{if(!active)poll();},1000);})();

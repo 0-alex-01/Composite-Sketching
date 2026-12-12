@@ -20,7 +20,7 @@ class FaceLandmarkDetector:
                                               delegate=mp.tasks.BaseOptions.Delegate.CPU),
             running_mode=mp.tasks.vision.RunningMode.IMAGE, num_faces=10,
             min_face_detection_confidence=.5, min_face_presence_confidence=.5,
-            output_face_blendshapes=False, output_facial_transformation_matrixes=False)
+            output_face_blendshapes=False, output_facial_transformation_matrixes=True)
         self.detector = mp.tasks.vision.FaceLandmarker.create_from_options(options)
 
     def detect(self, image, face_index=None):
@@ -39,6 +39,8 @@ class FaceLandmarkDetector:
         if xyz.shape != (478,3) or not np.isfinite(xyz).all():
             raise ValueError('Erwartet: 478 endliche MediaPipe-Landmarken einschließlich Iris.')
         return {'normalized_xyz': xyz.tolist(),
+                'facial_transformation_matrix': (np.asarray(result.facial_transformation_matrixes[face_index]).tolist()
+                    if getattr(result,'facial_transformation_matrixes',None) else None),
                 'pixel_xy': (xyz[:,:2]*np.array(image.size)).tolist(),
                 'face_index': face_index, 'detected_faces': len(faces),
                 'image_size': list(image.size), 'model': self.model,

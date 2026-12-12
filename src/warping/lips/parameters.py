@@ -7,6 +7,7 @@ from ..common.model import Control, NumericParameters
 @dataclass(frozen=True)
 class LipParameters(NumericParameters):
     width: float = 1.
+    thickness: float = 1.
     upper_thickness: float = 1.
     lower_thickness: float = 1.
     opening: float = 1.
@@ -24,6 +25,7 @@ class LipParameters(NumericParameters):
     right_fullness: float = 1.
     CONTROLS: ClassVar = (
         Control('width', 'Mundbreite', .65, 1.4),
+        Control('thickness', 'Beide Lippen voller / dünner', .5, 1.65),
         Control('upper_thickness', 'Oberlippen-Dicke', .5, 1.65),
         Control('lower_thickness', 'Unterlippen-Dicke', .5, 1.65),
         Control('opening', 'Vorhandenen Spalt skalieren', .5, 1.6),

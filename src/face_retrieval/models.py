@@ -48,24 +48,41 @@ def require_weights(model, state):
 
 
 class ClipEncoder:
-    def __init__(self, name, directory, device):
+    def __init__(self, name, directory, device, *, allow_download=False):
         import torch
         import clip
         self.device = device
         directory = Path(directory); directory.mkdir(parents=True, exist_ok=True)
         architecture = REGISTRY[name]['architecture']
-        self.model, self.preprocess = clip.load(architecture, device='cpu', download_root=str(directory))
         checkpoint_url = clip.clip._MODELS[architecture]
         checkpoint_sha = checkpoint_url.split('/')[-2]
         if name == 'farl':
-            path = directory / 'FaRL-Base-Patch16-LAIONFace20M-ep16.pth'
+            filename='FaRL-Base-Patch16-LAIONFace20M-ep16.pth'
+            candidates=[directory/filename,Path(torch.hub.get_dir())/'checkpoints'/filename]
+            path=next((p for p in candidates if p.is_file()),candidates[1])
             if not path.is_file():
+                if not allow_download:raise ValueError('FaRL-Text-Bild-Gewichte fehlen. Segmentierungsgewichte sind kein Text-Bild-Encoder.')
+                path.parent.mkdir(parents=True,exist_ok=True)
                 temporary = path.with_suffix('.download')
                 torch.hub.download_url_to_file(FARL_URL, str(temporary))
                 temporary.replace(path)
             state = torch.load(path, map_location='cpu', weights_only=True)
+            # Build directly from FaRL instead of downloading a redundant CLIP
+            # base checkpoint that would immediately be overwritten.
+            self.model=clip.model.build_model(state['state_dict']).float()
+            from torchvision.transforms import Compose,Resize,CenterCrop,ToTensor,Normalize,InterpolationMode
+            self.preprocess=Compose([Resize(224,interpolation=InterpolationMode.BICUBIC),CenterCrop(224),
+                ToTensor(),Normalize((.48145466,.4578275,.40821073),(.26862954,.26130258,.27577711))])
             require_weights(self.model, state['state_dict'])
             checkpoint_url, checkpoint_sha = FARL_URL, sha256_file(path)
+            del state
+        else:
+            filename=checkpoint_url.rsplit('/',1)[-1]
+            candidates=[directory/filename,Path.home()/'.cache/clip'/filename,Path(torch.hub.get_dir())/'checkpoints'/filename]
+            path=next((p for p in candidates if p.is_file()),None)
+            if path is None and not allow_download:raise ValueError('CLIP-Gewichte fehlen. Kein automatischer Download.')
+            if path is not None and sha256_file(path)!=checkpoint_sha:raise ValueError('CLIP-Checkpoint unvollständig oder beschädigt.')
+            self.model,self.preprocess=clip.load(str(path) if path else architecture,device='cpu',download_root=str(Path.home()/'.cache/clip'))
         self.model = self.model.float().eval().to(device)
         self.metadata = dict(REGISTRY[name], checkpoint=checkpoint_url, checkpoint_sha256=checkpoint_sha,
             adapter_version=1, preprocessing=str(self.preprocess), text_context=77,
@@ -89,7 +106,7 @@ class ClipEncoder:
 
 
 class FlipEncoder:
-    def __init__(self, directory, device):
+    def __init__(self, directory, device, *, allow_download=False):
         import torch
         from torch import nn
         from torchvision import transforms
@@ -98,8 +115,13 @@ class FlipEncoder:
         from huggingface_hub import hf_hub_download
 
         files = ['models/fflip.py', 'models/mm.py', 'configs/vision_config.json', 'configs/bert_config.json', 'ckpt/FLIP-base.pth']
-        paths = {name: Path(hf_hub_download(FLIP_REPO, name, revision=FLIP_REVISION,
-                                           cache_dir=str(directory))) for name in files}
+        def cached(name):
+            for cache in (None,str(directory)):
+                try:return Path(hf_hub_download(FLIP_REPO,name,revision=FLIP_REVISION,cache_dir=cache,local_files_only=True))
+                except OSError:pass
+            if not allow_download:raise ValueError('FLIP-Gewichte oder Quellcode fehlen im vorhandenen Cache. Kein automatischer Download.')
+            return Path(hf_hub_download(FLIP_REPO,name,revision=FLIP_REVISION))
+        paths = {name:cached(name) for name in files}
         package = types.ModuleType('_retrieval_flip'); package.__path__ = [str(paths['models/mm.py'].parent)]
         sys.modules['_retrieval_flip'] = package
         # Namespace-only adaptation avoids the official repository's generic `models` import.
@@ -110,7 +132,7 @@ class FlipEncoder:
         exec(compile(code, module.__file__, 'exec'), module.__dict__)
         vision = module.VisionConfig.from_json_file(str(paths['configs/vision_config.json']))
         bert = module.BertConfig.from_json_file(str(paths['configs/bert_config.json']))
-        self.tokenizer = BertTokenizer.from_pretrained('bert-base-uncased', revision='86b5e0934494bd15c9632b12f734a8a67f723594')
+        self.tokenizer = BertTokenizer.from_pretrained('bert-base-uncased', revision='86b5e0934494bd15c9632b12f734a8a67f723594',local_files_only=not allow_download)
         self.tokenizer.add_special_tokens({'bos_token': '[DEC]'})
         self.tokenizer.add_special_tokens({'additional_special_tokens': ['[ENC]']})
         self.model = nn.Module()
@@ -173,7 +195,9 @@ def release(encoder):
     if torch.cuda.is_available(): torch.cuda.empty_cache()
 
 
-def load_encoder(name, directory, device):
+def load_encoder(name, directory, device, *, allow_download=False):
     if name not in ('clip', 'farl', 'flip'):
         raise ValueError('Unbekanntes Modell.')
-    return FlipEncoder(directory, device) if name == 'flip' else ClipEncoder(name, directory, device)
+    from src.integrated_prototype.resources import require_ram
+    require_ram(3_000_000_000 if name=='flip' else 1_800_000_000,name)
+    return FlipEncoder(directory, device,allow_download=allow_download) if name == 'flip' else ClipEncoder(name, directory, device,allow_download=allow_download)

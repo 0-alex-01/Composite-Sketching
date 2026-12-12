@@ -1,0 +1,55 @@
+import argparse
+import json
+from pathlib import Path
+
+
+def main():
+    parser=argparse.ArgumentParser(description='FFHQ vorbereiten und inkrementell einbetten; keine impliziten Downloads.')
+    commands=parser.add_subparsers(dest='command',required=True)
+    prep=commands.add_parser('prepare')
+    prep.add_argument('--root',default='daten')
+    prep.add_argument('--output',default='.cache/ffhq')
+    prep.add_argument('--config',type=Path)
+    prep.add_argument('--limit',type=int)
+    prep.add_argument('--rebuild',action='store_true')
+    embed=commands.add_parser('embed')
+    embed.add_argument('--prepared',default='.cache/ffhq')
+    embed.add_argument('--output',default='.cache/ffhq-index')
+    embed.add_argument('--model',choices=('hf-clip','siglip2'),default='siglip2')
+    embed.add_argument('--device',default='auto')
+    embed.add_argument('--batch-size',type=int,default=4)
+    embed.add_argument('--include-review',action='store_true')
+    embed.add_argument('--allow-download',action='store_true')
+    embed.add_argument('--rebuild',action='store_true')
+    rebind=commands.add_parser('rebind',help='Colab-Index nach lokalem Entpacken an vorhandene Originale binden')
+    rebind.add_argument('--index',default='.cache/ffhq-index')
+    rebind.add_argument('--root',required=True,type=Path)
+    args=parser.parse_args()
+    try:
+        if args.command=='prepare':
+            from .prepare import prepare
+            prepare(args.root,args.output,limit=args.limit,rebuild=args.rebuild,
+                    config=json.loads(args.config.read_text(encoding='utf-8')) if args.config else None)
+        elif args.command=='rebind':
+            import hashlib
+            from .embeddings import SearchIndex
+            from .prepare import atomic_json
+            index=SearchIndex(args.index);root=args.root.expanduser().resolve()
+            for record in index.index['images']:
+                path=(root/record['relative_path']).resolve()
+                if not path.is_relative_to(root):raise ValueError('Ungültiger relativer Bildpfad.')
+                with path.open('rb') as stream:sha=hashlib.file_digest(stream,'sha256').hexdigest()
+                if sha!=record['sha256']:raise ValueError(f'Original passt nicht zum Index: {path}')
+            index.index['root']=str(root)
+            atomic_json(index.directory/'index.json',index.index)
+            print(f'{len(index.ids)} Bildzuordnungen geprüft; Index an {root} gebunden.')
+        else:
+            from .embeddings import HFEncoder,build_index
+            encoder=HFEncoder(args.model,device=args.device,allow_download=args.allow_download)
+            build_index(args.prepared,args.output,encoder,batch_size=args.batch_size,
+                        include_review=args.include_review,rebuild=args.rebuild)
+    except (ValueError,OSError) as error:
+        parser.exit(2,str(error)+'\n')
+
+
+if __name__=='__main__':main()

@@ -252,3 +252,13 @@ data/warping/ears_edits/
 /data/warping/runs/
 /data/landmarks/runs/
 /src/landmarks/models/*.task
+
+# Final prototype: private originals, model weights and generated evaluation data
+/daten/
+/weights/
+/models/
+/checkpoints/
+/evaluation/results/
+/evaluation/figures/
+*.gguf
+*.safetensors

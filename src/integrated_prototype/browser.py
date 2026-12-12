@@ -27,7 +27,7 @@ def png(image):
 
 
 class BrowserWorkbench:
-    def __init__(self, workspace='.cache/integrated_browser', *, session=None):
+    def __init__(self, workspace='.cache/integrated_browser', *, session=None, starting_faces=None):
         self.session = session if session is not None else IntegratedSession(workspace)
         self.lock = threading.RLock()
         self.pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix='integrated-ui')
@@ -36,12 +36,17 @@ class BrowserWorkbench:
         self.error = None
         self.images = {}
         self.snapshot = {}
+        from .retrieval import StartingFaces
+        self.starting_faces=starting_faces or StartingFaces()
+        self.gallery_images={}
+        self.cancel_generation=threading.Event()
         self.refresh()
 
     def refresh(self):
         session = self.session
         pending = session.pending
         images = {}
+        images.update(self.gallery_images)
         if session.history:
             original, current = session.original, session.current
             images.update(original=png(original), current=png(current),
@@ -56,27 +61,39 @@ class BrowserWorkbench:
         prepared = None if pending is None else deepcopy(pending['plan'])
         pending_id = None if pending is None else pending.setdefault('browser_review_id', uuid4().hex)
         self.images = images
+        variants=None
+        if session.variants:
+            batch=session.variants
+            variants=dict(id=batch['id'],errors=batch['errors'],diversity=batch['diversity'],candidates=[dict(id=c['id'],seed=c['seed']) for c in batch['candidates']])
+            for candidate in batch['candidates']:images['variant-'+candidate['id']]=png(candidate['image'])
         self.snapshot = dict(loaded=bool(session.history), revision=session.revision,
             cursor=session.cursor, total=len(session.history), dialogue=deepcopy(session.dialogue),
             transformations=session.transformations, pending=prepared,
             needs_review=pending is not None and (pending['mask'] is not None or pending.get('geometry_preview') is not None), pending_id=pending_id,
             geometry_review=pending is not None and pending.get('geometry_preview') is not None,
             details=deepcopy(session.last_details),
-            qwen=bool(session.engine), sdxl=session.tools.inpainter is not None)
+            qwen=bool(session.engine),text_available=True,queued=len(session.queued),variants=variants,retrieval=deepcopy(self.starting_faces.result),
+            retrieval_connected=self.starting_faces.remote is not None,
+            sdxl=session.tools.inpainter is not None)
 
     def state(self):
         with self.lock:
             return dict(deepcopy(self.snapshot), busy=self.busy, message=self.message, error=self.error)
 
     def submit(self, kind, payload):
-        if kind not in ('upload', 'text', 'apply', 'control', 'prepare', 'connect', 'disconnect', 'cancel'):
+        if kind not in ('upload', 'text', 'apply', 'control', 'prepare', 'connect', 'disconnect', 'cancel','search','select-start','select-variant'):
             raise ValueError('Unbekannter Auftrag.')
         with self.lock:
             if self.busy:
+                if kind=='cancel':
+                    self.cancel_generation.set()
+                    self.message='Abbruch angefordert. Die laufende Variante wird noch beendet.'
+                    return
                 raise ValueError('Bitte die laufende Bearbeitung abwarten.')
-            if kind in ('text', 'apply', 'control', 'prepare', 'cancel') and payload.get('revision') != self.session.revision:
+            if kind in ('text', 'apply', 'control', 'prepare', 'cancel','select-start','select-variant') and payload.get('revision') != self.session.revision:
                 raise ValueError('Der Bildstand hat sich geändert. Seite aktualisieren und erneut versuchen.')
             self.busy, self.error = True, None
+            self.cancel_generation.clear()
             self.message = 'Verbindung wird geprüft …' if kind == 'connect' else 'Dein Auftrag wird verarbeitet …'
         self.pool.submit(self.run, kind, payload)
 
@@ -87,6 +104,22 @@ class BrowserWorkbench:
             if kind == 'upload':
                 session.load(base64.b64decode(payload.get('content', ''), validate=True))
                 message = 'Bild geladen. Beschreibe eine Änderung oder nutze die direkte Auswahl.'
+            elif kind=='search':
+                result=self.starting_faces.search(payload.get('text',''),offset=payload.get('offset',0),browse=payload.get('browse') is True)
+                self.gallery_images={}
+                for item in result['results']:
+                    from src.face_retrieval.dataset import read_rgb
+                    image=read_rgb(self.starting_faces.choose(item['id'],result['ticket']))
+                    image.thumbnail((240,240));self.gallery_images['start-'+item['id']]=png(image)
+                message=result['label']
+            elif kind=='select-start':
+                path=self.starting_faces.choose(payload.get('id'),payload.get('ticket'))
+                session.load(path.read_bytes())
+                self.starting_faces.release()
+                message='Startbild gewählt. Beschreibe jetzt deine erste Änderung.'
+            elif kind=='select-variant':
+                session.select_variant(payload.get('id'),payload.get('group'))
+                message='Variante übernommen. Weitere Änderungen sind jetzt möglich.'
             elif kind == 'text':
                 text = payload.get('text')
                 if not isinstance(text, str) or not 1 <= len(text.strip()) <= 4000:
@@ -110,37 +143,62 @@ class BrowserWorkbench:
             elif kind == 'apply':
                 if session.pending is None or payload.get('pending_id') != session.pending.get('browser_review_id'):
                     raise ValueError('Die Auswahl hat sich geändert. Aktuelle Markierung erneut prüfen.')
-                session.apply(reviewed=payload.get('reviewed') is True, progress=self.progress)
-                message = 'Änderung angewendet. Du kannst direkt mit dem nächsten Wunsch fortfahren.'
+                if session.pending['plan']['tool']=='inpaint':
+                    result=session.generate_variants(count=payload.get('count',3),reviewed=payload.get('reviewed') is True,
+                        progress=self.progress,cancelled=self.cancel_generation.is_set)
+                    message='Generierung abgebrochen. Der bestätigte Bildstand bleibt erhalten.' if result.get('cancelled') else f'{result["count"]} Varianten bereit. Bitte genau eine auswählen oder alle verwerfen.'
+                else:
+                    session.apply(reviewed=payload.get('reviewed') is True, progress=self.progress)
+                    message = 'Änderung angewendet. Du kannst direkt mit dem nächsten Wunsch fortfahren.'
             elif kind == 'control':
                 session.control(payload.get('action'))
                 message = session.dialogue[-1]['content']
             elif kind == 'cancel':
                 session.pending = session.question = None
+                session.variants=None
+                session.queued=[]
                 message = 'Offenen Wunsch verworfen. Das Bild bleibt erhalten.'
             elif kind in ('connect', 'disconnect'):
                 backend = payload.get('backend')
-                if backend not in ('qwen', 'sdxl'):
+                if backend not in ('qwen', 'sdxl','retrieval'):
                     raise ValueError('Unbekannte Modellverbindung.')
                 if kind == 'disconnect':
                     if backend == 'qwen': session.engine = None
-                    else: session.tools.inpainter = None
+                    elif backend=='sdxl': session.tools.inpainter = None
+                    else:self.starting_faces.remote=None
                     message = 'Verbindung getrennt.'
                 elif backend == 'qwen':
                     from src.face_actions.remote import RemoteActions
                     session.engine = RemoteActions(payload.get('url'), payload.get('token')).connect()
                     message = 'Textmodell verbunden. Du kannst jetzt Änderungswünsche schreiben.'
+                elif backend=='retrieval':
+                    self.starting_faces.connect(payload.get('url'),payload.get('token'))
+                    message='Suchmodell verbunden. Personenbeschreibung eingeben und Startbilder suchen.'
                 else:
                     from src.appearance.remote_inpainting import RemoteInpainter
                     session.tools.inpainter = RemoteInpainter(payload.get('url'), payload.get('token')).connect()
                     message = 'Bildmodell verbunden. Inpainting ist bereit.'
+            if kind in ('text','apply','select-variant') and session.variants is None:
+                while session.queued and session.pending is None:
+                    session.prepare_next()
+                    if session.pending['mask'] is not None or session.pending.get('geometry_preview') is not None:
+                        message='Nächste Änderung vorbereitet. Bitte den markierten Bereich prüfen.'
+                        break
+                    session.apply(progress=self.progress)
             with self.lock:
                 self.refresh()
                 self.message = message
         except Exception as error:
             with self.lock:
+                session.last_details=dict(session.last_details,execution_error=dict(type=type(error).__name__,message=str(error)))
                 self.refresh()
-                self.error = str(error)
+                technical=str(error)
+                if isinstance(error,MemoryError) or 'out of memory' in technical.lower():
+                    self.error='Der Arbeitsspeicher reicht nicht aus. Andere Anwendungen schließen oder Colab verwenden. Der bestätigte Bildstand bleibt erhalten.'
+                elif isinstance(error,ValueError) and '\n' not in technical and len(technical)<500:
+                    self.error=technical
+                else:
+                    self.error='Die Bearbeitung ist fehlgeschlagen. Der bestätigte Bildstand bleibt erhalten. Details stehen in der Entwickleransicht.'
                 self.message = 'Der Auftrag konnte nicht abgeschlossen werden.'
         finally:
             with self.lock:
@@ -196,9 +254,10 @@ def create_server(workbench, port=8766):
                     from src.face_actions.contract import PALETTES, STYLES
                     from src.llm_edit.catalog import CATALOG, TITLES
                     from src.landmarks.mapping import FEATURES
-                    return self.send(200, dict(regions={key: TITLES[key] for key in (*FEATURES, 'ears')},
+                    return self.send(200, dict(regions={key: TITLES[key] for key in (*FEATURES, 'ears','face')},
                         controls=[dict(region=region, operation=operation, label=spec.label)
-                                  for (region, operation), spec in CATALOG.items() if region in (*FEATURES, 'ears')],
+                                  for (region, operation), spec in CATALOG.items() if region in (*FEATURES, 'ears') or
+                                  region=='face' and operation in ('jaw_width','cheek_width','chin_width','chin_length','forehead_width')],
                         palettes=PALETTES, styles=STYLES))
                 if path.startswith('/images/'):
                     name = path.removeprefix('/images/').removesuffix('.png')
@@ -216,6 +275,9 @@ def create_server(workbench, port=8766):
                     return self.send(200, json.dumps(dict(dialogue=state['dialogue'],
                         transformations=state['transformations']), ensure_ascii=False, indent=2).encode(),
                         'application/json', 'bearbeitungsverlauf.json')
+                if path == '/export.zip':
+                    with workbench.lock:data=workbench.session.export_bundle()
+                    return self.send(200,data,'application/zip','gesichter-sitzung.zip')
                 self.send(404, dict(error='Nicht gefunden.'))
             except (ValueError, OSError) as error:
                 self.send(400, dict(error=str(error)))
@@ -243,8 +305,16 @@ def main():
     parser.add_argument('--port', type=int, default=8766)
     parser.add_argument('--no-browser', action='store_true')
     parser.add_argument('--workspace', default='.cache/integrated_browser')
+    parser.add_argument('--prepared',default='.cache/ffhq')
+    parser.add_argument('--index',default='.cache/ffhq-index')
+    parser.add_argument('--local-qwen',action='store_true',help='Optional lokales Qwen-GGUF statt regelbasierter deutscher Steuerung')
     args = parser.parse_args()
-    workbench = BrowserWorkbench(args.workspace)
+    from .retrieval import StartingFaces
+    workbench = BrowserWorkbench(args.workspace,starting_faces=StartingFaces(args.prepared,args.index))
+    if args.local_qwen:
+        from .language import LocalQwenActions
+        workbench.session.engine=LocalQwenActions()
+        workbench.refresh()
     server = create_server(workbench, args.port)
     url = f'http://localhost:{server.server_port}'
     print('Gesichter ist bereit:', url, flush=True)

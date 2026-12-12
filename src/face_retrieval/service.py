@@ -9,6 +9,7 @@ from pathlib import Path
 import secrets
 import threading
 from uuid import uuid4
+from functools import partial
 
 from .dataset import signature, read_rgb, resolve_image
 from .engine import RetrievalEngine
@@ -18,9 +19,10 @@ PROTOCOL = 'face-retrieval-v1'
 
 
 class Worker:
-    def __init__(self, workspace, *, engine=None):
+    def __init__(self, workspace, *, engine=None,allow_download=False):
         self.root = Path(workspace); self.root.mkdir(parents=True, exist_ok=True)
-        self.engine = engine if engine is not None else RetrievalEngine(self.root)
+        from .models import load_encoder
+        self.engine = engine if engine is not None else RetrievalEngine(self.root,factory=partial(load_encoder,allow_download=allow_download))
         self.pool = ThreadPoolExecutor(max_workers=1)
         self.lock = threading.RLock()
         self.job = dict(status='idle', message='Bereit')

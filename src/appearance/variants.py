@@ -7,9 +7,10 @@ from zipfile import ZipFile,ZIP_DEFLATED
 from .packages import load_request
 
 
-def seeds_for(seed):
+def seeds_for(seed, count=3):
     if type(seed) is not int or not 0<=seed<=2**32-1:raise ValueError('Ungültiger Start-Seed.')
-    return [seed,(seed+1)%2**32,(seed+2)%2**32]
+    if type(count) is not int or count not in (3,5):raise ValueError('Drei oder fünf Varianten wählen.')
+    return [(seed+i)%2**32 for i in range(count)]
 
 
 def write_batch(path,requests):

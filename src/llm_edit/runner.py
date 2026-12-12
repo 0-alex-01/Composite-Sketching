@@ -41,7 +41,7 @@ def load_annotations(image, paths):
     return annotations
 
 
-def execute(decision, image_path, annotations, *, output=None, text=None, model=None):
+def execute(decision, image_path, annotations, *, output=None, text=None, model=None, capture_map=False):
     decision = validate_decision(decision)
     if decision['status'] != 'edit':
         return {'status': decision['status'], 'message': MESSAGES[decision['reason']], 'decision': decision}
@@ -60,10 +60,12 @@ def execute(decision, image_path, annotations, *, output=None, text=None, model=
     if not set(names) <= set(regions):
         raise ValueError('Die gewünschten Bildseiten sind nicht vollständig annotiert.')
     edits = {name: parameters(instruction, regions[name]) for name in names}
+    fields = []
+    callback = (lambda roi,sx,sy: fields.append((roi,sx,sy))) if capture_map else None
     if feature == 'eyes':
-        result, mask, metrics = warp_eyes(image, regions, edits)
+        result, mask, metrics = warp_eyes(image, regions, edits,field_callback=callback)
     else:
-        result, mask, metrics = warp_regions(image, regions, edits, spec_for(feature))
+        result, mask, metrics = warp_regions(image, regions, edits, spec_for(feature),fit_grid_step=4,field_callback=callback)
     if metrics['changed_pixels'] <= 0 or metrics['motion_scale'] <= 0:
         raise ValueError('Keine wirksame Änderung möglich; es wird kein Ergebnis gespeichert.')
     folder = run_path(output, 'llm-'+feature, Path(image_path))
@@ -87,5 +89,12 @@ def execute(decision, image_path, annotations, *, output=None, text=None, model=
               'resolved_parameters': {n: p.to_dict() for n, p in edits.items()},
               'message': message, 'reference_semantics': 'input_image_neutral_parameters'}
     (folder/'instruction.json').write_text(json.dumps(record, ensure_ascii=False, indent=2, allow_nan=False), encoding='utf-8')
-    return {'status': 'edited', 'message': message, 'result': str((folder/'result.png').resolve()),
-            'folder': str(folder.resolve()), 'decision': decision}
+    outcome = {'status': 'edited', 'message': message, 'result': str((folder/'result.png').resolve()),
+            'folder': str(folder.resolve()), 'decision': decision, 'metrics':metrics}
+    if fields:
+        import numpy as np
+        roi,sx,sy=fields[0]
+        path=folder/'inverse-map.npz'
+        np.savez_compressed(path,roi=np.asarray(roi),sx=sx,sy=sy)
+        outcome['inverse_map']=str(path.resolve())
+    return outcome

@@ -12,7 +12,7 @@ from ..common.geometry import polygon_distance
 from ..common.limiting import fit_strengths, support_radii, stationary_ring
 
 
-def warp_eyes(image, eyes, edits, *, target_contours=None, auto_limit=True):
+def warp_eyes(image, eyes, edits, *, target_contours=None, auto_limit=True, field_callback=None):
     """Each edit is absolute relative to the original; all eyes sampled once.
 
     Iris protection applies to the visible iris core shared by source and target
@@ -200,6 +200,8 @@ def warp_eyes(image, eyes, edits, *, target_contours=None, auto_limit=True):
                                          distortion_indices=(6, 7, 8))
     strength = min(scales.values())
     _, displacement, sx, sy, core, effective, determinant, low, high = data
+    if field_callback is not None:
+        field_callback((left,top,right,bottom),sx.copy(),sy.copy())
     active = np.linalg.norm(displacement, axis=2) > 1e-7
     result = pixels.copy()
     if active.any():

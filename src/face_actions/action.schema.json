@@ -485,6 +485,7 @@
                 "right_lift",
                 "shift_x",
                 "shift_y",
+                "thickness",
                 "tilt_deg",
                 "upper_center_fullness",
                 "upper_thickness",

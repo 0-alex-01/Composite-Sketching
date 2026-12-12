@@ -1,5 +1,19 @@
 # Composite-Sketching
 
+## Finalisierter lokaler Prototyp
+
+[Schnellstart und späterer FFHQ-Import](QUICKSTART.md) · [Abschlussbericht mit echten Prüfgrenzen](FINAL_REPORT.md) · [Poster-Ergebnisse](evaluation/reports/POSTER_RESULTS.md)
+
+Das gemeinsame Studio verbindet jetzt Startbildauswahl, deutsche Grundsteuerung,
+komponiertes Warping, Verlauf und Export. Drei oder fünf generative Kandidaten
+werden erst nach Auswahl übernommen. Semantische Such- und generative Modelle
+können über vorbereitete Colab-Dienste angebunden werden; ihre echte GPU-Abnahme
+steht noch aus. Der vorhandene Bestand liegt unter `../data/05000/`.
+
+```powershell
+.venv/Scripts/python.exe -m src.integrated_prototype
+```
+
 ## Integriertes Gesichter Studio (localhost)
 
 **`start_studio.cmd` doppelklicken** oder im Projektordner starten:

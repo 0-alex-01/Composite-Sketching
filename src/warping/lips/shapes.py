@@ -21,8 +21,8 @@ def target_shape(region, p, name):
     upper = np.arange(1, 6); lower = np.arange(7, 10)
     side_fullness = 1+(p.left_fullness-1)*np.clip(1-2*t, 0, 1)+(p.right_fullness-1)*np.clip(2*t-1, 0, 1)
     central = np.sin(np.pi*t)**2
-    upper_scale = p.upper_thickness*side_fullness*(1+(p.upper_center_fullness-1)*central)
-    lower_scale = p.lower_thickness*side_fullness*(1+(p.lower_center_fullness-1)*central)
+    upper_scale = p.thickness*p.upper_thickness*side_fullness*(1+(p.upper_center_fullness-1)*central)
+    lower_scale = p.thickness*p.lower_thickness*side_fullness*(1+(p.lower_center_fullness-1)*central)
     target[upper, 1] = upper_base[upper]+(source[upper, 1]-upper_base[upper])*upper_scale[upper]
     target[lower, 1] = lower_base[lower]+(source[lower, 1]-lower_base[lower])*lower_scale[lower]
     gap_delta = gap*(p.opening-1)/2

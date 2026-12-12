@@ -243,7 +243,7 @@ requires-dist = [
     { name = "scipy", specifier = ">=1.11" },
     { name = "sentencepiece" },
     { name = "torch", specifier = ">=2.14.1" },
-    { name = "transformers", specifier = ">=4.44,<5" },
+    { name = "transformers", specifier = ">=4.51,<5" },
     { name = "ultralytics", marker = "extra == 'beard-segmentation'", specifier = "==8.3.235" },
 ]
 provides-extras = ["local-llm", "beard-segmentation"]

@@ -3,6 +3,8 @@ from copy import deepcopy
 from io import BytesIO
 import json
 from pathlib import Path
+import time
+import secrets
 from uuid import uuid4
 
 import numpy as np
@@ -18,9 +20,18 @@ class ExistingTools:
     """Lazy adapters; no model is initialized by constructing a session."""
 
     def __init__(self, *, masks=None, detect=None, inpainter=None):
-        self.masks = masks if masks is not None else MaskProvider()
         self.detect = detect if detect is not None else detect_landmarks
+        self._landmark_cache={}
+        self.masks = masks if masks is not None else MaskProvider(landmark_detector=self.landmarks)
         self.inpainter = inpainter
+
+    def landmarks(self,image):
+        key=digest(image)
+        if key not in self._landmark_cache:
+            value=self.detect(image)
+            if len(self._landmark_cache)>=4:self._landmark_cache.pop(next(iter(self._landmark_cache)))
+            self._landmark_cache[key]=deepcopy(value)
+        return deepcopy(self._landmark_cache[key])
 
     def mask(self, image, plan):
         options = dict(plan['mask'])
@@ -33,7 +44,7 @@ class ExistingTools:
         from PIL import ImageDraw
         from src.warping.ears.detection import ear_regions
         from src.warping.common.editor import fingerprint
-        points = np.asarray(self.detect(image)['pixel_xy'])
+        points = np.asarray(self.landmarks(image)['pixel_xy'])
         segmenter = self.masks.get_segmenter()
         labels = segmenter.segment(image, require_single=True, face_landmarks=points)
         regions, metadata = ear_regions(labels, segmenter.parser.label_names, image.size, float(points[1, 0]))
@@ -71,8 +82,22 @@ class ExistingTools:
         image.save(source)
         paths = list(recipes)
         if not paths:
-            detection = self.detect(image)
-            annotations, failures = build_annotations(detection['pixel_xy'], image.size, (feature,))
+            detection = self.landmarks(image)
+            if feature == 'face':
+                from src.experimental_lab.geometry import face_regions,protection
+                kwargs={}
+                if plan['decision']['action']['operation']=='forehead_width':
+                    segmenter=self.masks.get_segmenter()
+                    kwargs=dict(labels=segmenter.segment(image,require_single=True,face_landmarks=detection['pixel_xy']),
+                                names=segmenter.parser.label_names,require_hairline=True)
+                regions,_=face_regions(detection['pixel_xy'],image.size,**kwargs)
+                for region in regions.values():
+                    region['protected_polygons']=protection(detection['pixel_xy'])
+                    points=np.asarray(detection['pixel_xy'])
+                    region['protection_fade_px']=max(8.,float(np.linalg.norm(points[234]-points[454]))*.08)
+                annotations,failures={'face':regions},{}
+            else:
+                annotations, failures = build_annotations(detection['pixel_xy'], image.size, (feature,))
             if feature not in annotations:
                 raise ValueError(f'Keine gültigen Landmarken für {feature}: {failures}')
             recipe = dict(schema_version=1, feature=feature, image_size=list(image.size),
@@ -81,7 +106,7 @@ class ExistingTools:
             path = folder / 'annotation.json'
             path.write_text(json.dumps(recipe), encoding='utf-8')
             paths = [path]
-        outcome = execute(plan['warping_decision'], source, paths, output=folder / 'warp')
+        outcome = execute(plan['warping_decision'], source, paths, output=folder / 'warp',capture_map=True)
         with Image.open(outcome['result']) as opened:
             return opened.convert('RGB').copy(), outcome
 
@@ -126,6 +151,8 @@ class IntegratedSession:
         self.pending = None
         self.question = None
         self.last_details = {}
+        self.variants = None
+        self.queued = []
 
     @property
     def current(self):
@@ -150,23 +177,53 @@ class IntegratedSession:
         self.pending = self.question = None
         self.dialogue = []
         self.last_details = {}
+        self.variants = None
+        self.queued = []
 
     def interpret(self, text):
         if not isinstance(text, str) or not text.strip():
             raise ValueError('Bitte einen Änderungswunsch eingeben.')
-        if self.engine is None:
-            raise ValueError('Qwen ist nicht verbunden. Verbindungen öffnen.')
+        from .language import GermanInterpreter,control
+        command=control(text)
+        if command:
+            self.dialogue.append(dict(role='user',content=text))
+            self.control(command)
+            return dict(executable=False,decision=None)
         self.pending = None
+        self.queued = []
         self.dialogue.append(dict(role='user', content=text))
         request = text if self.question is None else (
             f'Ursprünglicher Wunsch: {self.question[0]}\n'
             f'Rückfrage: {self.question[1]}\nAntwort: {text}')
-        decision, details = self.engine.interpret(request)
+        if self.engine is None:
+            last=self.history[self.cursor].get('decision') if self.history else None
+            import re
+            # Validate every clause before executing any of them. Each accepted
+            # clause remains one history step and receives fresh current masks.
+            local=GermanInterpreter()
+            request=text if self.question is None else self.question[0]+' '+text
+            clauses=re.split(r'\s+(?:und|sowie)\s+|;\s*',request,flags=re.IGNORECASE)
+            parsed=[local.interpret(clause,last['action'] if last else None) for clause in clauses]
+            if len(parsed)>1:
+                if all(item[0]['status']=='edit' for item in parsed):
+                    decision,details=parsed[0]
+                    self.queued=[item[0] for item in parsed[1:]]
+                    details=dict(details,validated_clauses=len(parsed))
+                else:
+                    from .language import clarification
+                    decision=clarification('Bitte die Änderungen einzeln und mit einer eindeutigen Richtung nennen.','multiple_changes')
+                    details=dict(interpreter='german-controls-v1',validated_clauses=0)
+            else:decision,details=local.interpret(request,last['action'] if last else None)
+        else:
+            last=self.history[self.cursor].get('decision') if self.history else None
+            context=('Letzter bestätigter Auftrag (nur Kontext, nicht erneut ausführen): '
+                     +json.dumps(last['action'],ensure_ascii=False)+'\nNeuer Wunsch: ') if last else ''
+            decision, details = self.engine.interpret(context+request)
         plan = plan_for(decision)
         self.last_details = deepcopy(details)
         if plan['executable']:
             self.question = None
-            return self.prepare(decision)
+            return self.prepare(decision,keep_queue=True)
         question = decision.get('question')
         self.question = (request, question) if decision['status'] == 'clarify' else None
         message = question or ('Keine Bildänderung angefordert.' if decision['status'] == 'noop'
@@ -174,12 +231,21 @@ class IntegratedSession:
         self.dialogue.append(dict(role='assistant', content=message))
         return plan
 
-    def prepare(self, decision, *, mask=None, recipes=()):
+    def prepare(self, decision, *, mask=None, recipes=(),keep_queue=False):
+        if not keep_queue:self.queued=[]
         self.pending = None
+        self.variants = None
         plan = plan_for(decision)
         if not plan['executable']:
             raise ValueError('Dieser Auftrag enthält keine ausführbare Änderung.')
         image = self.current
+        if plan['tool']=='warp' and not recipes:
+            from src.landmarks.mapping import FEATURES
+            action=plan['decision']['action']
+            if action['region'] not in (*FEATURES,'ears','face'):
+                raise ValueError('Für diesen Bereich fehlen automatische Konturen. Bitte die vorhandenen manuellen Editoren verwenden.')
+            if action['region']=='face' and action['operation'] not in ('jaw_width','cheek_width','chin_width','chin_length','forehead_width'):
+                raise ValueError('Automatisch verfügbar sind Kiefer-, Wangen-, Kinn- und Stirnbreite sowie Kinnlänge.')
         preview = None
         if plan['tool'] == 'warp' and plan['decision']['action']['region'] == 'ears' and not recipes:
             recipes, preview = self.tools.prepare_ears(image, plan, self.workspace / 'proposals' / uuid4().hex)
@@ -190,11 +256,17 @@ class IntegratedSession:
                             mask=mask, recipes=tuple(recipes), geometry_preview=preview)
         return plan
 
+    def prepare_next(self):
+        if not self.queued:return None
+        return self.prepare(self.queued.pop(0),keep_queue=True)
+
     def prepare_inpainting(self, *, region, operation, prompt, mask, parameters=None,
                            negative_prompt='different person, distorted face, artifacts'):
         """Existing manual presets share the same state, without extending Qwen's contract."""
         from src.appearance.packages import request_for
         self.pending = None
+        self.variants=None
+        self.queued=[]
         image = self.current
         mask = validate_mask(mask, image.size).copy()
         request = request_for(image, mask, region, operation, prompt, parameters, negative_prompt)
@@ -219,6 +291,7 @@ class IntegratedSession:
             raise ValueError('Zuerst die angezeigte Maske prüfen und bestätigen.')
         folder = self.workspace / 'runs' / uuid4().hex
         folder.mkdir(parents=True)
+        started = time.perf_counter()
         progress('Bildänderung wird ausgeführt …')
         if plan['tool'] == 'warp':
             result, details = self.tools.warp(image, plan, folder, pending['recipes'])
@@ -227,6 +300,19 @@ class IntegratedSession:
             details = dict(message='Farbänderung angewendet.', parameters=plan['job']['parameters'])
         else:
             result, details = self.tools.inpaint(image, mask, plan, folder, progress)
+        geometry = None
+        if plan['tool']=='warp' and details.get('inverse_map'):
+            from .geometry import compose
+            previous=self.history[self.cursor].get('geometry')
+            reference=previous['reference'] if previous else image
+            with np.load(details['inverse_map'],allow_pickle=False) as data:
+                result,field=compose(reference,previous['field'] if previous else None,data['roi'],data['sx'],data['sy'],image)
+            geometry=dict(reference=reference,field=field)
+            details=dict(details,resampling='composed_backward_maps_one_texture_sample')
+        return self._commit(result,details,plan,mask,folder,time.perf_counter()-started,geometry)
+
+    def _commit(self,result,details,plan,mask,folder,seconds,geometry=None):
+        image=self.current
         if not isinstance(result, Image.Image) or result.mode != 'RGB' or result.size != image.size:
             raise ValueError('Das Werkzeug lieferte ein ungültiges Bild.')
         changed = np.any(np.asarray(image) != np.asarray(result), axis=2)
@@ -234,19 +320,75 @@ class IntegratedSession:
             raise ValueError('Das Werkzeug hat Pixel außerhalb der Maske verändert.')
         if not changed.any():
             raise ValueError('Keine Pixeländerung; es wird kein erfolgreicher Schritt gespeichert.')
-        record = dict(decision=plan['decision'], details=details, changed_pixels=int(changed.sum()),
+        record = dict(id=uuid4().hex,decision=plan['decision'], details=details, changed_pixels=int(changed.sum()),
+                      seconds=seconds,method=plan['tool'],
+                      user_instruction=next((x['content'] for x in reversed(self.dialogue) if x['role']=='user'),None),
+                      requested_intensity=plan['decision'].get('action',{}).get('intensity'),input_revision=self.revision,
                       input_sha256=digest(image), output_sha256=digest(result))
+        if mask is not None:
+            record['mask']=dict(sha256=digest(mask),size=list(mask.size),nonzero_pixels=int((np.asarray(mask)>0).sum()))
+        record['artifact_folder']=str(folder.resolve())
         result.save(folder / 'result.png')
         if mask is not None:
             mask.save(folder / 'mask.png')
         (folder / 'step.json').write_text(json.dumps(record, ensure_ascii=False, indent=2), encoding='utf-8')
         # Commit only after all execution and validation has succeeded.
-        self.history = self.history[:self.cursor + 1] + [dict(image=result.copy(), **record)]
+        self.history = self.history[:self.cursor + 1] + [dict(image=result.copy(), geometry=geometry, **record)]
         self.cursor += 1
         self.revision += 1
         self.pending = self.question = None
+        self.variants=None
         self.dialogue.append(dict(role='assistant', content=details.get('message', 'Änderung angewendet.')))
         return record
+
+    def generate_variants(self, *, count=3, reviewed=False, progress=lambda message:None, cancelled=lambda:False):
+        from src.appearance.variants import seeds_for
+        pending=self.pending
+        if pending is None or pending['plan']['tool']!='inpaint':raise ValueError('Zuerst einen generativen Auftrag vorbereiten.')
+        if not reviewed:raise ValueError('Zuerst die Maske prüfen und bestätigen.')
+        if pending['revision']!=self.revision or pending['image_sha256']!=digest(self.current):raise ValueError('Veralteter Bildstand.')
+        seeds=seeds_for(secrets.randbelow(2**32),count)
+        base=self.current; candidates=[];errors=[]
+        group=uuid4().hex
+        for index,seed in enumerate(seeds):
+            if cancelled():break
+            plan=deepcopy(pending['plan']);plan['job']['parameters']['seed']=seed
+            folder=self.workspace/'variants'/group/str(seed);folder.mkdir(parents=True)
+            started=time.perf_counter()
+            try:
+                progress(f'Variante {index+1}/{count} wird erzeugt …')
+                result,details=self.tools.inpaint(base.copy(),pending['mask'].copy(),plan,folder,progress)
+                if result.mode!='RGB' or result.size!=base.size:raise ValueError('Ungültige Bildvariante.')
+                changed=np.any(np.asarray(result)!=np.asarray(base),axis=2)
+                if np.any(changed & (np.asarray(pending['mask'])==0)):raise ValueError('Variante überschreitet die Maske.')
+                if not changed.any():raise ValueError('Variante enthält keine Änderung.')
+                candidates.append(dict(id=uuid4().hex,image=result.copy(),details=details,plan=plan,
+                                       folder=folder,seconds=time.perf_counter()-started,seed=seed))
+            except Exception as error:errors.append(dict(seed=seed,error=str(error)))
+        if cancelled():
+            self.variants=None
+            return dict(cancelled=True,count=0,errors=errors)
+        if not candidates:raise ValueError('Keine Variante erzeugt: '+'; '.join(e['error'] for e in errors))
+        diversity=[]
+        region=np.asarray(pending['mask'])>0
+        for i,a in enumerate(candidates):
+            for b in candidates[i+1:]:
+                diff=abs(np.asarray(a['image']).astype(float)-np.asarray(b['image']).astype(float))
+                diversity.append(dict(a=a['seed'],b=b['seed'],masked_mae=float(diff[region].mean()),identical=not diff.any()))
+        self.variants=dict(id=group,revision=self.revision,image_sha256=digest(base),mask=pending['mask'].copy(),
+                           candidates=candidates,errors=errors,seeds=seeds,diversity=diversity)
+        return dict(count=len(candidates),errors=errors,seeds=seeds)
+
+    def select_variant(self,ident,group):
+        batch=self.variants
+        if batch is None or batch['id']!=group or batch['revision']!=self.revision or batch['image_sha256']!=digest(self.current):
+            raise ValueError('Varianten gehören nicht mehr zum aktuellen Bildstand.')
+        candidate=next((c for c in batch['candidates'] if c['id']==ident),None)
+        if candidate is None:raise ValueError('Unbekannte Variante.')
+        details=dict(candidate['details'],seed=candidate['seed'],candidate_seeds=batch['seeds'],
+                     candidate_diversity=batch['diversity'],
+                     message='Ausgewählte Variante übernommen.')
+        return self._commit(candidate['image'],details,candidate['plan'],batch['mask'],candidate['folder'],candidate['seconds'])
 
     def control(self, action):
         if not self.history:
@@ -257,6 +399,8 @@ class IntegratedSession:
         self.cursor = target
         self.revision += 1
         self.pending = self.question = None
+        self.variants=None
+        self.queued=[]
         self.dialogue.append(dict(role='assistant', content={'undo': 'Letzten Schritt zurückgenommen.',
                              'redo': 'Schritt wiederhergestellt.', 'reset': 'Original wiederhergestellt.'}[action]))
 
@@ -267,3 +411,21 @@ class IntegratedSession:
         path.with_suffix('.json').write_text(json.dumps(dict(transformations=self.transformations,
             dialogue=self.dialogue), ensure_ascii=False, indent=2), encoding='utf-8')
         return path
+
+    def export_bundle(self):
+        from zipfile import ZipFile,ZIP_DEFLATED
+        if not self.history:raise ValueError('Zuerst ein Bild laden.')
+        stream=BytesIO()
+        history=list(self.history[:self.cursor+1])
+        dialogue=deepcopy(self.dialogue)
+        with ZipFile(stream,'w',ZIP_DEFLATED) as archive:
+            for index,item in enumerate(history):
+                data=BytesIO();item['image'].save(data,format='PNG');archive.writestr(f'{index:03d}.png',data.getvalue())
+                folder=item.get('artifact_folder')
+                if folder and (Path(folder)/'mask.png').is_file():archive.write(Path(folder)/'mask.png',f'masks/{index:03d}.png')
+                field=item.get('details',{}).get('inverse_map')
+                if field and Path(field).is_file():archive.write(field,f'geometry/{index:03d}.npz')
+            archive.writestr('history.json',json.dumps(dict(schema_version=1,dialogue=dialogue,
+                steps=[{k:v for k,v in item.items() if k not in ('image','geometry')} for item in history]),
+                ensure_ascii=False,indent=2))
+        return stream.getvalue()

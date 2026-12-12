@@ -38,7 +38,8 @@ TOOLS:
 warp: geometric form change, region+operation from the controls below,
 direction=increase/decrease. Positive shift_y is DOWN, so 'Auge höher' means
 decrease. Positive *_lift means UP. Whole eye size is size, eyelid aperture is
-opening. Lip thickness is upper_thickness/lower_thickness, not mouth width.
+opening. Lip thickness is upper_thickness/lower_thickness for individual lips,
+or lips.thickness for BOTH lips together, not mouth width.
 Ambiguous lip 'schmaler' needs horizontal width vs vertical thickness clarified.
 For a whole nose narrower/wider use nose.width. Use nose.bridge_width ONLY
 when the bridge/Nasenrücken is explicitly targeted. Do not select a narrower

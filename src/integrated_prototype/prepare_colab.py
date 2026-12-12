@@ -13,7 +13,8 @@ ROOT = Path(__file__).resolve().parents[2]
 def bundle():
     files = {'src/__init__.py': b''}
     for package in ('integrated_prototype', 'appearance', 'landmarks', 'segmentation',
-                    'face_actions', 'llm_edit', 'warping'):
+                    'face_actions', 'llm_edit', 'warping', 'experimental_lab', 'data_pipeline', 'face_retrieval',
+                    'inpainting','kontext','maskgan'):
         for path in (ROOT / 'src' / package).rglob('*'):
             relative = path.relative_to(ROOT)
             if any(part in ('.venv', '__pycache__', 'models', '.cache') for part in relative.parts):

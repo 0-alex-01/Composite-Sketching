@@ -2,11 +2,14 @@
 import json
 from pathlib import Path
 
-from .catalog import CATALOG, FEATURES, TITLES
+from .catalog import CATALOG as CURRENT_CATALOG, FEATURES, TITLES
 from .interpreter import enum, object_schema, validate_decision
 from .local_model import STRONG_MODEL, load_model
 
 PROMPT_VERSION = 'semantic-v1'
+# This benchmark is frozen against the checked-in historical raw answers.
+# New studio controls belong to face-actions-v1.2, not to semantic-v1.
+CATALOG={key:value for key,value in CURRENT_CATALOG.items() if key != ('lips','thickness')}
 NO_EDIT = ('clarify.multiple_changes', 'clarify.ambiguous', 'clarify.ambiguous_side',
            'clarify.unsupported', 'clarify.metaphor', 'noop.no_change')
 ACTIONS = [f'{region}.{operation}.{direction}' for region,operation in CATALOG

@@ -1,0 +1,7 @@
+{
+  "selection": "Vorläufige technische Testauswahl; Bildpfade frei austauschbar.",
+  "images": ["../data/05000/05026.png", "../data/05000/05000.png", "../data/05000/05002.png"],
+  "output": "evaluation/results/local",
+  "reference_cases": [],
+  "seeds": [42, 43, 44, 45, 46]
+}
