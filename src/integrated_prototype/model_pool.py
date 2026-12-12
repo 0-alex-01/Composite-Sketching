@@ -1,4 +1,4 @@
-"""One large model resident at a time; requests hold a lease through inference."""
+"""Serialized model leases with optional persistent residency for preloaded models."""
 from contextlib import contextmanager
 import gc
 import sys
@@ -28,16 +28,22 @@ def dispose(model):
 
 
 class ModelPool:
-    def __init__(self):
+    def __init__(self, *, retain=False):
         self.lock = threading.RLock()
         self.name = None
         self.model = None
         self.events = []
+        self.retain = retain
+        self.resident = {}
+
+    def is_loaded(self,name):
+        return name in self.resident or self.name==name
 
     def _release(self):
         if self.model is not None:
             name, model = self.name, self.model
             self.name = self.model = None
+            self.resident.pop(name,None)
             dispose(model)
             del model
             reclaim()
@@ -47,19 +53,33 @@ class ModelPool:
     def lease(self, name, factory):
         with self.lock:
             if self.name != name:
-                self._release()
+                if self.retain and self.model is not None:
+                    self.resident[self.name]=self.model
+                    self.name=self.model=None
+                else:self._release()
                 try:
-                    model = factory()
+                    reused=name in self.resident
+                    model = self.resident[name] if reused else factory()
                 except Exception:
                     reclaim()
                     raise
                 self.name, self.model = name, model
-                self.events.append(dict(event='loaded', model=name, time=time.time()))
+                self.events.append(dict(event='reused' if reused else 'loaded', model=name, time=time.time()))
             yield self.model
 
     def close(self):
         with self.lock:
             self._release()
+            for name in list(self.resident):
+                self.name,self.model=name,self.resident.pop(name)
+                self._release()
+
+    def release(self,name):
+        with self.lock:
+            if self.name==name:self._release()
+            elif name in self.resident:
+                model=self.resident.pop(name);dispose(model);del model;reclaim()
+                self.events.append(dict(event='released',model=name,time=time.time()))
 
 
 class ManagedActions:
@@ -73,14 +93,19 @@ class ManagedActions:
         from src.llm_edit.colab_runtime import MODEL_PROFILES
         profile=MODEL_PROFILES[self.payload['model_profile']]
         return dict(model=profile['model'], model_revision=profile['revision'],
-                    residency='exclusive-lazy', loaded=self.pool.name == 'qwen:'+self.payload['model_profile'],
+                    residency='resident' if self.pool.retain else 'exclusive-lazy', loaded=self.pool.is_loaded('qwen:'+self.payload['model_profile']),
                     prompt_version=self.payload['prompt_version'])
 
     def interpret(self, text):
         from src.face_actions.runtime import load_engine
         with self.pool.lease('qwen:'+self.payload['model_profile'], lambda: load_engine(self.payload)) as engine:
             decision, details = engine.interpret(text)
-            return decision, dict(details, model_residency='exclusive-lazy')
+            return decision, dict(details, model_residency='resident' if self.pool.retain else 'exclusive-lazy')
+
+    def preload(self):
+        from src.face_actions.runtime import load_engine
+        with self.pool.lease('qwen:'+self.payload['model_profile'],lambda:load_engine(self.payload)):
+            pass
 
 
 class ManagedInpainter:
@@ -90,14 +115,21 @@ class ManagedInpainter:
 
     @property
     def pipeline(self):
-        return getattr(self.pool.model, 'pipeline', None) if self.pool.name == 'sdxl' else None
+        model=self.pool.model if self.pool.name=='sdxl' else self.pool.resident.get('sdxl')
+        return getattr(model,'pipeline',None)
+
+    def create(self):
+        from src.appearance.inpainting import SdxlInpainter
+        return SdxlInpainter(local_files_only=not self.allow_download,cpu_offload=not self.pool.retain)
+
+    def preload(self):
+        with self.pool.lease('sdxl',self.create) as engine:engine.load()
 
     def run(self, source, output, *, progress=None):
         from src.appearance.inpainting import SdxlInpainter
         if progress:
-            progress('Sprachmodell bei Bedarf freigeben; Bildmodell vorbereiten …')
-        with self.pool.lease('sdxl', lambda: SdxlInpainter(
-                local_files_only=not self.allow_download)) as engine:
+            progress('Vorgeladenes Bildmodell verwenden …' if self.pool.retain else 'Sprachmodell bei Bedarf freigeben; Bildmodell vorbereiten …')
+        with self.pool.lease('sdxl', self.create) as engine:
             return engine.run(source, output, progress=progress)
 
 
@@ -127,6 +159,29 @@ def managed_starting_faces(pool, prepared, index):
             super().release()
             with pool.lock:
                 if pool.name and pool.name.startswith('retrieval:'):
-                    pool.close()
+                    pool.release(pool.name)
 
     return ManagedStartingFaces(prepared, index)
+
+
+def preload_models(pool,actions,inpainter,*,progress=print):
+    """Keep both models loaded, or fail explicitly before showing the studio."""
+    if not pool.retain:raise ValueError('Vorladen beider Modelle benötigt ModelPool(retain=True).')
+    import torch
+    from .resources import require_ram
+    from src.llm_edit.colab_runtime import MODEL_PROFILES
+    if not torch.cuda.is_available():raise ValueError('Vorladen benötigt eine CUDA-GPU.')
+    free,total=torch.cuda.mem_get_info()
+    qwen=MODEL_PROFILES[actions.payload['model_profile']]['min_free_gib'] if actions else 0
+    required=(qwen+8+1.5)*1024**3
+    if free<required:
+        raise ValueError(f'Beide Modelle dauerhaft laden: konservativ {required/1024**3:.1f} GiB freier VRAM benötigt, {free/1024**3:.1f} GiB frei. Größere GPU wählen oder ausdrücklich QWEN_PROFILE="qwen3-4b" verwenden. PRELOAD_MODELS=False behält den bisherigen speichersparenden Modellwechsel bei.')
+    require_ram(8*1024**3,'gleichzeitiges Vorladen von Qwen/SDXL')
+    try:
+        if actions:
+            progress('Qwen vorladen …');actions.preload()
+        progress('SDXL vorladen und auf die GPU legen …');inpainter.preload()
+        progress('Modelle vorgeladen. Qwen/SDXL bleiben auch nach einer Startbildsuche geladen.')
+    except Exception:
+        pool.close()
+        raise

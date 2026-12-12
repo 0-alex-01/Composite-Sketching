@@ -54,7 +54,8 @@ def build_notebook():
         'Dies ist der Einstieg für den vollständigen Modelltest ohne Installation auf deinem Laptop. '
         'Die echte HTML-Browseroberfläche läuft in dieser Laufzeit: deutsche Suche, fünf Startbilder, '
         'Dialog, Geometrie, Farbänderungen, drei/fünf SDXL-Varianten und Export. '
-        'Qwen, Retrieval und SDXL werden exklusiv geladen; beim Wechsel werden Gewichte aus dem Cache neu geladen. '
+        'PRELOAD_MODELS=True lädt Qwen und SDXL vor dem Studio dauerhaft in den GPU-Speicher; '
+        'dafür muss genügend VRAM verfügbar sein. False verwendet den bisherigen exklusiven Modellwechsel. '
         'Der Quellcode ist eingebettet, Bilder und Gewichte sind es nicht.\n\n'
         '**Zuerst:** GPU und Python 3.12 wählen (Laufzeitversion 2026.07). Dann die Einstellungen unten '
         'anpassen und Zellen von oben nach unten ausführen. Bei der Ersteinrichtung startet die Python-Sitzung '
@@ -71,6 +72,7 @@ def build_notebook():
         "MODEL_CACHE_ROOT='/content/model-cache'  # oder vorhandener privater Drive-Modellcache mit genügend Platz\n"
         "ALLOW_MODEL_DOWNLOAD=False\n"
         "USE_QWEN=True  # False: lokale regelbasierte deutsche Grundsteuerung\n"
+        "PRELOAD_MODELS=True  # Qwen und SDXL vor dem Studio laden und im GPU-Speicher behalten\n"
         "QWEN_PROFILE='qwen3-14b'  # alternativ qwen3-4b oder qwen2.5-1.5b\n"
         "RETRIEVAL_MODEL='siglip2'  # alternativ hf-clip\n"
         "STAGE_IMAGES=True  # vollständige Arbeitskopie; Originale bleiben in Drive\n"
@@ -173,15 +175,16 @@ def build_notebook():
         'erhalten. Vor dem Beenden **Sitzung als ZIP speichern**. Der erste Modellwechsel kann dauern.')
     add('code', 'import threading\nfrom urllib.parse import urlsplit\n'
         'from google.colab import output\n'
-        'from src.integrated_prototype.model_pool import ModelPool,ManagedActions,ManagedInpainter,managed_starting_faces\n'
+        'from src.integrated_prototype.model_pool import ModelPool,ManagedActions,ManagedInpainter,managed_starting_faces,preload_models\n'
         'from src.integrated_prototype.colab_runtime import CachedLandmarks\n'
         'from src.integrated_prototype.session import IntegratedSession,ExistingTools\n'
         'from src.integrated_prototype.browser import BrowserWorkbench,create_server\n'
         "if 'studio' not in globals():\n"
-        '    model_pool=ModelPool()\n'
+        '    model_pool=ModelPool(retain=PRELOAD_MODELS)\n'
         '    detect=CachedLandmarks()\n'
         '    tools=ExistingTools(detect=detect,inpainter=ManagedInpainter(model_pool,allow_download=ALLOW_MODEL_DOWNLOAD))\n'
         '    engine=ManagedActions(model_pool,allow_download=ALLOW_MODEL_DOWNLOAD,model_profile=QWEN_PROFILE) if USE_QWEN else None\n'
+        '    if PRELOAD_MODELS:preload_models(model_pool,engine,tools.inpainter)\n'
         "    session=IntegratedSession(CACHE/'sessions',engine=engine,tools=tools)\n"
         '    gallery=managed_starting_faces(model_pool,PREPARED,INDEX)\n'
         "    studio=BrowserWorkbench(session=session,starting_faces=gallery,execution_location='colab')\n"

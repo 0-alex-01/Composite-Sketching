@@ -34,10 +34,11 @@ def inference_crop(image, mask, operation):
 
 
 class SdxlInpainter:
-    def __init__(self,*,pipeline=None,device='cuda',local_files_only=False):
+    def __init__(self,*,pipeline=None,device='cuda',local_files_only=False,cpu_offload=True):
         self.pipeline=pipeline
         self.device=device
         self.local_files_only=local_files_only
+        self.cpu_offload=cpu_offload
 
     def load(self):
         if self.pipeline is not None:return self
@@ -48,7 +49,8 @@ class SdxlInpainter:
         self.pipeline=AutoPipelineForInpainting.from_pretrained(MODEL_ID,
             torch_dtype=torch.float16 if self.device=='cuda' else torch.float32,
             variant='fp16',use_safetensors=True,local_files_only=self.local_files_only)
-        if self.device=='cuda':self.pipeline.enable_model_cpu_offload()
+        if self.device=='cuda' and self.cpu_offload:self.pipeline.enable_model_cpu_offload()
+        elif self.device=='cuda':self.pipeline.to('cuda')
         else:self.pipeline.to('cpu')
         self.pipeline.enable_vae_tiling()
         return self
@@ -56,7 +58,7 @@ class SdxlInpainter:
     def run(self,source,output,*,progress=None):
         # Validate pixels and manifest before any model download or allocation.
         original,mask,request=load_request(source)
-        if progress:progress('SDXL laden (beim ersten Aufruf ggf. Gewichte herunterladen)')
+        if progress:progress('SDXL bereit; Eingabe vorbereiten' if self.pipeline is not None else 'SDXL laden (beim ersten Aufruf ggf. Gewichte herunterladen)')
         self.load()
         import torch
         gpu_memory=dict(cuda_available=False)
