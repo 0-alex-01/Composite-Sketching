@@ -74,3 +74,10 @@ Kiefer-/Wangen-/Kinnoperationen sind kontrollierte 2D-Konturänderungen. Echte 3
 5. `evaluation/results/language/rules.png` / `.pdf`: Kategorien der lokalen Regelsteuerung, deutlich als Regelsteuerung beschriften.
 
 Vollständige Messdateien liegen unter `evaluation/results/local`, `methods`, `language`, `sequences`. Nach Ergänzung echter GPU-Vergleiche die entsprechenden Tabellen erweitern; leere Experimente nicht mit fiktiven Zahlen füllen.
+# Ergänzung: neue Implementierung ist noch kein neues Modellergebnis
+
+Im Folgeauftrag wurden 2D-Kieferangularität, Kinnrundheit/-spitzheit, Wangenknochendefinition, segmentierte Stirnhöhe, begrenzte generative Frisuren, Hand-/Sichtbarkeitssignale und ein exklusiver Colab-Modellpool ergänzt. Die GPU-/Proxy-/Modellabnahme übernimmt der Nutzer. Die nachfolgenden ursprünglichen Messwerte bleiben ihrem damaligen Code-/Promptstand zugeordnet.
+
+Für den aktuellen `face-actions-v1.3`-Vertrag existieren **74 textuelle Fälle in einer separaten Datei**. Die älteren 62 Fälle sind im neuen Satz als bekannte Regression gekennzeichnet; neue Entwicklungsfälle sind kein frischer unabhängiger Test. Ein Qwen-Vergleich über 1.5B/4B/14B mit Rohdaten, CSV, Balkengrafik und Konfusionsmatrizen wird aus den späteren echten Läufen erzeugt. Historische Werte nicht als Resultat dieser neuen Vertragsversion ausgeben.
+
+Einstieg und konkrete Notebook-Auswahl: [COLAB_START_HERE.md](../../COLAB_START_HERE.md). Neu vorbereitete Konturraster, Dialogfolgen, Referenzkandidaten und Retrievalvergleiche dürfen erst nach tatsächlicher Ausführung als gemessene Resultate auf das Poster.

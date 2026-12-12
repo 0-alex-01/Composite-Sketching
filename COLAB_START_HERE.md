@@ -1,0 +1,78 @@
+# Colab: hier anfangen
+
+## 1. Den vollständigen Prototyp ausprobieren
+
+Öffne **[notebooks/final_workflow_colab.ipynb](notebooks/final_workflow_colab.ipynb)** in Google Colab. Ein Repository-Clone und ein lokaler Modellserver sind dafür nicht erforderlich. Quellcode, HTML, CSS und JavaScript sind als prüfsummengeprüfter Snapshot enthalten; private Bilder und Gewichte sind nicht eingebettet.
+
+1. GPU und **Python 3.12** wählen. Colab bietet laut [offizieller Laufzeitübersicht](https://research.google.com/colaboratory/runtime-version-faq.html) dafür unter anderem Laufzeitversion **2026.07**. Die neuere Python-3.13-Laufzeit ist für diese Paketkombination nicht freigegeben.
+2. Deine FFHQ-Teilordner in deinen privaten Drive-Ordner `Composite-Sketching/daten/` legen. Alternativ `PROJECT_FOLDER` und `DATA_SUBFOLDER` in der ersten Einstellungszelle ändern. Beispiel: `daten/05000/05026.png`.
+3. Für die erste bewusste Bereitstellung fehlender Modellgewichte `ALLOW_MODEL_DOWNLOAD=True` setzen. Sonst bleibt jeder große Download ausgeschaltet. Vorhandene Gewichte werden im konfigurierten Cache direkt verwendet.
+4. Zellen von oben nach unten ausführen. Für einen ersten kleinen Import `IMPORT_LIMIT=8`, danach `None` für alle Bilder. Die Indexzelle verarbeitet nur akzeptierte Bilder; `review` lässt sich über `cache/ffhq/overrides.csv` nach Sichtprüfung freigeben.
+5. Das **Gesichter Studio erscheint direkt unter der Startzelle** in einem großen Iframe. Das ist die echte Browseroberfläche über den privaten Kernelproxy deiner Colab-Sitzung, kein öffentlich eingerichteter Tunnel. Suche, Startbildwahl, Bearbeitung, 3/5 Varianten und Export finden dort statt. Der [offizielle Colab-Code](https://github.com/googlecolab/colabtools/blob/main/google/colab/output/_util.py) empfiehlt Iframes, weil separate Proxyfenster durch Browser-Speicherpartitionierung gestört werden können.
+6. Vor dem Beenden **Sitzung als ZIP speichern**. Zusätzlich kann die letzte Notebookzelle Sitzung und Diagnose sichern.
+
+`MODEL_CACHE_ROOT` zeigt standardmäßig auf `/content/model-cache`: Modellgewichte verbrauchen damit nicht versehentlich das oft kleine Drive-Kontingent. Dieser Cache verschwindet beim Zurücksetzen der Laufzeit. Wenn bereits ein ausreichend großer privater Modellcache in Drive existiert, diesen Pfad eintragen. Darunter werden `huggingface/` und `torch/` verwendet. Es werden keine vorhandenen großen Gewichte umkopiert. Daten-/Index-/Ergebnisdateien liegen separat im privaten Projektcache auf Drive.
+
+Qwen, Retrieval und SDXL werden exklusiv verwaltet: Vor dem Wechsel wird das bisherige große Modell freigegeben. Das spart gleichzeitigen VRAM, kostet Ladezeit aus dem Cache. FACER und MediaPipe bleiben für die geometrischen/segmentierungsbasierten Werkzeuge auf der CPU. Ein unverändert geladener SDXL-Stand wird für alle Seeds derselben Bearbeitung wiederverwendet.
+
+`QWEN_PROFILE` unterstützt:
+
+| Profil | Verwendung | Vorprüfung für GPU (gesamt / frei) | eingeplanter freier Downloadcache |
+|---|---|---|---|
+| `qwen3-14b` | bisheriger stärkerer Kandidat, Standard | 14 / 12 GiB | 35 GiB |
+| `qwen3-4b` | kleinerer funktionaler Vergleich | 6 / 4 GiB | 12 GiB |
+| `qwen2.5-1.5b` | kleiner Vergleichskandidat | 3 / 2 GiB | 6 GiB |
+
+Diese Grenzen sind konservative Vorprüfungen, keine neu gemessenen Qualitäts- oder Speicherergebnisse. `USE_QWEN=False` verwendet die klar begrenzte deutsche Regelsteuerung. Kleinere Modelle sind nicht automatisch gleichwertig in der Interpretation. Jeder Modellvergleich verwendet dieselbe aktuelle Grammatik und NF4/FP16-Konfiguration.
+
+## 2. Die einzelnen Evaluationen durchführen
+
+Die folgenden Notebooks sind eigenständig. Jeweils eine frische Python-3.12-GPU-Laufzeit verwenden. Kein Notebook setzt ein anderes importiertes Quellpaket voraus; Daten und Cachepfade werden ausdrücklich angegeben.
+
+| Aufgabe | Notebook | Einstellungen |
+|---|---|---|
+| Import, echte inkrementelle Embeddings, optional Suchdienst für Laptop | [ffhq_incremental_colab.ipynb](notebooks/ffhq_incremental_colab.ipynb) | `DATA_ROOT`, `CACHE`, Modell, Downloadflag |
+| Qwen 1.5B / 4B / 14B | [qwen_comparison_colab.ipynb](evaluation/notebooks/qwen_comparison_colab.ipynb) | `RUN_MODELS=True`, Modelle, Downloadflag |
+| CLIP-HF / SigLIP2 | [retrieval_comparison_colab.ipynb](evaluation/notebooks/retrieval_comparison_colab.ipynb) | Drivepfad, `MODELS`, `SCOPES`, `SIZES` |
+| CLIP / FaRL / FLIP / FLIP-ITM | [retrieval_legacy_comparison_colab.ipynb](evaluation/notebooks/retrieval_legacy_comparison_colab.ipynb) | eigene ältere Paketumgebung, gleicher Bildbestand |
+| Warping / MaskGAN global/lokal / SDXL / FLUX | [methods_comparison_colab.ipynb](evaluation/notebooks/methods_comparison_colab.ipynb) | drei Bildpfade, `METHODS`, `TASKS`, MaskGAN-Pfad |
+| Neue Konturen | dasselbe Methoden-Notebook | `RUN_CONTOUR_CASES=True` |
+| Vier Dialogfolgen mit menschlicher Masken-/Seedwahl | dasselbe Methoden-Notebook | `RUN_SEQUENCE_CASES=True`; Anzeigen und Fragen beantworten |
+| Referenzfallstudie | dasselbe Methoden-Notebook | `RUN_REFERENCE_CASE=True`, Referenz, eigene Beschreibung, später Sitzungs-ZIP |
+
+**Warum zwei Retrieval-Notebooks?** FLIP nutzt seine ursprüngliche Transformers-4.40.2-Umgebung; SigLIP2 benötigt eine neuere Version. Ein gemeinsames Paketupdate würde einen der beiden Wege beschädigen. Beide Vergleichsskripte erzeugen dieselben deterministischen Bild-IDs je Bedingung. Nur identische `collection_fingerprint`-Werte direkt vergleichen. Die Resultate bleiben getrennt gespeichert. `hf-clip` und das originale OpenAI-CLIP sind ebenfalls ausdrücklich verschiedene Adapterbedingungen.
+
+Die Retrievalmatrix enthält Q01–Q10, zwei weitere realistische Beschreibungen, direkte deutsche/englische Anfragen, feste menschliche Übersetzungen, Prompt-Ensemble und explizites geometrisches Re-Ranking. `SIZES=[20]` ist nur der erste Funktionslauf; später größere Größen bzw. `None` für den ganzen Bestand wählen. Für unbekannte Attribute wird nichts hinzuerfunden. Ergebnisse enthalten Top-5-PNG/PDF, Rohdaten und `blind-rating.html`. Diese HTML-Datei lokal öffnen und Attributurteile herunterladen. Modellschlüssel getrennt halten. Für Precision/nDCG zusätzlich explizite Relevanzurteile gemäß [MANUAL_REVIEW.md](evaluation/MANUAL_REVIEW.md) verwenden; unbewertet ist nicht irrelevant.
+
+Bei der Referenzstudie werden das Zielbild und nahe dHash-Duplikate vor der Suche ausgeschlossen. Die Kandidaten werden separat exportiert. Genau eines dieser Bilder im Studio laden, menschlich korrigieren, Sitzung exportieren und den ZIP-Pfad in der Referenzzelle eintragen. Der Code prüft, ob der gewählte Start zu den dokumentierten Kandidaten gehört. Die Referenz steuert weder Änderungen noch Variantenwahl. dHash ist ein konservativer Duplikatfilter und ersetzt keine Identitätsprüfung.
+
+## 3. Optionale zusätzliche Qualitätsprüfung
+
+Standardmäßig läuft die ressourcenschonende Landmarken-/Pose-/Schärfe-/Belichtungsprüfung. Neu verfügbar sind unabhängige Handüberlappung und FACER-Sichtbarkeitsproxies. Sie sind opt-in, weil zusätzliche Gewichte/RAM benötigt werden.
+
+```powershell
+.venv/Scripts/python.exe -m src.data_pipeline prepare --root "../data" --output .cache/ffhq --hand-model "PFAD/hand_landmarker.task" --config evaluation/configs/quality-with-occlusions.example.json
+```
+
+Das Handmodell kommt aus der [offiziellen MediaPipe-Hand-Landmarker-Anleitung](https://developers.google.com/edge/api/mediapipe/python/mp/tasks/vision/HandLandmarker). Modell-Datei: `https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task`. Der Import lädt es nicht selbst herunter. In Colab kannst du es nach bewusster Entscheidung einmal mit `urllib.request.urlretrieve(URL, DEIN_MODELLPFAD)` bereitstellen. Seine tatsächliche SHA-256 wird anschließend gespeichert. FACER benötigt die bereits im Modellinventar genannten RetinaFace-/CelebM-Gewichte im Torch-Hub-Cache. Bei fehlenden Gewichten bricht die optionale Prüfung kontrolliert ab, statt alle Bilder als beschädigt abzulehnen.
+
+Im Import-Notebook kannst du dieselbe Konfiguration direkt an `prepare(DATA_ROOT, CACHE/'ffhq', config=...)` übergeben, einschließlich `hand_model` als absolutem Pfad. Die Config-/Code-/Handmodellversion ist Teil der Cacheidentität. Andere Filterparameter müssen ebenfalls die erneute Prüfung auslösen. Unveränderte Bilder mit unveränderter Konfiguration bleiben im Cache.
+
+Eine erkannte Hand neben dem Gesicht ist kein Ausschlussgrund: Entscheidend ist ihre tatsächliche geometrische Überlappung mit Gesicht, Augen, Nase oder Mund. Die Handhülle kann Fingerzwischenräume überschätzen. FACER misst unter anderem semantische Sichtbarkeit und Haarüberdeckung; klare Brille/Sonnenbrille, beliebige Objekte und Gesichtsmasken werden dadurch nicht zuverlässig unterschieden. `require_occlusion_check=true` hält solche Fälle zur Sichtkontrolle offen. Blendshape-Scores ergänzen eine konfigurierbare Präferenz für neutralen Ausdruck; sie sind keine kalibrierten Wahrscheinlichkeiten.
+
+## 4. Wenn etwas hakt
+
+| Meldung / Problem | Konkreter nächster Schritt |
+|---|---|
+| Python 3.13 | Laufzeitversion auf Python 3.12 wechseln, frisch verbinden |
+| Gewichte fehlen, kein Download | vorhandenen Cache eintragen oder Downloadflag bewusst einschalten |
+| Qwen-Cache zu klein | `MODEL_CACHE_ROOT` auf einen ausreichend großen Laufzeit-/Privatcache legen |
+| GPU-Speicher erschöpft | laufenden Auftrag beenden, `model_pool.close()`, erneut versuchen; ggf. kleineres Profil / größere GPU |
+| Keine akzeptierten Bilder | Kontaktbögen/CSV prüfen, sichere Fälle in `overrides.csv` freigeben; Rootpfad kontrollieren |
+| Quellpaket / Modellindex nicht kompatibel | keine gemischten importierten Snapshots; frische Laufzeit und Notebook neu von oben ausführen |
+| Textmodell/Indexversion verschieden | Indexzelle mit denselben Paketen erneut ausführen; verschiedene Versionen bleiben getrennt |
+| Studio reagiert nach Laufzeitverlust nicht | Studiozelle neu ausführen und das neu angezeigte Iframe verwenden |
+| Maske/Kontur falsch | verwerfen; geeignetes Bild wählen oder vorhandene manuelle Maskenwerkzeuge verwenden |
+| FLUX-Zugriff fehlt | Modellbedingungen im eigenen HF-Konto erfüllen und dort anmelden; niemals Tokens im Repository speichern |
+
+Die neuen GPU-/Proxy-/Modellläufe führst du aus. Lokal werden Syntax, eingebettete Quellen, Verträge und kritische Zustandsregeln geprüft; daraus werden keine neuen Modellqualitätswerte abgeleitet.

@@ -49,3 +49,16 @@ Der Code prüft freien RAM vor Qwen, FACER und Text-Bild-Modellen; CUDA-Modelle 
 Die vorhandene GGUF-Datei wird direkt mit mmap genutzt, wenn die optionale lokale Inferenz ausreichend freien RAM findet. HF-Snapshots werden direkt aufgelöst. FaRL initialisiert seinen Text-Bild-Checkpoint ohne unnötigen vorangehenden CLIP-Basisdownload und lädt die Originaltensoren nach FP32-Konvertierung erneut strikt. Das vermeidet einen unbeabsichtigten FP16-Rundungsschritt aus dem [offiziellen CLIP-Konstruktor](https://github.com/openai/CLIP/blob/a1d071733d7111c9c014f024669f959182114e33/clip/model.py). Große GPU-Vergleiche gehören in eine passende Colab-Laufzeit; für begrenzten VRAM die bestehenden quantisierten FLUX-Notebooks nutzen.
 
 Primärquellen: [SigLIP2-Modellkarte](https://huggingface.co/google/siglip2-base-patch16-224), [SigLIP2-Verarbeitung und max-length-Padding](https://huggingface.co/docs/transformers/model_doc/siglip2), [MaskGAN-Originalimplementierung](https://github.com/switchablenorms/CelebAMask-HQ), [SDXL-Inpainting-Modellkarte](https://huggingface.co/diffusers/stable-diffusion-xl-1.0-inpainting-0.1). Diese Quellen begründen Adapter-/Eingabeentscheidungen, nicht eine neue gemessene Modellrangfolge.
+# Ergänzung: auswählbare Colab-Profile
+
+Der Folgeauftrag hat keine weiteren Gewichte lokal heruntergeladen. Die bisherige Bestandsaufnahme unten bleibt gültig. Für neue Colab-Läufe sind diese festgehaltenen Profile integriert; die Größen-/Speichergrenzen sind Vorprüfungen und keine neuen Inferenzmessungen:
+
+| Profil | HF-Modell | fixierte Revision |
+|---|---|---|
+| qwen2.5-1.5b | Qwen/Qwen2.5-1.5B-Instruct | `989aa7980e4cf806f80c7fef2b1adb7bc71aa306` |
+| qwen3-4b | Qwen/Qwen3-4B-Instruct-2507 | `cdbee75f17c01a7cc42f958dc650907174af0554` |
+| qwen3-14b | Qwen/Qwen3-14B | `40c069824f4251a91eefaf281ebe4c544efd3e18` |
+
+Die [offizielle Qwen2.5-Historie](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct/commits/main) und [offizielle Qwen3-4B-Metadaten](https://huggingface.co/api/models/Qwen/Qwen3-4B-Instruct-2507) liefern die ergänzten Revisionen. Quantisierte lokale GGUFs werden nicht mit den ursprünglichen HF-Gewichten gleichgesetzt. Der gemeinsame Vergleich verwendet NF4/FP16 mit demselben aktuellen Vertrag. `ModelPool` hält Retrieval/Qwen/SDXL exklusiv. Der große Modellcache ist im vollständigen Colab-Notebook getrennt vom privaten Daten-/Ergebniscache konfigurierbar.
+
+Optional neu: MediaPipe `hand_landmarker.task` v1 (nicht lokal heruntergeladen); tatsächliche SHA-256 wird beim Laden aufgezeichnet. FACER-Sichtbarkeit nutzt die bereits inventarisierten CelebM-/RetinaFace-Gewichte und prüft sie vor der optionalen Initialisierung. Große Downloads bleiben in den neuen Colab-Einstiegen bis zur bewussten Aktivierung ausgeschaltet.

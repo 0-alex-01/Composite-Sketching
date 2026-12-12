@@ -2,6 +2,8 @@
 
 ## Finalisierter lokaler Prototyp
 
+[**Kompletter Colab-Einstieg**](COLAB_START_HERE.md) · [**Masterprompt-Abgleich**](MASTERPROMPT_CHECKLIST.md) · [Capability-Matrix](docs/CAPABILITIES.csv)
+
 [Schnellstart und späterer FFHQ-Import](QUICKSTART.md) · [Abschlussbericht mit echten Prüfgrenzen](FINAL_REPORT.md) · [Poster-Ergebnisse](evaluation/reports/POSTER_RESULTS.md)
 
 Das gemeinsame Studio verbindet jetzt Startbildauswahl, deutsche Grundsteuerung,
@@ -9,6 +11,11 @@ komponiertes Warping, Verlauf und Export. Drei oder fünf generative Kandidaten
 werden erst nach Auswahl übernommen. Semantische Such- und generative Modelle
 können über vorbereitete Colab-Dienste angebunden werden; ihre echte GPU-Abnahme
 steht noch aus. Der vorhandene Bestand liegt unter `../data/05000/`.
+
+Neu: `notebooks/final_workflow_colab.ipynb` startet das echte Browser-Studio direkt
+in Colab und verwaltet Retrieval, Qwen und SDXL exklusiv. Zusätzliche Kiefer-/Kinn-/
+Wangen-/Stirnkonturen, begrenzte Frisuränderungen und getrennte moderne/Legacy-
+Retrievalvergleiche sind implementiert. Die neue GPU-Abnahme übernimmt der Nutzer.
 
 ```powershell
 .venv/Scripts/python.exe -m src.integrated_prototype

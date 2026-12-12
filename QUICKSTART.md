@@ -1,5 +1,7 @@
 # Gesichter Studio – Schnellstart
 
+Für den **gesamten Ablauf direkt in Colab** zuerst [COLAB_START_HERE.md](COLAB_START_HERE.md) lesen und `notebooks/final_workflow_colab.ipynb` öffnen. Damit benötigt der Laptop keine großen Modelle. Der [erneute Masterprompt-Abgleich](MASTERPROMPT_CHECKLIST.md) zeigt die Implementierungen und die getrennt ausstehende Modellabnahme.
+
 Im Projektordner arbeiten. Die vorhandene Python-3.12-Umgebung ist eingerichtet; zum Ausprobieren genügt:
 
 ```powershell
@@ -17,6 +19,8 @@ Weitere Teilordner für denselben Cache auf derselben Ebene ablegen, z. B. `../d
 ```powershell
 .venv/Scripts/python.exe -m src.data_pipeline prepare --root "../data" --output .cache/ffhq
 ```
+
+Optionale Hand-/FACER-Prüfungen sind mit `--hand-model PFAD` bzw. `--segment-occlusions` verfügbar. Beispiel und Grenzen: [Colab-Anleitung](COLAB_START_HERE.md#3-optionale-zusätzliche-qualitätsprüfung). Die zusätzliche Ausdruckspräferenz ist über `max_expression` konfigurierbar. Eine neue Filterversion prüft betroffene Bilder einmal neu; danach greift wieder der inkrementelle Cache.
 
 Unveränderte Bilder werden wiederverwendet; neue/geänderte Bilder werden geprüft. Ein abgebrochener Lauf setzt anhand von SQLite fort. Nach den beiden realen kleinen Teilmengen wurden zusätzlich vier neue Bilder und eine geänderte **Testkopie** erkannt; drei unveränderte blieben im Cache. Ein weiterer Lauf prüfte keines der acht Bilder erneut.
 
@@ -53,6 +57,8 @@ Bei vorhandenen passenden Gewichten und ausreichend freiem RAM:
 Dieser Befehl lädt standardmäßig nichts herunter. `siglip2` verwendet `google/siglip2-base-patch16-224`; `hf-clip` verwendet `openai/clip-vit-base-patch32`. Modellrevision, Tokenizer und Bildvorverarbeitung bilden getrennte Index-Identitäten. Nach weiteren Bildern erst `prepare`, dann denselben `embed`-Befehl wiederholen. Unveränderte Vektoren werden wiederverwendet. `--include-review` ist eine explizite experimentelle Erweiterung des Bestandes.
 
 Für die vorhandene 8-GB-Maschine wird **Colab empfohlen**, solange andere Anwendungen nur etwa 1 GB RAM frei lassen:
+
+Der einfachste gemeinsame Weg ist inzwischen `final_workflow_colab.ipynb`; die folgenden Schritte bleiben für die getrennte lokale Oberfläche verfügbar.
 
 1. `notebooks/ffhq_incremental_colab.ipynb` öffnen, privaten Datenpfad einstellen und Import ausführen.
 2. `ALLOW_MODEL_DOWNLOAD` nur bei bewusst gewünschter Erstinstallation und geeigneter Hardware aktivieren. Vorhandene Gewichte werden direkt aus dem HF-Cache genutzt.

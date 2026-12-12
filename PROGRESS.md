@@ -4,7 +4,7 @@
 - Auftrag vollständig gelesen; bestehende Implementierungen/Branches geprüft.
 - Relevante Retrieval-/Labor-/Appearance-/MaskGAN-/Kontext-Branches sind bereits in HEAD. Der zusätzliche Nasen-/Ohr-Fix hat dieselbe stabile Patch-ID wie HEAD; keine weitere Übernahme nötig.
 - Nutzeränderungen: ungetrackte ZIPs, JSON, `external/`, `data/segmentation_test/diverse_test/`; nicht anfassen oder committen.
-- Branchanlage `feature/final-prototype-integration` versucht, durch schreibgeschütztes `.git` abgewiesen. Keine Freigabe angefordert (Nutzeranweisung). Commits ebenfalls nicht möglich.
+- Im ersten Lauf war `.git` schreibgeschützt. Nach ausdrücklichem Folgeauftrag Branch `feature/final-prototype-integration` erfolgreich angelegt; bisheriger Stand in `67b8bfe` lokal committet. Kein Push.
 - `daten/` fehlt. Vorhandener FFHQ-Bestand: `../data/05000/`, 1000 PNGs einschließlich 05026.png. Verwendung schreibgeschützt.
 - 8 GB RAM, 4 logische CPUs, Torch 2.14.1+cpu, kein CUDA; keine großen Downloads.
 - Vorhanden: MediaPipe in isolierter Umgebung, FACER Torch-Hub-Checkpoints, Qwen2.5-1.5B/Qwen3-4B GGUF. HF-Standardcache fehlt.
@@ -24,10 +24,26 @@
 - QUICKSTART, Architektur, Modellinventar, POSTER_RESULTS und FINAL_REPORT vorhanden.
 
 ## Konkrete Blocker und Grenzen
-- `.git` schreibgeschützt: kein neuer Branch/Commit, kein Push.
+- Git-Blocker im Folgeauftrag behoben; neue Arbeit wird in lokalen Commits festgehalten.
 - Nur ca. 1 GB freier RAM, kein CUDA-Torch: neue Qwen-/FACER-/MaskGAN-Inferenz nicht sicher. Text-Bild-/SDXL-/FLUX-Gewichte fehlen.
 - Colab-/GPU-/Tunnel-Läufe vorbereitet, nicht real ausgeführt. Keine Retrieval-Qualitätsmetriken ohne Gewichte/Relevanzurteile.
 - Verdeckungsprüfung/Fairnessstudie, lange fotografische Reihen, menschliche Referenzfälle und bestimmte 3D-/Spezialformen bleiben offen; Einzelheiten im Abschlussbericht.
 
 ## Nachweisregeln
 Implementiert, automatisiert geprüft, mit echten Gewichten geprüft und visuell geprüft werden im Abschlussbericht getrennt. Ersatzencoder/Ersatzdiffusion sind keine Modellqualitätsnachweise.
+
+## Erneuter Masterprompt-Abgleich und Ergänzungen
+
+- Nutzer übernimmt finale Colab-/GPU-Abnahme; Fokus auf ausführbarer Integration und einfacher Übergabe.
+- Zusätzliche lokale 2D-Konturen: Kieferangularität, Kinnrundheit/-spitzheit, Wangenknochendefinition, segmentierte Stirnhöhe. In Schema, Prompt, Dialog, Browser, Warping und Evaluation integriert.
+- Begrenzte generative Frisuren (kurz/lang/glatt/lockig/wellig) samt geprüfter Haarunterstützung und bestehendem 3/5-Seed-Prozess.
+- Produktiver Fähigkeitsvertrag auf tatsächlich automatische Werkzeuge beschränkt; manuelle Altregler bleiben in ihren Editoren.
+- Optional unabhängige Handüberlappung/FACER-Sichtbarkeit und Ausdruckssignale im Import; unbekannte Verdeckungen bleiben unbekannt.
+- Vollständiges Browser-Studio als eigenständiges Colab-Notebook, inklusive statischer Assets, Hardwarediagnose, Modellcachepfad und Kernelproxy.
+- Exklusive Modellverwaltung für Retrieval/Qwen/SDXL mit Freigabe vor Modellwechsel; Qwen-Profile 1.5B/4B/14B.
+- Retrievalmatrix mit gleichen Teilmengen, zwei zusätzlichen Beschreibungen, Prompt-Ensemble und expliziter Geometrie; getrennte Legacy-/Modern-Notebooks gegen Paketkonflikte.
+- Interaktive vier Dialogfolgen, Konturtests und Referenzkandidatenexport im Methoden-Notebook; Qwen-Vergleichstabelle/Diagramme aus echten Nutzerberichten erzeugbar.
+- Historische 62 Sprachfälle erhalten; separater Satz `language_cases_v13.json` mit 74 Fällen, bekannte Regression ausdrücklich gekennzeichnet.
+- `scripts/refresh_notebooks.py` aktualisiert alle Quellsnapshots und die Capability-Matrix mit einem Befehl.
+- `COLAB_START_HERE.md`, `MASTERPROMPT_CHECKLIST.md` und `docs/CAPABILITIES.csv` machen Einstieg und Umfang im Baum sichtbar.
+- Ergänzungsstand in `f21c57f` lokal committet: 60 geänderte/neue Dateien. Aktueller lokaler Prüflauf: **350 Tests erfolgreich**, Exit 0; `.cache/final-review/tests-final.log` und `tests-final.json`. JavaScript-Syntax/Python-Kompilation ebenfalls erfolgreich. Keine neue GPU-Inferenz ausgeführt.
