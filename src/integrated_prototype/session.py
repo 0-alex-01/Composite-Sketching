@@ -86,7 +86,7 @@ class ExistingTools:
             if feature == 'face':
                 from src.experimental_lab.geometry import face_regions,protection
                 kwargs={}
-                if plan['decision']['action']['operation']=='forehead_width':
+                if plan['decision']['action']['operation'] in ('forehead_width','forehead_height'):
                     segmenter=self.masks.get_segmenter()
                     kwargs=dict(labels=segmenter.segment(image,require_single=True,face_landmarks=detection['pixel_xy']),
                                 names=segmenter.parser.label_names,require_hairline=True)
@@ -218,7 +218,22 @@ class IntegratedSession:
             last=self.history[self.cursor].get('decision') if self.history else None
             context=('Letzter bestätigter Auftrag (nur Kontext, nicht erneut ausführen): '
                      +json.dumps(last['action'],ensure_ascii=False)+'\nNeuer Wunsch: ') if last else ''
-            decision, details = self.engine.interpret(context+request)
+            import re
+            clauses=re.split(r'\s+(?:und|sowie)\s+|;\s*',request,flags=re.IGNORECASE) if self.question is None else [request]
+            if len(clauses)>6:raise ValueError('Bitte höchstens sechs Änderungen gemeinsam nennen.')
+            interpreted=[self.engine.interpret(context+clause) for clause in clauses]
+            # Validate every model answer BEFORE any tool executes. If any
+            # clause needs clarification, the entire compound request waits.
+            validated=[plan_for(value) for value,_ in interpreted]
+            if len(interpreted)>1 and not all(plan['executable'] for plan in validated):
+                from .language import clarification
+                decision=next((value for value,_ in interpreted if value['status']=='clarify'),
+                    clarification('Bitte die Änderungen einzeln und eindeutig nennen. Es wurde noch nichts verändert.','multiple_changes'))
+                details=dict(clause_details=[detail for _,detail in interpreted],validated_clauses=0)
+            else:
+                decision,details=interpreted[0]
+                self.queued=[value for value,_ in interpreted[1:]]
+                if len(interpreted)>1:details=dict(details,validated_clauses=len(interpreted),clause_details=[detail for _,detail in interpreted])
         plan = plan_for(decision)
         self.last_details = deepcopy(details)
         if plan['executable']:
@@ -244,8 +259,9 @@ class IntegratedSession:
             action=plan['decision']['action']
             if action['region'] not in (*FEATURES,'ears','face'):
                 raise ValueError('Für diesen Bereich fehlen automatische Konturen. Bitte die vorhandenen manuellen Editoren verwenden.')
-            if action['region']=='face' and action['operation'] not in ('jaw_width','cheek_width','chin_width','chin_length','forehead_width'):
-                raise ValueError('Automatisch verfügbar sind Kiefer-, Wangen-, Kinn- und Stirnbreite sowie Kinnlänge.')
+            from src.face_actions.contract import FACE_OPERATIONS
+            if action['region']=='face' and action['operation'] not in FACE_OPERATIONS:
+                raise ValueError('Bitte einen der lokalen Kiefer-, Wangen-, Kinn- oder Stirnregler wählen.')
         preview = None
         if plan['tool'] == 'warp' and plan['decision']['action']['region'] == 'ears' and not recipes:
             recipes, preview = self.tools.prepare_ears(image, plan, self.workspace / 'proposals' / uuid4().hex)

@@ -5,9 +5,9 @@ from src.warping.common.model import validate_region
 from src.warping.face.model import SPEC as FACE
 from src.warping.ears.model import SPEC as EARS
 
-FEATURES={'chin':('Kinn',FACE,('chin_width','chin_length','chin_shift')),
-          'cheeks':('Wangen',FACE,('cheek_width',)),
-          'forehead':('Stirn / segmentierter Haaransatz',FACE,('forehead_width',)),
+FEATURES={'chin':('Kinn',FACE,('chin_width','chin_length','chin_shift','chin_roundness')),
+          'cheeks':('Wangen',FACE,('cheek_width','cheekbone_definition')),
+          'forehead':('Stirn / segmentierter Haaransatz',FACE,('forehead_width','forehead_height')),
           'ears':('Ohren',EARS,('size','width','height','protrusion','lobe_length','spacing'))}
 
 

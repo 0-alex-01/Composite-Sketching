@@ -19,7 +19,7 @@ def bundle():
             relative = path.relative_to(ROOT)
             if any(part in ('.venv', '__pycache__', 'models', '.cache') for part in relative.parts):
                 continue
-            if path.suffix not in ('.py', '.json') or path.name == 'prepare_colab.py' and package == 'integrated_prototype':
+            if path.suffix not in ('.py', '.json', '.html', '.css', '.js') or path.name == 'prepare_colab.py' and package == 'integrated_prototype':
                 continue
             if path.is_file():
                 files[relative.as_posix()] = path.read_bytes()
@@ -169,8 +169,9 @@ def build_service_notebook():
         'Die folgenden Zellen ausführen, anschließend die zwei Dienst-Adressen und Codes '
         'in der lokalen Oberfläche unter **Colab verbinden** eintragen. '
         'Keine FACER-/MediaPipe-Installation in Colab nötig: Segmentierung und Warping laufen lokal.\n\n'
-        'Beide Modelle teilen GPU-Speicher; die gemeinsame Nutzung auf einer T4 ist noch '
-        'nicht nachgewiesen. Alternativ die vorhandenen getrennten Dienstnotebooks verwenden. '
+        'Eine exklusive Modellverwaltung gibt Qwen vor SDXL und SDXL vor Qwen frei. '
+        'Das vermeidet gleichzeitige große GPU-Modelle, benötigt beim Wechsel aber erneutes Laden aus dem Cache. '
+        'Alternativ die vorhandenen getrennten Dienstnotebooks verwenden. '
         'Qwen prüft seine bestehenden Speichergrenzen. SDXL lädt erst bei der ersten '
         'Bildgenerierung mit dem vorhandenen CPU-Offload. Bei Cloudflare-Limits nicht '
         'wiederholt in kurzen Abständen neue Tunnel starten. Die bestehenden '
@@ -179,13 +180,12 @@ def build_service_notebook():
         'verwenden. [Colab-Nutzungsbedingungen und Grenzen](https://research.google.com/colaboratory/faq.html).')
     add('code', source + '\n')
     cells.append(base['cells'][2])
-    add('code', 'from src.face_actions.prepare_colab import build_payload\n'
-        'from src.face_actions.runtime import load_engine\n'
-        'from src.appearance.inpainting import SdxlInpainter\n'
-        "engine = load_engine(build_payload(), globals().get('engine'))\n"
-        "previous = globals().get('gpu_inpainter')\n"
-        "gpu_inpainter = SdxlInpainter(pipeline=getattr(previous, 'pipeline', None))\n"
-        "print('Qwen bereit. SDXL wird beim ersten Bildauftrag geladen.')\n")
+    add('code', 'from src.integrated_prototype.model_pool import ModelPool,ManagedActions,ManagedInpainter\n'
+        'ALLOW_MODEL_DOWNLOAD=False  # beim ersten bewussten Gewichtsdownload True setzen\n'
+        "if 'model_pool' not in globals(): model_pool=ModelPool()\n"
+        'engine=ManagedActions(model_pool,allow_download=ALLOW_MODEL_DOWNLOAD)\n'
+        'gpu_inpainter=ManagedInpainter(model_pool,allow_download=ALLOW_MODEL_DOWNLOAD)\n'
+        "print('Dienste vorbereitet. Nur das jeweils benötigte große Modell wird geladen.')\n")
     add('code', 'from src.face_actions.http_service import start_service as start_qwen\n'
         'from src.appearance.gpu_service import start_service as start_sdxl\n'
         "old_worker = globals().get('gpu_worker')\n"

@@ -41,12 +41,15 @@ def cached_model(name,factory):
     return MODELS[name]
 
 
-def common_mask(image,points,task):
+def common_mask(image,points,task,allow_download=False):
     region=TASKS[task][1]
     if region=='beard':
         from src.appearance.beard import creation_mask
         return creation_mask(image,points,part='moustache' if task=='add_moustache' else 'all')[0]
     if region=='hair':
+        if not allow_download:
+            from src.data_pipeline.occlusion import semantic_identity
+            semantic_identity()
         from src.appearance.masks import MaskProvider
         return MaskProvider().generate(image,'hair')[0]
     from src.landmarks.mapping import build_annotations
@@ -83,7 +86,7 @@ def execute(method,image,points,mask,task,seed,folder,allow_download,maskgan_che
         checkpoint=Path(maskgan_checkpoint) if maskgan_checkpoint else ROOT/'data/maskgan/checkpoints/label2face_512p/latest_net_G.pth'
         if not checkpoint.is_file():raise ValueError('MaskGAN-Checkpoint fehlt. Er wird nicht automatisch heruntergeladen.')
         if not allow_download:
-            required=['mobilenet0.25_Final.pth','face_parsing.farl.lapa.main_ema_136500_jit191.pt']
+            required=['mobilenet0.25_Final.pth','face_parsing.farl.celebm.main_ema_181500_jit.pt']
             if any(not (Path(torch.hub.get_dir())/'checkpoints'/p).is_file() for p in required):raise ValueError('FACER-Checkpoints fehlen im Torch-Hub-Cache.')
         import hashlib
         key=hashlib.sha256(np.asarray(image).tobytes()).hexdigest()
@@ -135,7 +138,11 @@ def main():
     contexts=[]
     for path in [ROOT/p for p in config['images']]:
         image=read_rgb(path).resize((512,512),Image.Resampling.LANCZOS);points=np.asarray(detect_landmarks(image)['pixel_xy'])
-        contexts.append((path,image,points,{task:common_mask(image,points,task) for task in args.tasks}))
+        masks={}
+        for task in args.tasks:
+            try:masks[task]=common_mask(image,points,task,args.allow_model_download)
+            except Exception as error:masks[task]=str(error)
+        contexts.append((path,image,points,masks))
     for method in args.methods:
         for path,image,points,masks in contexts:
             for task in args.tasks:
@@ -144,6 +151,7 @@ def main():
                 row=dict(image=path.name,task=task,method=method,seed=args.seed,resolution=[512,512])
                 start=time.perf_counter()
                 try:
+                    if not isinstance(mask,Image.Image):raise ValueError('Gemeinsame Vergleichsmaske fehlt: '+str(mask))
                     result,details=execute(method,image,points,mask,task,args.seed,folder,args.allow_model_download,args.maskgan_checkpoint)
                     result.save(folder/'result.png');image.save(folder/'original.png');mask.save(folder/'common-mask.png')
                     diff=abs(np.asarray(result).astype(float)-np.asarray(image).astype(float));inside=np.asarray(mask)>0

@@ -3,7 +3,7 @@ const $ = id => document.getElementById(id);
 let state = null, catalog = null, difference = false, rendering = "", active = false;
 const names = {ears:"Ohren",nose:"Nase",eyes:"Augen",eyebrows:"Augenbrauen",lips:"Lippen",upper_lip:"Oberlippe",lower_lip:"Unterlippe",mouth:"Mund",hair:"Haare",beard:"Bart",iris:"Iris",skin:"Haut"};
 const colors = {black:"Schwarz",dark_brown:"Dunkelbraun",brown:"Braun",blond:"Blond",red:"Rot",gray:"Grau",white:"Weiß",blue:"Blau",green:"Grün",hazel:"Haselnuss",current:"Passend zum Bild"};
-const styles = {full_beard:"Vollbart",moustache:"Schnurrbart",goatee:"Kinnbart",stubble:"Dreitagebart",beard_only:"Bart ohne Schnurrbart"};
+const styles = {full_beard:"Vollbart",moustache:"Schnurrbart",goatee:"Kinnbart",stubble:"Dreitagebart",beard_only:"Bart ohne Schnurrbart",short:"Kurz",long:"Lang",straight:"Glatt",curly:"Lockig",wavy:"Wellig"};
 async function api(url, payload) {
   const response = await fetch(url, payload === undefined ? {cache:"no-store"} : {method:"POST", headers:{"Content-Type":"application/json","X-Workbench":"1"}, body:JSON.stringify(payload)});
   const data = await response.json();
@@ -35,22 +35,22 @@ function option(select, value, label) { const item=document.createElement("optio
 function fill(select, entries) { select.replaceChildren(); entries.forEach(([value,label])=>option(select,value,label)); }
 function buildRegions() {
   const tool=$("tool").value;
-  fill($("region"), tool==="warp" ? Object.entries(catalog.regions) : tool==="color" ? ["hair","beard","iris","skin"].map(key=>[key,names[key]]) : [["beard","Bart"]]);
+  fill($("region"), tool==="warp" ? Object.entries(catalog.regions) : tool==="color" ? ["hair","beard","iris","skin"].map(key=>[key,names[key]]) : [["beard","Bart"],["hair","Frisur"]]);
   buildOperations();
 }
 function buildOperations() {
   const tool=$("tool").value, region=$("region").value;
-  fill($("operation"), tool==="warp" ? catalog.controls.filter(item=>item.region===region).map(item=>[item.operation,item.label]) : tool==="color" ? [...(region!=="skin" ? [["recolor","Umfärben"]] : []),["brightness","Heller / dunkler"]] : [["add","Hinzufügen"],["remove","Entfernen"]]);
+  fill($("operation"), tool==="warp" ? catalog.controls.filter(item=>item.region===region).map(item=>[item.operation,item.label]) : tool==="color" ? [...(region!=="skin" ? [["recolor","Umfärben"]] : []),["brightness","Heller / dunkler"]] : region==="hair" ? [["restyle","Frisur verändern"]] : [["add","Hinzufügen"],["remove","Entfernen"]]);
   buildOptions();
 }
 function buildOptions() {
   const tool=$("tool").value, region=$("region").value, operation=$("operation").value;
   $("direction-label").hidden=!(tool==="warp" || operation==="brightness");
-  $("color-label").hidden=!(operation==="recolor" || tool==="inpaint" && operation==="add");
+  $("color-label").hidden=!(operation==="recolor" || tool==="inpaint" && ["add","restyle"].includes(operation));
   $("style-label").hidden=tool!=="inpaint";
   $("side-label").hidden=!["eyes","eyebrows","iris","ears"].includes(region);
   fill($("color"), (tool==="inpaint" ? ["current",...catalog.palettes.beard] : catalog.palettes[region] || []).map(key=>[key,colors[key]]));
-  fill($("style"), (operation==="remove" ? ["full_beard","moustache","beard_only"] : catalog.styles).map(key=>[key,styles[key]]));
+  fill($("style"), (region==="hair" ? catalog.hairstyles : operation==="remove" ? ["full_beard","moustache","beard_only"] : catalog.styles).map(key=>[key,styles[key]]));
 }
 function directDecision() {
   const tool=$("tool").value, region=$("region").value, operation=$("operation").value;
@@ -63,6 +63,10 @@ function directDecision() {
 function render(next) {
   names.face="Gesicht";
   const previous=state; state=next;
+  document.querySelector("header .local").textContent=state.execution_location==="colab" ? "● In deiner Colab-Laufzeit" : "● Lokal auf deinem Rechner";
+  document.querySelector("footer").textContent=state.execution_location==="colab"
+    ? "Gesichter Studio · Bilder werden in deiner Colab-Laufzeit verarbeitet. Vor dem Beenden die Sitzung exportieren."
+    : "Gesichter Studio · Geometrie und Farbe bleiben lokal. Für generative Änderungen werden Bild und Maske an deinen verbundenen Colab-Dienst übertragen.";
   $("message").textContent=state.message; $("error").hidden=!state.error; $("error").textContent=state.error || "";
   $("status").classList.toggle("busy",state.busy); $("status-icon").textContent=state.busy ? "◌" : state.error ? "!" : "○";
   $("connection-message").textContent=state.error || state.message;

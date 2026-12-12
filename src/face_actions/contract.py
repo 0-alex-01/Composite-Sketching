@@ -5,16 +5,20 @@ from pathlib import Path
 
 VERSION=1
 PROTOCOL='face-actions-v1'
-PROMPT_VERSION='face-actions-v1.2'
+PROMPT_VERSION='face-actions-v1.3'
 LEVELS=('small','medium','strong')
 SIDES=('all','image-left','image-right')
 STYLES=('full_beard','moustache','goatee','stubble','beard_only')
+HAIRSTYLES=('short','long','straight','curly','wavy')
 REASONS=('ambiguous','ambiguous_side','multiple_changes','unsupported','no_change','capabilities')
 PALETTES={
     'hair':('black','dark_brown','brown','blond','red','gray','white'),
     'beard':('black','dark_brown','brown','blond','red','gray','white'),
     'iris':('brown','blue','green','gray','hazel'),
 }
+FACE_OPERATIONS=('jaw_width','jaw_angularity','cheek_width','cheekbone_definition',
+                 'chin_width','chin_length','chin_roundness','forehead_width','forehead_height')
+AUTOMATIC_FEATURES=('nose','eyes','lips','eyebrows','mouth','upper_lip','lower_lip','ears')
 
 
 def obj(properties):
@@ -29,7 +33,8 @@ def warp_keys():
     snapshot=Path(__file__).with_name('warp_keys.json')
     if snapshot.is_file():return [tuple(item) for item in json.loads(snapshot.read_text(encoding='utf8'))]
     from src.llm_edit.catalog import CATALOG
-    return sorted(CATALOG)
+    return sorted(key for key in CATALOG if key[0] in AUTOMATIC_FEATURES or
+                  key[0]=='face' and key[1] in FACE_OPERATIONS)
 
 
 def schema(keys=None):
@@ -57,6 +62,9 @@ def schema(keys=None):
             style=enum(STYLES if operation=='add' else ('full_beard','moustache','beard_only')),
             color=enum(('current',*PALETTES['beard']) if operation=='add' else ('current',)),
             selection=enum(('all',)),**shared)))
+    actions.append(obj(dict(tool=enum(('inpaint',)),region=enum(('hair',)),
+        operation=enum(('restyle',)),style=enum(HAIRSTYLES),
+        color=enum(('current',*PALETTES['hair'])),selection=enum(('all',)),**shared)))
     return obj(dict(schema_version=dict(type='integer',enum=[VERSION]),
         status=enum(('edit','clarify','noop','help')),
         action=dict(anyOf=[*actions,dict(type='null')]),
@@ -109,6 +117,11 @@ def validate(value,keys=None):
         if action['selection']!='all' and region!='iris':raise ValueError('Nur Iris unterstützt eine Farb-Seitenauswahl.')
     elif tool=='inpaint':
         expected=common|{'style','color'}
+        if region=='hair':
+            if operation!='restyle' or action.get('style') not in HAIRSTYLES or action.get('color') not in ('current',*PALETTES['hair']) or action['selection']!='all':
+                raise ValueError('Nicht unterstützter Frisurauftrag.')
+            if set(action)!=expected:raise ValueError('Zusätzliche oder fehlende Werkzeugparameter.')
+            return copy.deepcopy(value)
         if region!='beard' or operation not in ('add','remove') or action.get('style') not in STYLES:
             raise ValueError('Nicht unterstützter Bartauftrag.')
         if operation=='remove' and action['style'] not in ('full_beard','moustache','beard_only'):

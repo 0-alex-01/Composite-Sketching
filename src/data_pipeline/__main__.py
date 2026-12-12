@@ -12,6 +12,8 @@ def main():
     prep.add_argument('--config',type=Path)
     prep.add_argument('--limit',type=int)
     prep.add_argument('--rebuild',action='store_true')
+    prep.add_argument('--hand-model',type=Path,help='Optional vorhandenes MediaPipe-Handmodell; kein Download')
+    prep.add_argument('--segment-occlusions',action='store_true',help='Zusätzliche FACER-Sichtbarkeit; benötigt vorhandene Gewichte und RAM')
     embed=commands.add_parser('embed')
     embed.add_argument('--prepared',default='.cache/ffhq')
     embed.add_argument('--output',default='.cache/ffhq-index')
@@ -28,8 +30,11 @@ def main():
     try:
         if args.command=='prepare':
             from .prepare import prepare
+            config=json.loads(args.config.read_text(encoding='utf-8')) if args.config else {}
+            if args.hand_model:config['hand_model']=str(args.hand_model.expanduser().resolve())
+            if args.segment_occlusions:config['segment_occlusions']=True
             prepare(args.root,args.output,limit=args.limit,rebuild=args.rebuild,
-                    config=json.loads(args.config.read_text(encoding='utf-8')) if args.config else None)
+                    config=config)
         elif args.command=='rebind':
             import hashlib
             from .embeddings import SearchIndex
@@ -48,7 +53,7 @@ def main():
             encoder=HFEncoder(args.model,device=args.device,allow_download=args.allow_download)
             build_index(args.prepared,args.output,encoder,batch_size=args.batch_size,
                         include_review=args.include_review,rebuild=args.rebuild)
-    except (ValueError,OSError) as error:
+    except (ValueError,OSError,RuntimeError) as error:
         parser.exit(2,str(error)+'\n')
 
 

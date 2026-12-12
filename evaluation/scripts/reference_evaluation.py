@@ -43,11 +43,12 @@ def landmark_error(reference,image):
                 note='Similarity-aligned, independently redetected MediaPipe points; no identity or memory accuracy metric.')
 
 
-def main():
+def main(argv=None):
     parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--reference',required=True,type=Path)
     parser.add_argument('--description',required=True);parser.add_argument('--index',type=Path,default=ROOT/'.cache/ffhq-index')
     parser.add_argument('--session',type=Path,help='Optional ZIP export from the real editing session')
-    parser.add_argument('--output',type=Path,default=ROOT/'evaluation/results/reference');args=parser.parse_args();args.output.mkdir(parents=True,exist_ok=True)
+    parser.add_argument('--export-candidates',action='store_true',help='Fünf ausgeschlossene/referenzfreie Kandidaten für manuelle Studio-Auswahl speichern')
+    parser.add_argument('--output',type=Path,default=ROOT/'evaluation/results/reference');args=parser.parse_args(argv);args.output.mkdir(parents=True,exist_ok=True)
     reference=read_rgb(args.reference)
     report=dict(description=args.description,reference_sha256=hashlib.sha256(args.reference.read_bytes()).hexdigest(),
                 status='preparing',selection='human',warnings=['Explorative Fallstudie; keine allgemeine Leistungsbehauptung.'])
@@ -57,6 +58,10 @@ def main():
         ranking=index.search(args.description,exclude_hashes=[row['sha256'] for row in excluded])
         if not ranking['results']:raise ValueError('Keine Kandidaten nach Referenzausschluss.')
         report.update(status='retrieved',excluded=excluded,ranking=ranking,measurements={})
+        if args.export_candidates:
+            candidates=args.output/'candidates';candidates.mkdir(exist_ok=True)
+            for row in ranking['results']:
+                read_rgb(index.path(row['id'])).save(candidates/f'{row["rank"]:02d}-{row["id"]}.png')
         images=[('Referenz (nur Evaluation)',reference),('Automatisch Rang 1',read_rgb(index.path(ranking['results'][0]['id'])))]
         if args.session:
             with ZipFile(args.session) as archive:

@@ -50,7 +50,7 @@ class GermanTests(unittest.TestCase):
                ('Die Oberlippe war voller','upper_lip','upper_thickness','increase'),
                ('Die Lippen voller','lips','thickness','increase'),
                ('Die Augen weiter auseinander','eyes','spacing','increase'),
-               ('Der Kiefer markanter','face','jaw_width','increase'),
+               ('Der Kiefer markanter','face','jaw_angularity','increase'),
                ('Die Wangen schmaler','face','cheek_width','decrease')]
         interpreter=GermanInterpreter()
         for text,region,operation,direction in cases:
@@ -66,11 +66,11 @@ class GermanTests(unittest.TestCase):
         last=cases[1];action=interpreter.interpret(last[0])[0]['action']
         self.assertEqual(interpreter.interpret('Nein, doch ein bisschen weniger',action)[0]['action']['direction'],'decrease')
 
-    def test_positions_beard_color_and_unsupported_forehead_height(self):
+    def test_positions_beard_color_and_forehead_height(self):
         interpreter=GermanInterpreter()
         for text,region in [('Die Nase höher','nose'),('Die Augenbrauen tiefer','eyebrows'),('Die Ohren höher','ears')]:
             value,_=interpreter.interpret(text);self.assertEqual(value['action']['region'],region);self.assertEqual(value['action']['operation'],'shift_y')
-        self.assertEqual(interpreter.interpret('Die Stirn höher')[0]['status'],'clarify')
+        self.assertEqual(interpreter.interpret('Die Stirn höher')[0]['action']['operation'],'forehead_height')
         value,_=interpreter.interpret('Einen dunkelbraunen Vollbart hinzufügen')
         self.assertEqual(value['action']['tool'],'inpaint');self.assertEqual(value['action']['color'],'dark_brown')
         value,_=interpreter.interpret('Den Bart entfernen und Schnurrbart behalten')

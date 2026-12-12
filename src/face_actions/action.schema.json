@@ -30,75 +30,6 @@
             "region": {
               "type": "string",
               "enum": [
-                "cloth"
-              ]
-            },
-            "operation": {
-              "type": "string",
-              "enum": [
-                "collar_depth",
-                "collar_width",
-                "height",
-                "left_lift",
-                "right_lift",
-                "shift_x",
-                "shift_y",
-                "size",
-                "tilt_deg",
-                "width"
-              ]
-            },
-            "direction": {
-              "type": "string",
-              "enum": [
-                "increase",
-                "decrease"
-              ]
-            },
-            "selection": {
-              "type": "string",
-              "enum": [
-                "all"
-              ]
-            },
-            "intensity": {
-              "type": "string",
-              "enum": [
-                "small",
-                "medium",
-                "strong"
-              ]
-            },
-            "reference": {
-              "type": "string",
-              "enum": [
-                "current"
-              ]
-            }
-          },
-          "required": [
-            "tool",
-            "region",
-            "operation",
-            "direction",
-            "selection",
-            "intensity",
-            "reference"
-          ],
-          "additionalProperties": false
-        },
-        {
-          "type": "object",
-          "properties": {
-            "tool": {
-              "type": "string",
-              "enum": [
-                "warp"
-              ]
-            },
-            "region": {
-              "type": "string",
-              "enum": [
                 "ears"
               ]
             },
@@ -330,90 +261,14 @@
               "type": "string",
               "enum": [
                 "cheek_width",
+                "cheekbone_definition",
                 "chin_length",
-                "chin_shift",
+                "chin_roundness",
                 "chin_width",
+                "forehead_height",
                 "forehead_width",
-                "height",
-                "jaw_width",
-                "left_width",
-                "right_width",
-                "shift_x",
-                "shift_y",
-                "size",
-                "temple_width",
-                "tilt_deg",
-                "width"
-              ]
-            },
-            "direction": {
-              "type": "string",
-              "enum": [
-                "increase",
-                "decrease"
-              ]
-            },
-            "selection": {
-              "type": "string",
-              "enum": [
-                "all"
-              ]
-            },
-            "intensity": {
-              "type": "string",
-              "enum": [
-                "small",
-                "medium",
-                "strong"
-              ]
-            },
-            "reference": {
-              "type": "string",
-              "enum": [
-                "current"
-              ]
-            }
-          },
-          "required": [
-            "tool",
-            "region",
-            "operation",
-            "direction",
-            "selection",
-            "intensity",
-            "reference"
-          ],
-          "additionalProperties": false
-        },
-        {
-          "type": "object",
-          "properties": {
-            "tool": {
-              "type": "string",
-              "enum": [
-                "warp"
-              ]
-            },
-            "region": {
-              "type": "string",
-              "enum": [
-                "hair"
-              ]
-            },
-            "operation": {
-              "type": "string",
-              "enum": [
-                "hairline_curve",
-                "hairline_lift",
-                "height",
-                "left_volume",
-                "right_volume",
-                "shift_x",
-                "shift_y",
-                "size",
-                "tilt_deg",
-                "top_height",
-                "width"
+                "jaw_angularity",
+                "jaw_width"
               ]
             },
             "direction": {
@@ -619,74 +474,6 @@
                 "shift_x",
                 "shift_y",
                 "tilt_deg",
-                "width"
-              ]
-            },
-            "direction": {
-              "type": "string",
-              "enum": [
-                "increase",
-                "decrease"
-              ]
-            },
-            "selection": {
-              "type": "string",
-              "enum": [
-                "all"
-              ]
-            },
-            "intensity": {
-              "type": "string",
-              "enum": [
-                "small",
-                "medium",
-                "strong"
-              ]
-            },
-            "reference": {
-              "type": "string",
-              "enum": [
-                "current"
-              ]
-            }
-          },
-          "required": [
-            "tool",
-            "region",
-            "operation",
-            "direction",
-            "selection",
-            "intensity",
-            "reference"
-          ],
-          "additionalProperties": false
-        },
-        {
-          "type": "object",
-          "properties": {
-            "tool": {
-              "type": "string",
-              "enum": [
-                "warp"
-              ]
-            },
-            "region": {
-              "type": "string",
-              "enum": [
-                "neck"
-              ]
-            },
-            "operation": {
-              "type": "string",
-              "enum": [
-                "curve",
-                "height",
-                "lower_width",
-                "shift_x",
-                "shift_y",
-                "size",
-                "tilt_deg",
-                "upper_width",
                 "width"
               ]
             },
@@ -1416,6 +1203,83 @@
               "type": "string",
               "enum": [
                 "current"
+              ]
+            },
+            "selection": {
+              "type": "string",
+              "enum": [
+                "all"
+              ]
+            },
+            "intensity": {
+              "type": "string",
+              "enum": [
+                "small",
+                "medium",
+                "strong"
+              ]
+            },
+            "reference": {
+              "type": "string",
+              "enum": [
+                "current"
+              ]
+            }
+          },
+          "required": [
+            "tool",
+            "region",
+            "operation",
+            "style",
+            "color",
+            "selection",
+            "intensity",
+            "reference"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "tool": {
+              "type": "string",
+              "enum": [
+                "inpaint"
+              ]
+            },
+            "region": {
+              "type": "string",
+              "enum": [
+                "hair"
+              ]
+            },
+            "operation": {
+              "type": "string",
+              "enum": [
+                "restyle"
+              ]
+            },
+            "style": {
+              "type": "string",
+              "enum": [
+                "short",
+                "long",
+                "straight",
+                "curly",
+                "wavy"
+              ]
+            },
+            "color": {
+              "type": "string",
+              "enum": [
+                "current",
+                "black",
+                "dark_brown",
+                "brown",
+                "blond",
+                "red",
+                "gray",
+                "white"
               ]
             },
             "selection": {

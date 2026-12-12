@@ -1,0 +1,11 @@
+{
+  "max_yaw": 15,
+  "max_pitch": 15,
+  "max_roll": 10,
+  "segment_occlusions": true,
+  "review_glasses": false,
+  "max_hand_overlap": 0.02,
+  "min_semantic_visibility": 0.25,
+  "max_hair_overlap": 0.12,
+  "require_occlusion_check": true
+}

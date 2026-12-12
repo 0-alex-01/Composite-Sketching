@@ -47,6 +47,11 @@ class StartingFaces:
             if self.index is None:
                 try:self.index=SearchIndex(self.index_path)
                 except OSError as error:raise ValueError('Semantischer Suchindex fehlt. Zuerst Embeddings erstellen; der Bildbestand ist schon manuell durchsuchbar.') from error
+            manifest=load_manifest(self.prepared)
+            if self.index.index.get('dataset_fingerprint')!=manifest['fingerprint']:
+                raise ValueError('Suchindex ist veraltet. Nach dem Qualitätsimport den inkrementellen Embedding-Befehl erneut ausführen.')
+            if Path(self.index.index['root']).resolve()!=Path(manifest['root']).resolve():
+                raise ValueError('Suchindex gehört zu einem anderen Datenroot. Index neu binden oder passend aufbauen.')
             result=self.index.search(text,top_k=5,offset=offset)
             result.update(mode='semantic',label='Passende Startbilder · '+result['model'])
             paths={r['id']:self.index.path(r['id']) for r in result['results']}

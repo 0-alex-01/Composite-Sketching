@@ -27,7 +27,8 @@ def atomic_json(path, value):
 
 
 class LandmarkWorker:
-    def __init__(self):
+    def __init__(self, hand_model=None):
+        self.hand_model=hand_model
         import importlib.util
         python = Path(sys.executable) if importlib.util.find_spec('mediapipe') else (
             ROOT/'src/landmarks/.venv'/('Scripts/python.exe' if os.name=='nt' else 'bin/python'))
@@ -42,12 +43,15 @@ class LandmarkWorker:
     def __call__(self, path):
         if self.process.poll() is not None:raise RuntimeError(f'Landmarkenprozess beendet. Siehe {self.log}')
         try:
-            self.process.stdin.write(json.dumps(dict(path=str(path)))+'\n')
+            self.process.stdin.write(json.dumps(dict(path=str(path),hand_model=self.hand_model))+'\n')
             self.process.stdin.flush()
         except OSError as error:raise RuntimeError(f'Landmarkenprozess nicht erreichbar. Siehe {self.log}') from error
         line = self.process.stdout.readline()
         if not line: raise RuntimeError(f'Landmarkenprozess beendet. Siehe {self.log}')
-        return json.loads(line)
+        result=json.loads(line)
+        if result.get('infrastructure_error'):
+            raise RuntimeError('Modell konnte nicht initialisiert werden; keine Bildentscheidung: '+result['infrastructure_error'])
+        return result
 
     def close(self):
         try:self.process.stdin.close()
@@ -72,13 +76,23 @@ def prepare(root, output, *, config=None, limit=None, rebuild=False, detector=No
     if not isinstance(supplied,dict) or not set(supplied)<=set(DEFAULTS):raise ValueError('Unbekannte Qualitätskonfiguration.')
     config = dict(DEFAULTS,**supplied)
     for key,value in config.items():
-        if key=='require_occlusion_check':
-            if type(value) is not bool:raise ValueError('require_occlusion_check muss boolesch sein.')
+        if key in ('require_occlusion_check','segment_occlusions','review_glasses'):
+            if type(value) is not bool:raise ValueError(key+' muss boolesch sein.')
+        elif key=='hand_model':
+            if value is not None and (not isinstance(value,str) or not Path(value).is_file()):
+                raise ValueError('hand_model muss auf ein vorhandenes lokales .task-Modell zeigen.')
         elif isinstance(value,bool) or not isinstance(value,(int,float)) or not math.isfinite(value) or value<0:
             raise ValueError('Ungültiger Qualitätsgrenzwert: '+key)
     # Include code and model identity, so a filter update invalidates old decisions.
     model = ROOT/'src/landmarks/models/face_landmarker.task'
+    semantic_weights=None
+    if config['segment_occlusions']:
+        from .occlusion import semantic_identity
+        semantic_weights=semantic_identity()
     version = signature(dict(config=config, code=hashlib.sha256(Path(__file__).with_name('quality.py').read_bytes()).hexdigest(),
+                            semantic_weights=semantic_weights,
+                            occlusion_code=hashlib.sha256(Path(__file__).with_name('occlusion.py').read_bytes()).hexdigest(),
+                            hand_model=hashlib.sha256(Path(config['hand_model']).read_bytes()).hexdigest() if config['hand_model'] else None,
                             detector_code=hashlib.sha256((ROOT/'src/landmarks/detector.py').read_bytes()).hexdigest(),
                             detector_environment=hashlib.sha256((ROOT/'src/landmarks/uv.lock').read_bytes()).hexdigest(),
                             model=hashlib.sha256(model.read_bytes()).hexdigest() if model.exists() else 'missing'))
@@ -99,8 +113,12 @@ def prepare(root, output, *, config=None, limit=None, rebuild=False, detector=No
     selected = paths if limit is None else paths[:limit]
     counts = dict(discovered=len(paths),selected=len(selected),filtered=0,cache_hits=0,metadata_only=0,errors=0)
     worker = None
+    semantic = None
     started = time.perf_counter()
     try:
+        if config['segment_occlusions']:
+            from .occlusion import SemanticOcclusions
+            semantic=SemanticOcclusions(identity=semantic_weights)
         for index,path in enumerate(selected):
             relative = path.relative_to(root).as_posix()
             stat = path.stat()
@@ -122,8 +140,10 @@ def prepare(root, output, *, config=None, limit=None, rebuild=False, detector=No
                               bytes=stat.st_size,mtime_ns=stat.st_mtime_ns,filter_version=version)
                 try:
                     image = read_rgb(path)
-                    if detector is None and worker is None: worker = LandmarkWorker()
+                    if detector is None and worker is None: worker = LandmarkWorker(config['hand_model'])
                     detection = (detector or worker)(path)
+                    if config['segment_occlusions'] and not detection.get('error'):
+                        detection.setdefault('occlusions',{})['semantic']=semantic(image,detection)
                     record.update(size=list(image.size),**assess(image,detection,config))
                 except (OSError,ValueError,Image.DecompressionBombError) as error:
                     record.update(status='rejected',reasons=['unreadable_image'],preferences=[],error=str(error),size=None)
@@ -136,6 +156,11 @@ def prepare(root, output, *, config=None, limit=None, rebuild=False, detector=No
         for (encoded,) in db.execute('SELECT record FROM images ORDER BY path'):
             record=json.loads(encoded)
             if record['relative_path'] not in all_rel:continue
+            if record.get('filter_version')!=version:
+                # A limited run after a filter change must not publish old
+                # decisions as if they were produced by the new configuration.
+                record.update(automatic_status_previous=record['status'],status='review',
+                    preferences=[*record.get('preferences',[]),'filter_config_outdated'])
             # Raw 478-point detections remain in SQLite. Loading them for every
             # image into one JSON manifest would consume gigabytes at FFHQ scale.
             record.pop('landmarks',None)

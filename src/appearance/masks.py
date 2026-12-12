@@ -146,6 +146,11 @@ class MaskProvider:
             labels,confidence=self.segmenter.segment_with_confidence(image,require_single=True,face_landmarks=reference)
         else:labels = self.segmenter.segment(image, require_single=True,face_landmarks=reference)
         names = tuple(self.segmenter.parser.label_names)
+        if region=='hair' and options.get('hairstyle'):
+            from .hair import hairstyle_mask
+            mask=hairstyle_mask(labels,names,reference,image.size,options['hairstyle'])
+            return mask,dict(provider='facer-reviewed-hairstyle-support-v1',review_required=True,
+                style=options['hairstyle'],note='Gesicht und Ohren geschützt; bei langem Haar sind seitlicher Hintergrund und Schulterbereich freigegeben. Maske prüfen.')
         wanted = ('hair',) if region == 'hair' else ('face', 'skin', 'nose', 'lr', 'rr', 'neck')
         ids = [index for index, name in enumerate(names) if name in wanted]
         mask = Image.fromarray(np.isin(np.asarray(labels), ids).astype('uint8') * 255)

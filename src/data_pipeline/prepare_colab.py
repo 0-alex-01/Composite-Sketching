@@ -37,6 +37,9 @@ def build_notebook():
         "with zipfile.ZipFile(io.BytesIO(SOURCE)) as archive: archive.extractall(PROJECT)\n"
         "for name,expected in json.loads((PROJECT/'manifest.json').read_text()).items():\n"
         "    assert hashlib.sha256((PROJECT/name).read_bytes()).hexdigest()==expected,name\n"
+        "loaded=sys.modules.get('src')\n"
+        "if loaded is not None and Path(getattr(loaded,'__file__','')).resolve()!=(PROJECT/'src/__init__.py').resolve():\n"
+        "    raise RuntimeError('Andere Projektversion importiert; frische Colab-Laufzeit verwenden.')\n"
         "sys.path.insert(0,str(PROJECT))\n")
     add('markdown','## Private Bilder einbinden\n\n'
         'Mount optional Google Drive; ändere DATA_ROOT auf den Ordner mit deinen FFHQ-Teilordnern. '

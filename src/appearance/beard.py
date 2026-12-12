@@ -15,7 +15,7 @@ MODEL_URL = ('https://raw.githubusercontent.com/prashants975/Beard-Hair-Image-Se
              + REVISION + '/models/best_hair_117_epoch_v4.pt')
 MODEL_SHA256 = '6cc66194fe2ab067cced94f9831ea4ac93961d8323ce541193d4eb0aaf9e2e6a'
 MODEL_BYTES = 92_276_690
-MODEL_PATH = ROOT / '.cache/beard-segmentation/beard-hair-yolov8l.pt'
+MODEL_PATH = Path(os.environ.get('COMPOSITE_BEARD_MODEL',ROOT / '.cache/beard-segmentation/beard-hair-yolov8l.pt'))
 PARTS = ('all', 'moustache', 'beard-only')
 MODES = ('detect', 'create')
 REVIEW_SCORE = .70  # Review label only; never raises the .25 candidate cutoff.

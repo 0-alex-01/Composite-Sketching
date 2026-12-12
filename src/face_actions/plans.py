@@ -12,6 +12,11 @@ BEARDS={
     'beard_only':('beard-only','A beard on both cheeks, chin and jaw. Clean-shaven upper lip, no moustache.'),
 }
 PRESERVE=' Realistic individual facial hairs. Preserve the same person, lips, nose, jaw shape, lighting and photographic style.'
+HAIR_DESCRIPTIONS=dict(short='Short naturally cut hair, realistic individual strands.',
+    long='Long natural hair extending down beside the face toward the shoulders.',
+    straight='Natural straight hair, preserve the current approximate hair length.',
+    curly='Natural curly hair, detailed realistic curls, preserve the current approximate hair length.',
+    wavy='Natural softly wavy hair, preserve the current approximate hair length.')
 
 
 def plan_for(decision):
@@ -33,6 +38,13 @@ def plan_for(decision):
         else:options.update(amount=0.,brightness=(4.,8.,12.)[level]*(1 if action['direction']=='increase' else -1),
             preserve_luminance=True)
         job=dict(action='color',region=region,parameters=options)
+    elif region=='hair':
+        mask.update(hairstyle=action['style'])
+        shade=' Preserve the existing hair color.' if action['color']=='current' else ' '+action['color'].replace('_',' ')+' hair.'
+        job=dict(action='inpaint',region='hair',operation='hairstyle',
+            prompt=HAIR_DESCRIPTIONS[action['style']]+shade+' Preserve the same face, ears, eyes, forehead, skin texture and lighting.',
+            negative_prompt='different person, distorted face, waxy skin, artifacts, hat, jewelry',
+            parameters=dict(seed=42,steps=25,max_side=1024,guidance=7.5,strength=(.80,.90,.99)[level]))
     else:
         part,description=BEARDS[action['style']]
         adding=action['operation']=='add'

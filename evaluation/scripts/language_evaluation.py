@@ -16,7 +16,8 @@ from src.integrated_prototype.language import GermanInterpreter,LocalQwenActions
 
 def run(backend,cases_path,output,engine=None):
     cases=json.loads(cases_path.read_text(encoding='utf-8'))
-    report=dict(backend=backend,interpreter_version=VERSION if backend=='rules' else 'Qwen face-actions-v1.2',cases_sha256=hashlib.sha256(cases_path.read_bytes()).hexdigest(),
+    from src.face_actions.contract import PROMPT_VERSION
+    report=dict(backend=backend,interpreter_version=VERSION if backend=='rules' else PROMPT_VERSION,cases_sha256=hashlib.sha256(cases_path.read_bytes()).hexdigest(),
                 scope='Language interpretation only; no image execution or visual quality',results=[])
     output.mkdir(parents=True,exist_ok=True)
     if engine is not None:report['model_metadata']=getattr(engine,'metadata',{})
@@ -43,6 +44,7 @@ def run(backend,cases_path,output,engine=None):
                 row['fields']={key:actual.get(key)==value for key,value in case['expected'].items()}
         except Exception as error:row.update(schema_valid=False,passed=False,error=str(error))
         row['seconds']=time.perf_counter()-started;report['results'].append(row)
+        (output/(backend+'-partial.json')).write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding='utf-8')
     groups=defaultdict(list)
     for row in report['results']:groups[(row['split'],row['category'])].append(row)
     report['summary']=[dict(split=split,category=category,count=len(rows),passed=sum(r['passed'] for r in rows),
@@ -94,7 +96,7 @@ def run(backend,cases_path,output,engine=None):
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--backend',choices=['rules','qwen-small','qwen-strong'],default='rules')
-    parser.add_argument('--cases',type=Path,default=ROOT/'evaluation/datasets/language_cases.json')
+    parser.add_argument('--cases',type=Path,default=ROOT/'evaluation/datasets/language_cases_v13.json')
     parser.add_argument('--output',type=Path,default=ROOT/'evaluation/results/language');args=parser.parse_args();run(args.backend,args.cases,args.output)
 
 

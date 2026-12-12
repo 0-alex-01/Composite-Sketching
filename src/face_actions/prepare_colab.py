@@ -51,7 +51,7 @@ def build_notebook():
         if kind=='code':value.update(outputs=[],execution_count=None)
         cells.append(value)
     add('markdown','# Qwen: Warping, Farbe und Bart getrennt prüfen\n\n'
-        '**Neue Fassung face-actions-v1.1, noch ohne neuen GPU-Testbericht.** '
+        f'**Aktueller Vertrag {contract.PROMPT_VERSION}, noch ohne neuen GPU-Testbericht.** '
         'Der eingereichte Lauf der vorherigen Fassung erreichte 13/20. '
         '20 unveränderte Textfälle, Ziel mindestens 18 exakt korrekt. '
         'Rückfragen und Nichtänderungen bearbeiten kein Bild. Keine Wortlisten korrigieren Modellantworten.\n\n'

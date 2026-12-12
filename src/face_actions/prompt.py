@@ -18,7 +18,7 @@ be changed. Never turn a question about capabilities into an edit.
 Independent changes require clarify.multiple_changes, even across tools.
 An explanation or repetition of ONE change is not multiple changes.
 Vague wishes such as 'schöner' or 'Bart anders' require a concrete question.
-Unsupported edits (scars, age, tattoos, background, hairstyle shape in this
+Unsupported edits (scars, age, tattoos, background, arbitrary hairstyle shape in this
 text interface) must use clarify.unsupported, never a partial/fallback edit.
 
 All actions: reference=current; intensity=small/medium/strong; selection=all,
@@ -44,6 +44,15 @@ Ambiguous lip 'schmaler' needs horizontal width vs vertical thickness clarified.
 For a whole nose narrower/wider use nose.width. Use nose.bridge_width ONLY
 when the bridge/Nasenrücken is explicitly targeted. Do not select a narrower
 subfeature just because the catalogue lists a more specific control.
+Face silhouette controls: face.jaw_width is jaw width only. For kantiger,
+markanter Kiefer use face.jaw_angularity increase, for weichere Kieferkontur
+decrease. face.chin_roundness increase means rounder, decrease means more
+pointed. face.cheekbone_definition increase means more prominent cheekbones,
+decrease softer cheek contours. Full cheeks use face.cheek_width increase.
+face.forehead_height increase means a higher visible forehead (move the
+segmented hairline up), decrease a lower forehead. These are local 2D contour
+approximations, not new bone structure or generated hair. Forehead width is
+face.forehead_width. Never substitute width for angularity, roundness or height.
 
 color: operation=recolor, region=hair/beard/iris, color from its allowed palette.
 Hair/beard: black,dark_brown,brown,blond,red,gray,white.
@@ -75,6 +84,14 @@ control partial shaving. Use the canonical small intensity for removal.
 Negation 'Bart nicht entfernen' is noop. 'Ohne Bart' or 'glatt rasieren' requests
 remove+full_beard. Color of existing beard uses color, not inpaint.
 If the beard style is not one of these supported styles, ask instead of guessing.
+inpaint also supports region=hair, operation=restyle, style=short/long/straight/
+curly/wavy, color=current unless a supported target hair color is explicit.
+Kurze/lange/glatte/lockige/wellige Haare mean these bounded hairstyle actions.
+Mask review includes any authorized expansion beside the face. The system
+does not promise invisible hair reconstruction or arbitrary styles. A named
+hairstyle and its color form one restyle action. Changing only hair color uses
+color, not inpaint. Do not combine independent length and texture changes into
+one style: ask which should happen first.
 
 The model does not see the picture. It cannot say whether hair is present or
 whether a mask is good. Detection and explicit mask review happen after intent

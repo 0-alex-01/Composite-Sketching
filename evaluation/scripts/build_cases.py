@@ -74,6 +74,35 @@ def build():
 def main():
     path=ROOT/'evaluation/datasets/language_cases.json';path.parent.mkdir(parents=True,exist_ok=True)
     cases=build();path.write_text(json.dumps(cases,ensure_ascii=False,indent=2)+'\n',encoding='utf-8');print(len(cases),path)
+    current=build_current()
+    current_path=path.with_name('language_cases_v13.json')
+    current_path.write_text(json.dumps(current,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+    print(len(current),current_path)
+
+
+def build_current():
+    """Keep the old 62-case dataset intact; new capabilities need new truths."""
+    cases=build()
+    for case in cases:
+        case.update(split='known_regression',contract='face-actions-v1.3')
+        if case['text']=='Der Kiefer war markanter':case['expected']['operation']='jaw_angularity'
+        if case['text']=='Die Haare kürzer':
+            case['expected']=dict(tool='inpaint',region='hair',operation='restyle',style='short',color='current',
+                                  intensity='small',selection='all',reference='current')
+    wishes=[('Der Kiefer kantiger','jaw_angularity','increase'),('Die Kieferkontur weicher','jaw_angularity','decrease'),
+        ('Das Kinn runder','chin_roundness','increase'),('Das Kinn spitzer','chin_roundness','decrease'),
+        ('Die Wangenknochen ausgeprägter','cheekbone_definition','increase'),
+        ('Die Wangenkonturen weicher','cheekbone_definition','decrease'),
+        ('Die Stirn höher','forehead_height','increase'),('Die Stirn niedriger','forehead_height','decrease')]
+    for text,operation,direction in wishes:
+        cases.append(dict(text=text,category='Neue 2D-Kontur',expected=dict(tool='warp',region='face',operation=operation,
+            direction=direction,intensity='small',selection='all',reference='current')))
+    for text,style,color in [('Die Haare lockiger','curly','current'),('Lange blonde Haare','long','blond'),
+                             ('Die Haare glatter','straight','current'),('Die Haare welliger','wavy','current')]:
+        cases.append(dict(text=text,category='Frisur',expected=dict(tool='inpaint',region='hair',operation='restyle',style=style,color=color,
+            intensity='small',selection='all',reference='current')))
+    for i,case in enumerate(cases[62:],63):case.update(id=f'L{i:02d}',split='development',contract='face-actions-v1.3')
+    return cases
 
 
 if __name__=='__main__':main()

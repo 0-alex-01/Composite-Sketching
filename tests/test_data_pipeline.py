@@ -41,6 +41,20 @@ class PipelineTests(unittest.TestCase):
     def run_prepare(self,**kwargs):return prepare(self.root,self.out,config=self.config,detector=self.detect,progress=lambda _:None,**kwargs)
     def image(self,path,color):Image.new('RGB',(300,300),color).save(self.root/path)
 
+    def test_partial_run_after_config_change_does_not_accept_stale_decisions(self):
+        self.image('00000/a.png','red');self.image('00000/b.png','blue')
+        self.run_prepare()
+        encoder=Encoder();indexdir=self.base/'index'
+        build_index(self.out,indexdir,encoder,progress=lambda _:None)
+        self.config['max_yaw']=170
+        result=self.run_prepare(limit=1)
+        stale=next(row for row in result['images'] if row['relative_path']=='00000/b.png')
+        self.assertEqual(stale['status'],'review')
+        self.assertIn('filter_config_outdated',stale['preferences'])
+        from src.integrated_prototype.retrieval import StartingFaces
+        faces=StartingFaces(self.out,indexdir);faces.index=SearchIndex(indexdir,encoder=encoder)
+        with self.assertRaisesRegex(ValueError,'Suchindex ist veraltet'):faces.search('Ein Gesicht')
+
     def test_two_subsets_new_changed_unchanged_and_versioned_embeddings(self):
         self.image('00000/a.png','red');self.image('00000/b.png','blue')
         before={p:p.read_bytes() for p in self.root.rglob('*.png')}

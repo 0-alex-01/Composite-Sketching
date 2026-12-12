@@ -4,7 +4,7 @@ import re
 import unicodedata
 from src.face_actions.contract import validate
 
-VERSION='german-controls-v1.1'
+VERSION='german-controls-v1.2'
 
 
 def plain(text):
@@ -67,14 +67,24 @@ class GermanInterpreter:
         intensity=level
         action=dict(tool='warp',region=region,operation='width',direction='increase',intensity=intensity,selection=side,reference='current')
         if region not in ('eyes','ears','eyebrows'):action['selection']='all'
-        decrease=bool(re.search(r'schmaler|schlanker|kleiner|kurzer|kurzen|dunner|weniger voll|naher zusammen|weniger absteh|enger',t))
-        increase=bool(re.search(r'breiter|grosser|langer|verlangern|\bvoll(?:er|e|en|ere|eren)?\b|dicker|weiter auseinander|markanter|kantiger|absteh',t))
+        if region=='hair' and re.search(r'kurz|lang|lockig|wellig|glatt',t):
+            matches=[style for pattern,style in [('kurz','short'),('lang','long'),('lockig','curly'),('wellig','wavy'),('glatt','straight')] if re.search(pattern,t)]
+            if len(matches)>1:return ask('Bitte Haarlänge und Haarstruktur nacheinander ändern.','multiple_changes')
+            shade=next((color for word,color in [('dunkelbraun','dark_brown'),('braun','brown'),('schwarz','black'),('blond','blond'),('grau','gray'),('rot','red'),('weiss','white')] if word in t),'current')
+            action=dict(tool='inpaint',region='hair',operation='restyle',style=matches[0],color=shade,
+                        intensity=level,selection='all',reference='current')
+            return finish(dict(schema_version=1,status='edit',action=action,reason=None,question=None))
+        decrease=bool(re.search(r'schmaler|schlanker|kleiner|kurzer|kurzen|dunner|weniger voll|naher zusammen|naher (?:am|an den) kopf|weniger absteh|enger|weicher|spitzer',t))
+        increase=bool(re.search(r'breiter|grosser|langer|verlangern|\bvoll(?:er|e|en|ere|eren)?\b|dicker|weiter auseinander|markanter|kantiger|absteh|runder|ausgepragt',t))
         if decrease and increase and not re.search(r'weniger (?:voll|absteh)',t):return ask('Soll der Bereich vergrößert oder verkleinert werden?')
         action['direction']='decrease' if decrease else 'increase'
         if re.search(r'hoher|tiefer|niedriger',t):
             if increase or decrease:return ask('Bitte Form und Position in getrennten Schritten ändern.','multiple_changes')
-            if region not in ('nose','eyes','eyebrows','ears'):return ask('Für diesen Bereich ist diese Höhenänderung noch nicht freigegeben.','unsupported')
-            action.update(operation='shift_y',direction='decrease' if 'hoher' in t else 'increase')
+            if region=='face' and 'stirn' in t:
+                action.update(operation='forehead_height',direction='increase' if 'hoher' in t else 'decrease')
+            elif region in ('nose','eyes','eyebrows','ears'):
+                action.update(operation='shift_y',direction='decrease' if 'hoher' in t else 'increase')
+            else:return ask('Für diesen Bereich ist diese Höhenänderung noch nicht freigegeben.','unsupported')
             return finish(dict(schema_version=1,status='edit',action=action,reason=None,question=None))
         if region=='beard' and re.search(r'hinzufug|erganz|hatte|hat |wachse|bart dazu|entfern|ohne bart|keinen? bart|rasi|weg',t):
             remove=bool(re.search(r'entfern|ohne bart|keinen? bart|rasi|weg',t))
@@ -111,10 +121,14 @@ class GermanInterpreter:
         elif region=='eyes':action['operation']='spacing' if re.search(r'abstand|auseinander|zusammen',t) else 'opening' if re.search(r'offener|geschlossener',t) else 'size' if re.search(r'grosser|kleiner',t) else 'width'
         elif region=='eyebrows':action['operation']='height' if re.search(r'dicker|dunner',t) else 'width'
         elif region=='ears':
-            action['operation']='protrusion' if 'absteh' in t else 'size' if re.search(r'grosser|kleiner',t) else 'height' if re.search(r'langer|kurzer',t) else 'shift_y' if re.search(r'hoher|tiefer',t) else 'width'
+            action['operation']='protrusion' if 'absteh' in t or re.search(r'naher (?:am|an den) kopf',t) else 'size' if re.search(r'grosser|kleiner',t) else 'height' if re.search(r'langer|kurzer',t) else 'shift_y' if re.search(r'hoher|tiefer',t) else 'width'
             if action['operation']=='shift_y':action['direction']='decrease' if 'hoher' in t else 'increase'
         elif region=='face':
-            action['operation']='jaw_width' if 'kiefer' in t else 'cheek_width' if 'wange' in t else 'forehead_width' if 'stirn' in t else 'chin_length' if 'kinn' in t and re.search(r'langer|kurzer',t) else 'chin_width' if 'kinn' in t else None
+            action['operation']=('jaw_angularity' if re.search(r'kiefer|gesicht',t) and re.search(r'kantig|markant|weich',t)
+                else 'chin_roundness' if 'kinn' in t and re.search(r'rund|spitz',t)
+                else 'cheekbone_definition' if re.search(r'wangenknochen|wangenkontur',t) and re.search(r'ausgepragt|markant|weich',t) or 'wange' in t and 'weich' in t
+                else 'jaw_width' if 'kiefer' in t else 'cheek_width' if 'wange' in t else 'forehead_width' if 'stirn' in t
+                else 'chin_length' if 'kinn' in t and re.search(r'langer|kurzer',t) else 'chin_width' if 'kinn' in t else None)
             if action['operation'] is None:return ask('Möchtest du Kiefer, Kinn, Wangen oder Stirnbreite verändern?')
         if action['tool']=='warp' and not (increase or decrease or re.search(r'hoher|tiefer',t)):
             return ask('Soll der Bereich breiter, schmaler, größer oder kleiner werden?')

@@ -11,6 +11,11 @@ import types
 
 MODEL_ID = 'Qwen/Qwen3-14B'
 MODEL_REVISION = '40c069824f4251a91eefaf281ebe4c544efd3e18'
+MODEL_PROFILES = {
+    'qwen2.5-1.5b': dict(model='Qwen/Qwen2.5-1.5B-Instruct',revision='989aa7980e4cf806f80c7fef2b1adb7bc71aa306',min_total_gib=3,min_free_gib=2,disk_gib=6),
+    'qwen3-4b': dict(model='Qwen/Qwen3-4B-Instruct-2507',revision='cdbee75f17c01a7cc42f958dc650907174af0554',min_total_gib=6,min_free_gib=4,disk_gib=12),
+    'qwen3-14b': dict(model=MODEL_ID,revision=MODEL_REVISION,min_total_gib=14,min_free_gib=12,disk_gib=35),
+}
 PACKAGES = ('transformers==4.57.1', 'accelerate==1.11.0',
             'bitsandbytes==0.48.2', 'lm-format-enforcer==0.11.3',
             'huggingface-hub==0.36.0', 'tokenizers==0.22.1')
@@ -49,6 +54,10 @@ class ColabInterpreter:
         self.payload = payload
         self.contract = contract_for(payload)
         self.model = None
+        profile=payload.get('model_profile','qwen3-14b')
+        if profile not in MODEL_PROFILES:raise ValueError('Unbekanntes Qwen-Modellprofil.')
+        self.profile=MODEL_PROFILES[profile]
+        self.model_id,self.model_revision=self.profile['model'],self.profile['revision']
         self.n_ctx=payload.get('context_tokens',4096)
         self.max_tokens=payload.get('max_output_tokens',256 if hasattr(self.contract,'messages_for_request') else 128)
         if type(self.n_ctx) is not int or self.n_ctx not in (4096,8192) or type(self.max_tokens) is not int or self.max_tokens not in (128,256,384):
@@ -61,29 +70,35 @@ class ColabInterpreter:
         if not torch.cuda.is_available():
             raise RuntimeError('Keine CUDA-GPU. In Colab unter Laufzeit > Laufzeittyp ändern eine GPU wählen.')
         free, total = torch.cuda.mem_get_info()
-        if total < 14 * 1024**3 or free < 12 * 1024**3:
-            raise RuntimeError('Mindestens 14 GiB GPU-Speicher und 12 GiB frei benötigt. Andere Modelle freigeben oder eine größere GPU wählen.')
+        if total < self.profile['min_total_gib'] * 1024**3 or free < self.profile['min_free_gib'] * 1024**3:
+            raise RuntimeError(f"Für {self.model_id} mindestens {self.profile['min_total_gib']} GiB GPU-Speicher und {self.profile['min_free_gib']} GiB frei benötigt. Andere Modelle freigeben oder größere GPU wählen.")
         # Permit reusing an already downloaded checkpoint on a nearly full runtime.
-        index = try_to_load_from_cache(MODEL_ID, 'model.safetensors.index.json', revision=MODEL_REVISION)
+        index = try_to_load_from_cache(self.model_id, 'model.safetensors.index.json', revision=self.model_revision)
         cached = False
         if isinstance(index, str):
             shards = set(json.loads(Path(index).read_text())['weight_map'].values())
-            cached = all(isinstance(try_to_load_from_cache(MODEL_ID, shard, revision=MODEL_REVISION), str)
+            cached = all(isinstance(try_to_load_from_cache(self.model_id, shard, revision=self.model_revision), str)
                          for shard in shards)
+        else:
+            cached=isinstance(try_to_load_from_cache(self.model_id,'model.safetensors',revision=self.model_revision),str)
+        local_only = not self.payload.get('allow_model_download', True)
+        if local_only and not cached:
+            raise RuntimeError('Qwen-Gewichte fehlen im HF-Cache. In der Notebook-Konfiguration ALLOW_MODEL_DOWNLOAD bewusst aktivieren oder den vorhandenen Cache einbinden.')
         from huggingface_hub.constants import HF_HUB_CACHE
         cache_parent = Path(HF_HUB_CACHE).expanduser()
         cache_parent.mkdir(parents=True, exist_ok=True)
         disk_free = shutil.disk_usage(cache_parent).free
-        if not cached and disk_free < 35 * 1024**3:
-            raise RuntimeError('Für den ursprünglichen 14B-Download werden mindestens 35 GiB freier Cache-Speicher eingeplant. Frische Colab-Laufzeit verwenden.')
+        if not cached and disk_free < self.profile['disk_gib'] * 1024**3:
+            raise RuntimeError(f"Für {self.model_id} werden mindestens {self.profile['disk_gib']} GiB freier Cache-Speicher eingeplant.")
         print(f'GPU: {torch.cuda.get_device_name(0)}; VRAM frei: {free/1024**3:.1f} GiB; Cache frei: {disk_free/1024**3:.1f} GiB', flush=True)
         torch.manual_seed(42)
         torch.cuda.manual_seed_all(42)
         started = time.perf_counter()
-        self.tokenizer = AutoTokenizer.from_pretrained(MODEL_ID, revision=MODEL_REVISION,
-                                                       trust_remote_code=False)
+        self.tokenizer = AutoTokenizer.from_pretrained(self.model_id, revision=self.model_revision,
+                                                       trust_remote_code=False, local_files_only=local_only)
         self.model = AutoModelForCausalLM.from_pretrained(
-            MODEL_ID, revision=MODEL_REVISION, trust_remote_code=False,
+            self.model_id, revision=self.model_revision, trust_remote_code=False,
+            local_files_only=local_only,
             quantization_config=BitsAndBytesConfig(load_in_4bit=True,
                 bnb_4bit_quant_type='nf4', bnb_4bit_use_double_quant=True,
                 bnb_4bit_compute_dtype=torch.float16),
@@ -96,7 +111,7 @@ class ColabInterpreter:
         parser_start = time.perf_counter()
         # Reuse immutable vocabulary data, but not per-answer parser state.
         self.tokenizer_data = build_token_enforcer_tokenizer_data(self.tokenizer)
-        self.metadata = dict(model=MODEL_ID, model_revision=MODEL_REVISION,
+        self.metadata = dict(model=self.model_id, model_revision=self.model_revision,
             backend='transformers+bitsandbytes+lm-format-enforcer',
             quantization='NF4 4bit double-quant, FP16 compute',
             model_load_seconds=round(model_load_seconds, 3),
@@ -180,9 +195,9 @@ class ColabInterpreter:
 
 def reuse_loaded_interpreter(existing, payload):
     """Keep model/tensors, but use CURRENT inference code and schema constraints."""
-    if existing.metadata.get('model')!=MODEL_ID or existing.metadata.get('model_revision')!=MODEL_REVISION:
-        raise ValueError('Ein anderes Modell ist geladen. Bitte eine passende Sitzung verwenden.')
     engine=ColabInterpreter(payload)
+    if existing.metadata.get('model')!=engine.model_id or existing.metadata.get('model_revision')!=engine.model_revision:
+        raise ValueError('Ein anderes Modell ist geladen. Bitte eine passende Sitzung verwenden.')
     for attribute in ('model','tokenizer','tokenizer_data','metadata'):
         if not hasattr(existing,attribute):
             raise ValueError('Geladene Laufzeit ist unvollständig: '+attribute)

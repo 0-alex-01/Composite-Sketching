@@ -5,7 +5,9 @@ from scipy.ndimage import laplace
 DEFAULTS = dict(version=1, max_yaw=15., max_pitch=15., max_roll=10.,
                 min_side=256, min_sharpness=35., max_mouth_open=.10, min_eye_open=.12,
                 max_dark_fraction=.35, max_bright_fraction=.35,
-                require_occlusion_check=False)
+                require_occlusion_check=False, hand_model=None, segment_occlusions=False,
+                max_hand_overlap=.02, min_semantic_visibility=.25, max_hair_overlap=.12,
+                review_glasses=False, max_expression=.65)
 
 
 def assess(image, detection, config):
@@ -47,11 +49,27 @@ def assess(image, detection, config):
     else: review.append('pose_unavailable')
     if quality['mouth_open'] > config['max_mouth_open']: review.append('mouth_open')
     if quality['eye_open'] < config['min_eye_open']: review.append('eyes_closed_or_occluded')
+    blend=detection.get('blendshapes') or {}
+    if blend:
+        quality['expression_strength']=max(blend.get(name,0.) for name in (
+            'mouthSmileLeft','mouthSmileRight','mouthFrownLeft','mouthFrownRight',
+            'browInnerUp','jawOpen','mouthPucker'))
+        if quality['expression_strength']>config['max_expression']:review.append('strong_expression')
+    else:quality['expression_strength']=None
     if (p.min(axis=0)<2).any() or (p.max(axis=0)>np.asarray(image.size)-3).any(): review.append('face_cropped')
+    from .occlusion import review_reasons
+    occlusions=dict(detection.get('occlusions') or {})
+    review.extend(review_reasons(occlusions,config))
+    # Even successful parsing/hand detection cannot establish absence of
+    # sunglasses, generic objects or medical masks. Do not silently accept it.
+    occlusions.update(status='partially_measured' if occlusions else 'not_measured',
+                      unavailable=['objects','sunglasses','face_mask'])
+    if 'hands' not in occlusions:occlusions['unavailable'].append('hands')
+    if 'semantic' not in occlusions:occlusions['unavailable'].append('hair_occlusion')
     if config['require_occlusion_check']: review.append('occlusion_unverified')
     return dict(status='rejected' if hard else 'review' if review else 'accepted',
                 reasons=hard, preferences=review, quality=quality, **pose, confidence=None,
                 quality_score=max(0.,1.-.12*len(review)),
-                occlusions={'status':'not_measured', 'unavailable':['hands','objects','sunglasses','mask','hair_occlusion']},
+                occlusions=occlusions,
                 landmarks=detection['pixel_xy'], landmark_model=detection.get('model'),
                 mediapipe_version=detection.get('mediapipe_version'))

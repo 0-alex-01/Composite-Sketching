@@ -27,7 +27,9 @@ def png(image):
 
 
 class BrowserWorkbench:
-    def __init__(self, workspace='.cache/integrated_browser', *, session=None, starting_faces=None):
+    def __init__(self, workspace='.cache/integrated_browser', *, session=None, starting_faces=None, execution_location='local'):
+        if execution_location not in ('local','colab'):raise ValueError('Unbekannter Ausführungsort.')
+        self.execution_location=execution_location
         self.session = session if session is not None else IntegratedSession(workspace)
         self.lock = threading.RLock()
         self.pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix='integrated-ui')
@@ -66,7 +68,7 @@ class BrowserWorkbench:
             batch=session.variants
             variants=dict(id=batch['id'],errors=batch['errors'],diversity=batch['diversity'],candidates=[dict(id=c['id'],seed=c['seed']) for c in batch['candidates']])
             for candidate in batch['candidates']:images['variant-'+candidate['id']]=png(candidate['image'])
-        self.snapshot = dict(loaded=bool(session.history), revision=session.revision,
+        self.snapshot = dict(loaded=bool(session.history), revision=session.revision,execution_location=self.execution_location,
             cursor=session.cursor, total=len(session.history), dialogue=deepcopy(session.dialogue),
             transformations=session.transformations, pending=prepared,
             needs_review=pending is not None and (pending['mask'] is not None or pending.get('geometry_preview') is not None), pending_id=pending_id,
@@ -212,17 +214,25 @@ class BrowserWorkbench:
         self.pool.shutdown(wait=True, cancel_futures=True)
 
 
-def create_server(workbench, port=8766):
+def create_server(workbench, port=8766, *, trusted_origins=()):
+    # Explicit opt-in for the authenticated Colab kernel proxy. Local runs keep
+    # their original localhost-only policy; arbitrary forwarded headers do not
+    # grant access. No public bind address is introduced.
+    proxies = set(trusted_origins)
+    for origin in proxies:
+        parts = urlsplit(origin)
+        if parts.scheme != 'https' or not parts.hostname or parts.path not in ('', '/') or parts.query or parts.fragment:
+            raise ValueError('Proxy muss ein vollständiger HTTPS-Ursprung ohne Pfad sein.')
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *_):
             pass
 
         def check(self, *, write=False):
             allowed = {f'127.0.0.1:{self.server.server_port}', f'localhost:{self.server.server_port}'}
-            if self.headers.get('Host') not in allowed:
+            if self.headers.get('Host') not in allowed | {urlsplit(origin).netloc for origin in proxies}:
                 raise ValueError('Nur Zugriff über localhost erlaubt.')
             origin = self.headers.get('Origin')
-            if origin and origin not in {'http://' + host for host in allowed}:
+            if origin and origin not in {'http://' + host for host in allowed} | proxies:
                 raise ValueError('Anfragen anderer Webseiten werden abgewiesen.')
             if write and self.headers.get('X-Workbench') != '1':
                 raise ValueError('Bitte die lokale Oberfläche verwenden.')
@@ -251,14 +261,13 @@ def create_server(workbench, port=8766):
                 if path == '/api/state':
                     return self.send(200, workbench.state())
                 if path == '/api/catalog':
-                    from src.face_actions.contract import PALETTES, STYLES
+                    from src.face_actions.contract import PALETTES, STYLES, HAIRSTYLES, warp_keys
                     from src.llm_edit.catalog import CATALOG, TITLES
                     from src.landmarks.mapping import FEATURES
                     return self.send(200, dict(regions={key: TITLES[key] for key in (*FEATURES, 'ears','face')},
                         controls=[dict(region=region, operation=operation, label=spec.label)
-                                  for (region, operation), spec in CATALOG.items() if region in (*FEATURES, 'ears') or
-                                  region=='face' and operation in ('jaw_width','cheek_width','chin_width','chin_length','forehead_width')],
-                        palettes=PALETTES, styles=STYLES))
+                                  for (region, operation), spec in CATALOG.items() if (region,operation) in warp_keys()],
+                        palettes=PALETTES, styles=STYLES, hairstyles=HAIRSTYLES))
                 if path.startswith('/images/'):
                     name = path.removeprefix('/images/').removesuffix('.png')
                     with workbench.lock:
