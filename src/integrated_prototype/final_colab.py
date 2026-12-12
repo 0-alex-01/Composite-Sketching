@@ -35,7 +35,7 @@ def storage_cell():
         "    raise RuntimeError('Modellcache auf Drive erfordert USE_DRIVE=True; sonst einen Pfad unter /content verwenden.')\n"
         "_bootstrap['configure_caches'](MODEL_CACHE_ROOT)\n"
         "HOME=Path(PROJECT_FOLDER if USE_DRIVE else '/content/composite-private')\n"
-        "SOURCE_DATA_ROOT=HOME/DATA_SUBFOLDER\n"
+        "SOURCE_DATA_ROOT=Path(IMAGE_FOLDER).expanduser() if USE_DRIVE and globals().get('IMAGE_FOLDER') else HOME/DATA_SUBFOLDER\n"
         "CACHE=HOME/'cache';CACHE.mkdir(parents=True,exist_ok=True)\n"
         "os.environ['COMPOSITE_BEARD_MODEL']=str(CACHE/'beard-segmentation/beard-hair-yolov8l.pt')\n"
         "print('Originalbilder:',SOURCE_DATA_ROOT,'\\nDauerhafte Ergebnisse:',CACHE,'\\nModellcache:',MODEL_CACHE_ROOT)\n")
@@ -66,6 +66,7 @@ def build_notebook():
     add('code', "# Nur diese Einstellungen müssen normalerweise angepasst werden.\n"
         "USE_DRIVE=True\n"
         "PROJECT_FOLDER='/content/drive/MyDrive/Composite-Sketching'\n"
+        "IMAGE_FOLDER='/content/drive/MyDrive/daten'  # vollständiger Pfad zum vorhandenen Bildbestand; unabhängig vom Projektordner\n"
         "DATA_SUBFOLDER='daten'  # enthält 05000/, 06000/, ...\n"
         "MODEL_CACHE_ROOT='/content/model-cache'  # oder vorhandener privater Drive-Modellcache mit genügend Platz\n"
         "ALLOW_MODEL_DOWNLOAD=False\n"
@@ -89,8 +90,10 @@ def build_notebook():
                 'ultralytics==8.3.235', f'pyfacer @ git+{url.split("?")[0]}@{commit}']
     add('code',environment_cell(packages))
     add('markdown','## Bilder: Google Drive als dauerhafter Bestand\n\n'
-        'Alle FFHQ-Teilordner nach **MyDrive/Composite-Sketching/daten/** hochladen, '
-        'z.B. daten/05000/05026.png. Neue Teilordner später danebenlegen. '
+        '**IMAGE_FOLDER auf den tatsächlichen vollständigen Bildpfad setzen**, z.B. '
+        '/content/drive/MyDrive/daten oder /content/drive/MyDrive/data. '
+        'Der Bestand darf außerhalb des Projektordners liegen und muss nicht verschoben werden. '
+        'Neue FFHQ-Teilordner später im selben Bildroot danebenlegen. '
         'STAGE_IMAGES=True erstellt eine vollständige temporäre Arbeitskopie auf schneller Colab-Platte. '
         'Die Originale bleiben unverändert in Drive; Filter, Vektoren und Ergebnisse werden unter cache/ gesichert. '
         'Modellgewichte liegen separat im temporären MODEL_CACHE_ROOT. Kein Bildlimit.\n\n'

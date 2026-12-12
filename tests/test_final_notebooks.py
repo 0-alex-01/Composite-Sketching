@@ -90,10 +90,13 @@ print('13 -> 14 images; only 2 changed/new images filtered and encoded')
         colab.drive=SimpleNamespace(mount=lambda path:events.append('mount'))
         google=ModuleType('google');google.colab=colab
         with TemporaryDirectory() as folder,patch.dict(sys.modules,{'google':google,'google.colab':colab}),patch.dict('os.environ'),patch('builtins.print'):
-            exec(compile(storage_cell(),'storage','exec'),dict(USE_DRIVE=True,Path=Path,
+            settings=dict(USE_DRIVE=True,Path=Path,
                 os=__import__('os'),PROJECT_FOLDER=folder,DATA_SUBFOLDER='daten',
                 MODEL_CACHE_ROOT='/content/drive/MyDrive/model-cache',
-                _bootstrap={'configure_caches':lambda path:events.append('cache')}))
+                IMAGE_FOLDER=str(Path(folder)/'outside-project-images'),
+                _bootstrap={'configure_caches':lambda path:events.append('cache')})
+            exec(compile(storage_cell(),'storage','exec'),settings)
+            self.assertEqual(settings['SOURCE_DATA_ROOT'],Path(settings['IMAGE_FOLDER']))
         self.assertEqual(events,['mount','cache'])
 
     def test_notebooks_match_generators_and_compile(self):

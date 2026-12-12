@@ -189,7 +189,7 @@ def build_retrieval(legacy=False):
         versions={p['name']:p['version'] for p in tomllib.loads((ROOT/'uv.lock').read_text(encoding='utf-8'))['package']}
         packages=[f'transformers=={versions["transformers"]}','huggingface-hub==0.36.0','pillow','numpy','scipy','matplotlib','sentencepiece']
     smoke="import torch,torchvision,numpy,scipy,matplotlib\nfrom PIL import Image,ImageFont,ImageDraw\nfrom transformers import AutoModel,AutoTokenizer\nImageDraw.Draw(Image.new('RGB',(16,16))).text((0,0),'Test')\nassert torch.cuda.is_available(),'GPU-Laufzeit verbinden.'\n"
-    add('code',"USE_DRIVE=True\nPROJECT_FOLDER='/content/drive/MyDrive/Composite-Sketching'\nDATA_SUBFOLDER='daten'\nMODEL_CACHE_ROOT='/content/model-cache'\nALLOW_MODEL_DOWNLOAD=False\n")
+    add('code',"USE_DRIVE=True\nPROJECT_FOLDER='/content/drive/MyDrive/Composite-Sketching'\nIMAGE_FOLDER='/content/drive/MyDrive/daten'  # tatsächlicher Bildpfad, unabhängig vom Projekt\nDATA_SUBFOLDER='daten'\nMODEL_CACHE_ROOT='/content/model-cache'\nALLOW_MODEL_DOWNLOAD=False\n")
     add('code',environment_cell(packages,smoke=smoke))
     add('code',storage_cell())
     data=snapshot();sha=hashlib.sha256(data).hexdigest()
