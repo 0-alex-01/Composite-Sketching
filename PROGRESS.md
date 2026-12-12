@@ -47,3 +47,11 @@ Implementiert, automatisiert geprüft, mit echten Gewichten geprüft und visuell
 - `scripts/refresh_notebooks.py` aktualisiert alle Quellsnapshots und die Capability-Matrix mit einem Befehl.
 - `COLAB_START_HERE.md`, `MASTERPROMPT_CHECKLIST.md` und `docs/CAPABILITIES.csv` machen Einstieg und Umfang im Baum sichtbar.
 - Ergänzungsstand in `f21c57f` lokal committet: 60 geänderte/neue Dateien. Aktueller lokaler Prüflauf: **350 Tests erfolgreich**, Exit 0; `.cache/final-review/tests-final.log` und `tests-final.json`. JavaScript-Syntax/Python-Kompilation ebenfalls erfolgreich. Keine neue GPU-Inferenz ausgeführt.
+
+## Colab-Rückmeldung: Drive-Anmeldung
+
+- Nutzer meldet `credential propagation was unsuccessful` bei `drive.mount`, vor Projektinstallation/Inferenz.
+- Setupfehler verständlich eingeordnet; keine stille Umschaltung des Datenroots.
+- Vollständiges Notebook um eine direkte Bild-Uploadzelle für `USE_DRIVE=False` ergänzt. Temporäre Laufzeitablage ausdrücklich erklärt.
+- Regression prüft, dass ein fehlgeschlagener Mount vor Paketinstallation stoppt und den Weg ohne Drive nennt. Tatsächlicher Google-Login bleibt außerhalb der lokalen Testmöglichkeiten.
+- Alle 11 betroffenen Notebook-/Colab-Prüfungen erfolgreich; Quellsnapshots neu erzeugt und Syntax geprüft.

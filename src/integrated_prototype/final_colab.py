@@ -53,7 +53,11 @@ def build_notebook():
     add('code', 'import sys,subprocess,os\nfrom pathlib import Path\n'
         "if sys.version_info[:2] != (3,12):\n"
         "    raise RuntimeError('Python 3.12 erwartet. In Laufzeit → Laufzeittyp ändern die Laufzeitversion 2026.07 wählen.')\n"
-        "if USE_DRIVE:\n    from google.colab import drive\n    drive.mount('/content/drive')\n"
+        "if USE_DRIVE:\n"
+        "    from google.colab import drive\n"
+        "    try: drive.mount('/content/drive')\n"
+        "    except Exception as error:\n"
+        "        raise RuntimeError('Google Drive konnte nicht angemeldet werden. Bei credential propagation: Notebook direkt in colab.research.google.com öffnen und Anmeldung prüfen. Für einen Test ohne Drive USE_DRIVE=False setzen, diese Zelle erneut ausführen und danach die Bild-Uploadzelle nutzen. Es wurden noch keine Projektpakete oder Modellgewichte installiert.') from error\n"
         "HOME=Path(PROJECT_FOLDER if USE_DRIVE else '/content/composite-private')\n"
         "DATA_ROOT=HOME/DATA_SUBFOLDER\nCACHE=HOME/'cache'\nCACHE.mkdir(parents=True,exist_ok=True)\n"
         "# Vor jedem HF-/Torch-Import setzen; bei nachträglicher Änderung Laufzeit neu starten.\n"
@@ -67,6 +71,21 @@ def build_notebook():
         "install=subprocess.run([sys.executable,'-m','pip','install',*PACKAGES],capture_output=True,text=True)\n"
         "if install.returncode: raise RuntimeError((install.stdout+'\\n'+install.stderr)[-12000:])\n"
         "print('Pakete installiert. Falls Colab einen Neustart fordert: neu starten, dann ab dieser Zelle fortsetzen.')\n")
+    add('markdown', '## Optional: Testbilder ohne Google Drive\n\n'
+        'Wenn USE_DRIVE=False gesetzt ist, kannst du hier einige PNG-/JPEG-/WebP-Bilder direkt '
+        'von deinem Rechner auswählen. Für den ersten Ablauf genügen beispielsweise acht Bilder. '
+        'Bereits vorhandene Bilder werden bei erneuter Ausführung verwendet. Bei USE_DRIVE=True '
+        'überspringt die Zelle den Upload. Ohne Drive verschwinden Daten und Ergebnisse beim '
+        'Zurücksetzen der Laufzeit; Sitzung und Resultate vorher herunterladen.')
+    add('code', "if not USE_DRIVE:\n"
+        "    DATA_ROOT.mkdir(parents=True,exist_ok=True)\n"
+        "    extensions={'.png','.jpg','.jpeg','.webp'}\n"
+        "    if not any(path.is_file() and path.suffix.lower() in extensions for path in DATA_ROOT.rglob('*')):\n"
+        "        from google.colab import files\n"
+        "        uploaded=files.upload(target_dir=str(DATA_ROOT))\n"
+        "        del uploaded  # Bildbytes nicht zusätzlich im Notebook-RAM behalten\n"
+        "    print('Temporärer Bildbestand:',DATA_ROOT)\n"
+        "else: print('Drive-Modus: Bildbestand wird aus DATA_ROOT gelesen.')\n")
     data = bundle()
     sha = hashlib.sha256(data).hexdigest()
     add('code', 'import base64,hashlib,io,json,zipfile\n'

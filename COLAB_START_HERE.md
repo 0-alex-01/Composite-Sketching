@@ -62,6 +62,8 @@ Eine erkannte Hand neben dem Gesicht ist kein Ausschlussgrund: Entscheidend ist 
 
 ## 4. Wenn etwas hakt
 
+**`credential propagation was unsuccessful` beim Drive-Mount:** Die Google-Anmeldung ist vor dem Paket-/Modellstart fehlgeschlagen. Derselbe Fehler ist im [Colab-Issue-Tracker](https://github.com/googlecolab/colabtools/issues/6254) gemeldet; der Traceback allein unterscheidet Browser-/Kontoprobleme nicht von einer Störung bei Google. Für den unmittelbaren Funktionstest `USE_DRIVE=False` setzen und die Setupzelle erneut ausführen. Die zusätzliche Uploadzelle nimmt eine kleine Auswahl eigener Bilder direkt entgegen. Dafür ist kein Drive-Mount erforderlich. Ergebnisse anschließend herunterladen, weil sie in diesem Modus nur in der temporären Laufzeit liegen. Keine automatische Umschaltung auf einen anderen Speicherort bei Anmeldefehlern.
+
 | Meldung / Problem | Konkreter nächster Schritt |
 |---|---|
 | Python 3.13 | Laufzeitversion auf Python 3.12 wechseln, frisch verbinden |

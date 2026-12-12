@@ -9,6 +9,19 @@ from src.integrated_prototype.final_colab import build_notebook as final_workflo
 
 
 class FinalNotebookTests(unittest.TestCase):
+    def test_drive_auth_failure_stops_before_install_and_points_to_no_drive_mode(self):
+        import sys
+        from types import ModuleType,SimpleNamespace
+        from unittest.mock import Mock,patch
+        setup=''.join(final_workflow()['cells'][2]['source'])
+        colab=ModuleType('google.colab')
+        colab.drive=SimpleNamespace(mount=Mock(side_effect=RuntimeError('credential propagation was unsuccessful')))
+        google=ModuleType('google');google.colab=colab
+        with patch.dict(sys.modules,{'google':google,'google.colab':colab}),patch.object(sys,'version_info',(3,12,0)),patch('subprocess.run') as install:
+            with self.assertRaisesRegex(RuntimeError,'USE_DRIVE=False'):
+                exec(compile(setup,'colab-setup','exec'),{'USE_DRIVE':True})
+            install.assert_not_called()
+
     def test_notebooks_match_generators_and_compile(self):
         artifacts=[(Path('notebooks/ffhq_incremental_colab.ipynb'),build_notebook()),
                    (Path('notebooks/final_workflow_colab.ipynb'),final_workflow()),
