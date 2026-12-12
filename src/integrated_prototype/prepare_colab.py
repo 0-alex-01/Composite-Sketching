@@ -23,6 +23,7 @@ def bundle():
                 continue
             if path.is_file():
                 files[relative.as_posix()] = path.read_bytes()
+    files['src/landmarks/uv.lock'] = (ROOT/'src/landmarks/uv.lock').read_bytes()
     files['manifest.json'] = json.dumps({name: hashlib.sha256(data).hexdigest()
         for name, data in files.items()}, sort_keys=True).encode()
     stream = BytesIO()

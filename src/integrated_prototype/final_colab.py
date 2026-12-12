@@ -8,6 +8,37 @@ import tomllib
 from .prepare_colab import ROOT, bundle
 
 
+def environment_cell(packages, smoke=None):
+    bootstrap=(ROOT/'src/integrated_prototype/colab_setup.py').read_text(encoding='utf-8')
+    return ('import sys,os,signal\nfrom pathlib import Path\n'
+        "if sys.version_info[:2] != (3,12):\n"
+        "    raise RuntimeError('Python 3.12 erwartet: Laufzeittyp ändern > Laufzeitversion 2026.07 > GPU.')\n"
+        f'_bootstrap={{}}\nexec({bootstrap!r},_bootstrap)\n'
+        f'PACKAGES={packages!r}\n'
+        f'SMOKE_TEST={smoke!r}\n'
+        "_options={} if SMOKE_TEST is None else {'smoke':SMOKE_TEST}\n"
+        "_environment=_bootstrap['install_environment'](PACKAGES,'/content/composite-setup',**_options)\n"
+        "if _environment['restart']:\n"
+        "    print('Installation und Importprüfung erfolgreich. Die Python-Sitzung wird EINMAL automatisch neu gestartet. Nach Wiederverbindung: Alle ausführen. Bilder auf Platte bleiben erhalten; die Installation wird nicht wiederholt.',flush=True)\n"
+        "    os.kill(os.getpid(),signal.SIGKILL)\n"
+        "print('Umgebung geprüft; vorhandene Installation wird wiederverwendet.')\n")
+
+
+def storage_cell():
+    return ("# Speicherorte einrichten; erst nach abgeschlossener Paketinstallation.\n"
+        "_bootstrap['configure_caches'](MODEL_CACHE_ROOT)\n"
+        "if USE_DRIVE:\n"
+        "    from google.colab import drive\n"
+        "    try: drive.mount('/content/drive')\n"
+        "    except Exception as error:\n"
+        "        raise RuntimeError('Google-Drive-Anmeldung fehlgeschlagen (credential propagation). Notebook direkt in colab.research.google.com öffnen und Google-Anmeldung prüfen. Kein stiller Wechsel des Datenbestands. Alternativ USE_DRIVE=False: vollständigen Bildbestand über den Colab-Dateibrowser nach /content/composite-private/daten hochladen.') from error\n"
+        "HOME=Path(PROJECT_FOLDER if USE_DRIVE else '/content/composite-private')\n"
+        "SOURCE_DATA_ROOT=HOME/DATA_SUBFOLDER\n"
+        "CACHE=HOME/'cache';CACHE.mkdir(parents=True,exist_ok=True)\n"
+        "os.environ['COMPOSITE_BEARD_MODEL']=str(CACHE/'beard-segmentation/beard-hair-yolov8l.pt')\n"
+        "print('Originalbilder:',SOURCE_DATA_ROOT,'\\nDauerhafte Ergebnisse:',CACHE,'\\nModellcache:',MODEL_CACHE_ROOT)\n")
+
+
 def build_notebook():
     cells = []
 
@@ -24,7 +55,9 @@ def build_notebook():
         'Qwen, Retrieval und SDXL werden exklusiv geladen; beim Wechsel werden Gewichte aus dem Cache neu geladen. '
         'Der Quellcode ist eingebettet, Bilder und Gewichte sind es nicht.\n\n'
         '**Zuerst:** GPU und Python 3.12 wählen (Laufzeitversion 2026.07). Dann die Einstellungen unten '
-        'anpassen und Zellen von oben nach unten ausführen. Große Downloads sind standardmäßig aus. '
+        'anpassen und Zellen von oben nach unten ausführen. Bei der Ersteinrichtung startet die Python-Sitzung '
+        'nach erfolgreicher Installation einmal automatisch neu. Nach Wiederverbindung **Alle ausführen** wählen; '
+        'die geprüfte Installation wird wiederverwendet. Große Downloads sind standardmäßig aus. '
         'Bei erstmaliger Einrichtung ALLOW_MODEL_DOWNLOAD bewusst einschalten. Eine neue Colab-Inferenz '
         'ist noch nicht nachgewiesen; das Notebook und seine Quellpakete sind lokal prüfbar. '
         '[Offizielle Laufzeitinformationen](https://research.google.com/colaboratory/runtime-version-faq.html).')
@@ -37,8 +70,10 @@ def build_notebook():
         "USE_QWEN=True  # False: lokale regelbasierte deutsche Grundsteuerung\n"
         "QWEN_PROFILE='qwen3-14b'  # alternativ qwen3-4b oder qwen2.5-1.5b\n"
         "RETRIEVAL_MODEL='siglip2'  # alternativ hf-clip\n"
+        "STAGE_IMAGES=True  # vollständige Arbeitskopie; Originale bleiben in Drive\n"
+        "EMBEDDING_BATCH_SIZE=4  # pro GPU-Schritt, KEIN Bildlimit\n"
         "PREPARE_IMAGES=True\nBUILD_EMBEDDINGS=True\n"
-        "# 8 zum ersten Prüflauf, danach None für den ganzen Bestand.\n"
+        "# None = vollständiger Bestand, einschließlich aller Teilordner.\n"
         "IMPORT_LIMIT=None\n")
     lock = tomllib.loads((ROOT/'uv.lock').read_text(encoding='utf-8'))
     versions = {p['name']:p['version'] for p in lock['package']}
@@ -50,42 +85,26 @@ def build_notebook():
                 f'diffusers=={versions["diffusers"]}', 'mediapipe==1.2.3',
                 'numpy', 'scipy', 'matplotlib', 'sentencepiece', 'safetensors',
                 'ultralytics==8.3.235', f'pyfacer @ git+{url.split("?")[0]}@{commit}']
-    add('code', 'import sys,subprocess,os\nfrom pathlib import Path\n'
-        "if sys.version_info[:2] != (3,12):\n"
-        "    raise RuntimeError('Python 3.12 erwartet. In Laufzeit → Laufzeittyp ändern die Laufzeitversion 2026.07 wählen.')\n"
-        "if USE_DRIVE:\n"
-        "    from google.colab import drive\n"
-        "    try: drive.mount('/content/drive')\n"
-        "    except Exception as error:\n"
-        "        raise RuntimeError('Google Drive konnte nicht angemeldet werden. Bei credential propagation: Notebook direkt in colab.research.google.com öffnen und Anmeldung prüfen. Für einen Test ohne Drive USE_DRIVE=False setzen, diese Zelle erneut ausführen und danach die Bild-Uploadzelle nutzen. Es wurden noch keine Projektpakete oder Modellgewichte installiert.') from error\n"
-        "HOME=Path(PROJECT_FOLDER if USE_DRIVE else '/content/composite-private')\n"
-        "DATA_ROOT=HOME/DATA_SUBFOLDER\nCACHE=HOME/'cache'\nCACHE.mkdir(parents=True,exist_ok=True)\n"
-        "# Vor jedem HF-/Torch-Import setzen; bei nachträglicher Änderung Laufzeit neu starten.\n"
-        "if 'huggingface_hub.constants' in sys.modules or 'torch' in sys.modules:\n"
-        "    raise RuntimeError('HF/Torch bereits importiert. Laufzeit neu starten, damit die Cachepfade sicher gelten.')\n"
-        "MODEL_CACHE=Path(MODEL_CACHE_ROOT);MODEL_CACHE.mkdir(parents=True,exist_ok=True)\n"
-        "os.environ['HF_HOME']=str(MODEL_CACHE/'huggingface')\n"
-        "os.environ['TORCH_HOME']=str(MODEL_CACHE/'torch')\n"
-        "os.environ['COMPOSITE_BEARD_MODEL']=str(CACHE/'beard-segmentation/beard-hair-yolov8l.pt')\n"
-        f'PACKAGES={packages!r}\n'
-        "install=subprocess.run([sys.executable,'-m','pip','install',*PACKAGES],capture_output=True,text=True)\n"
-        "if install.returncode: raise RuntimeError((install.stdout+'\\n'+install.stderr)[-12000:])\n"
-        "print('Pakete installiert. Falls Colab einen Neustart fordert: neu starten, dann ab dieser Zelle fortsetzen.')\n")
-    add('markdown', '## Optional: Testbilder ohne Google Drive\n\n'
-        'Wenn USE_DRIVE=False gesetzt ist, kannst du hier einige PNG-/JPEG-/WebP-Bilder direkt '
-        'von deinem Rechner auswählen. Für den ersten Ablauf genügen beispielsweise acht Bilder. '
-        'Bereits vorhandene Bilder werden bei erneuter Ausführung verwendet. Bei USE_DRIVE=True '
-        'überspringt die Zelle den Upload. Ohne Drive verschwinden Daten und Ergebnisse beim '
-        'Zurücksetzen der Laufzeit; Sitzung und Resultate vorher herunterladen.')
+    add('code',environment_cell(packages))
+    add('markdown','## Bilder: Google Drive als dauerhafter Bestand\n\n'
+        'Alle FFHQ-Teilordner nach **MyDrive/Composite-Sketching/daten/** hochladen, '
+        'z.B. daten/05000/05026.png. Neue Teilordner später danebenlegen. '
+        'STAGE_IMAGES=True erstellt eine vollständige temporäre Arbeitskopie auf schneller Colab-Platte. '
+        'Die Originale bleiben unverändert in Drive; Filter, Vektoren und Ergebnisse werden unter cache/ gesichert. '
+        'Modellgewichte liegen separat im temporären MODEL_CACHE_ROOT. Kein Bildlimit.\n\n'
+        'Ohne Drive: USE_DRIVE=False und den gesamten Bestand über den Colab-Dateibrowser nach '
+        '/content/composite-private/daten/ hochladen. Der folgende Dateidialog ist eine weitere Möglichkeit. '
+        'Ohne Drive müssen Ergebnisse vor dem Ende der Laufzeit heruntergeladen werden.')
+    add('code',storage_cell())
     add('code', "if not USE_DRIVE:\n"
-        "    DATA_ROOT.mkdir(parents=True,exist_ok=True)\n"
-        "    extensions={'.png','.jpg','.jpeg','.webp'}\n"
-        "    if not any(path.is_file() and path.suffix.lower() in extensions for path in DATA_ROOT.rglob('*')):\n"
+        "    SOURCE_DATA_ROOT.mkdir(parents=True,exist_ok=True)\n"
+        "    extensions={'.png','.jpg','.jpeg','.webp','.bmp','.tif','.tiff'}\n"
+        "    if not any(path.is_file() and path.suffix.lower() in extensions for path in SOURCE_DATA_ROOT.rglob('*')):\n"
         "        from google.colab import files\n"
-        "        uploaded=files.upload(target_dir=str(DATA_ROOT))\n"
-        "        del uploaded  # Bildbytes nicht zusätzlich im Notebook-RAM behalten\n"
-        "    print('Temporärer Bildbestand:',DATA_ROOT)\n"
-        "else: print('Drive-Modus: Bildbestand wird aus DATA_ROOT gelesen.')\n")
+        "        uploaded=files.upload(target_dir=str(SOURCE_DATA_ROOT))\n"
+        "        del uploaded\n"
+        "    print('Temporärer Bildbestand:',SOURCE_DATA_ROOT)\n"
+        "else: print('Drive-Modus: vollständiger Bestand aus',SOURCE_DATA_ROOT)\n")
     data = bundle()
     sha = hashlib.sha256(data).hexdigest()
     add('code', 'import base64,hashlib,io,json,zipfile\n'
@@ -102,25 +121,45 @@ def build_notebook():
         'from src.integrated_prototype.colab_preflight import inspect\n'
         "hardware=inspect(CACHE/'colab-preflight.json')\n"
         "if not hardware['cuda']: raise RuntimeError('Bitte eine GPU-Laufzeit verbinden.')\n"
-        "assert DATA_ROOT.is_dir(),f'FFHQ-Ordner fehlt: {DATA_ROOT}'\n"
+        'from src.integrated_prototype.colab_data import image_files,stage_images,staging_root\n'
+        'DATA_ROOT=SOURCE_DATA_ROOT\n'
+        'if STAGE_IMAGES:\n'
+        '    DATA_ROOT=staging_root(SOURCE_DATA_ROOT)\n'
+        '    staging=stage_images(SOURCE_DATA_ROOT,DATA_ROOT)\n'
+        'else: staging=dict(discovered=len(image_files(DATA_ROOT)),root=str(DATA_ROOT))\n'
+        "if not staging['discovered']:raise RuntimeError(f'Keine Bilder in {SOURCE_DATA_ROOT}. FFHQ-Teilordner dorthin hochladen.')\n"
+        "print('Gefundene Bilder:',staging['discovered'],'| Importlimit:',IMPORT_LIMIT,'| Batchgröße:',EMBEDDING_BATCH_SIZE)\n"
         "from src.landmarks.model import download_model\ndownload_model()  # kleines fest geprüftes Landmarkenmodell\n")
     add('markdown', '## Bilder und Suchindex\n\n'
         'Unveränderte Bilder und Vektoren werden wiederverwendet. Der Cache ist an den Datenroot gebunden. '
-        'Bei einem ersten kleinen Test IMPORT_LIMIT=8 wählen; später auf None setzen und beide Zellen '
+        '**IMPORT_LIMIT=None verarbeitet den vollständigen Bestand.** Die Batchgröße begrenzt nur '
+        'den gleichzeitigen GPU-Speicher. Neue Teilordner hinzufügen und ab der Quellcode-/Datenzelle '
         'erneut ausführen. Qualitätspräferenzen führen zu review; solche Bilder können über overrides.csv '
         'manuell freigegeben werden. Für Sonnenbrillen/Masken bleibt eine Sichtkontrolle erforderlich.')
     add('code', 'from src.data_pipeline.prepare import prepare,load_manifest\n'
         "PREPARED=CACHE/'ffhq';INDEX=CACHE/'ffhq-index'\n"
         'if PREPARE_IMAGES: prepare(DATA_ROOT,PREPARED,limit=IMPORT_LIMIT)\n'
         "manifest=load_manifest(PREPARED)\nprint(manifest['statistics'])\n"
+        "accepted=sum(row['status']=='accepted' for row in manifest['images'])\n"
+        "print('Importiert:',len(manifest['images']),'| für Embeddings freigegeben:',accepted,'| Teilimport:',manifest['partial'])\n"
+        "if not accepted:raise RuntimeError(f'Keine freigegebenen Bilder. Kontaktbögen und review.csv unter {PREPARED} prüfen; sichere Fälle in overrides.csv freigeben, danach diese Zelle erneut ausführen.')\n")
+    add('code', '# Alle akzeptierten Bilder einbetten; Batchgröße ist kein Bestandslimit.\n'
         'if BUILD_EMBEDDINGS:\n'
         '    from src.data_pipeline.embeddings import HFEncoder,build_index\n'
         '    encoder=HFEncoder(RETRIEVAL_MODEL,allow_download=ALLOW_MODEL_DOWNLOAD)\n'
-        '    try: build_index(PREPARED,INDEX,encoder,batch_size=4)\n'
+        '    try:\n'
+        '        index=build_index(PREPARED,INDEX,encoder,batch_size=EMBEDDING_BATCH_SIZE)\n'
+        "        print('Bilder im Suchindex:',index['statistics']['count'],'| neu eingebettet:',index['statistics']['encoded'],'| wiederverwendet:',index['statistics']['cache_hits'])\n"
         '    finally:\n'
         '        del encoder\n'
         '        from src.integrated_prototype.model_pool import reclaim\n'
-        '        reclaim()\n')
+        '        reclaim()\n'
+        'else:\n'
+        '    from src.data_pipeline.embeddings import SearchIndex\n'
+        '    existing=SearchIndex(INDEX)\n'
+        "    if existing.index['dataset_fingerprint']!=manifest['fingerprint']:raise RuntimeError('Index veraltet: BUILD_EMBEDDINGS=True setzen und diese Zelle erneut ausführen.')\n"
+        "    print('Vorhandener Suchindex:',len(existing.ids),'Bilder')\n"
+        '    del existing\n')
     add('markdown', '## Echtes Studio öffnen\n\n'
         'Es werden keine öffentlichen Tunnel benötigt. Der Link nutzt den privaten Colab-Kernelproxy '
         'deiner Sitzung. Das Studio erscheint direkt unter der Zelle in einem großen Iframe. '

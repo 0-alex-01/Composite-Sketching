@@ -77,7 +77,7 @@ def main():
         report['final_state']=state
         browser.close()
     (args.output/'report.json').write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding='utf-8')
-    print(json.dumps({k:v for k,v in report.items() if k!='final_state'},ensure_ascii=False,indent=2))
+    print(json.dumps({k:v for k,v in report.items() if k!='final_state'},ensure_ascii=True,indent=2))
 
 
 if __name__=='__main__':main()

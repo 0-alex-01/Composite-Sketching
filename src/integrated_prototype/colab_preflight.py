@@ -10,6 +10,7 @@ import shutil
 def inspect(output=None):
     from huggingface_hub import scan_cache_dir
     from huggingface_hub.constants import HF_HUB_CACHE
+    from huggingface_hub.utils import CacheNotFound
     from .resources import available_ram
     import torch
     cache = Path(HF_HUB_CACHE)
@@ -33,6 +34,9 @@ def inspect(output=None):
         data['models'] = [dict(repo=repo.repo_id, bytes=repo.size_on_disk,
                                revisions=sorted(rev.commit_hash for rev in repo.revisions)) for repo in scanned.repos]
         data['cache_warnings'] = [str(warning) for warning in scanned.warnings]
+    except CacheNotFound:
+        data['models'] = []
+        data['cache_warnings'] = ['Modellcache noch nicht vorhanden; bisher keine Modelle heruntergeladen.']
     except OSError as error:
         data['models'] = []
         data['cache_warnings'] = [str(error)]

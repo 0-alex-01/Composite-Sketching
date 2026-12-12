@@ -168,8 +168,7 @@ def build_retrieval(legacy=False):
     # FLIP's original transformers 4.40 runtime and SigLIP2's >=4.51 runtime
     # cannot share one installation. Compare identical frozen galleries across
     # two notebooks instead of silently patching a third-party model.
-    from src.integrated_prototype.final_colab import build_notebook
-    base=build_notebook()
+    from src.integrated_prototype.final_colab import environment_cell,storage_cell
     cells=[]
     def add(kind,text):
         cell=dict(cell_type=kind,metadata={},source=text.splitlines(keepends=True))
@@ -182,21 +181,17 @@ def build_retrieval(legacy=False):
         'Dieses Notebook hat eine eigene Laufzeit; FLIP benötigt das ältere Transformers 4.40.2, '
         'SigLIP2 >=4.51. Ein Versionswechsel innerhalb einer importierten Laufzeit ist nicht vorgesehen. '
         'Für den ersten Lauf klein anfangen und nur die hier ausgewählten Modelle laden.')
-    # Reuse the checked settings/install logic, then replace only dependencies.
-    import ast
-    setup=''.join(base['cells'][2]['source'])
-    package_node=next(node for node in ast.parse(setup).body if isinstance(node,ast.Assign)
-        and any(isinstance(target,ast.Name) and target.id=='PACKAGES' for target in node.targets))
+    # Share the restart-safe bootstrap, with imports matching each runtime.
     if legacy:
         packages=[line.strip() for line in (ROOT/'experiments/face_retrieval/requirements-colab.txt').read_text().splitlines()
                   if line.strip() and not line.startswith('#')]+['scipy']
     else:
         versions={p['name']:p['version'] for p in tomllib.loads((ROOT/'uv.lock').read_text(encoding='utf-8'))['package']}
         packages=[f'transformers=={versions["transformers"]}','huggingface-hub==0.36.0','pillow','numpy','scipy','matplotlib','sentencepiece']
-    setup_lines=setup.splitlines()
-    setup_lines[package_node.lineno-1:package_node.end_lineno]=['PACKAGES='+repr(packages)]
+    smoke="import torch,torchvision,numpy,scipy,matplotlib\nfrom PIL import Image,ImageFont,ImageDraw\nfrom transformers import AutoModel,AutoTokenizer\nImageDraw.Draw(Image.new('RGB',(16,16))).text((0,0),'Test')\nassert torch.cuda.is_available(),'GPU-Laufzeit verbinden.'\n"
     add('code',"USE_DRIVE=True\nPROJECT_FOLDER='/content/drive/MyDrive/Composite-Sketching'\nDATA_SUBFOLDER='daten'\nMODEL_CACHE_ROOT='/content/model-cache'\nALLOW_MODEL_DOWNLOAD=False\n")
-    add('code','\n'.join(setup_lines)+'\n')
+    add('code',environment_cell(packages,smoke=smoke))
+    add('code',storage_cell())
     data=snapshot();sha=hashlib.sha256(data).hexdigest()
     add('code','import base64,hashlib,io,json,zipfile\n'
         f'SOURCE=base64.b64decode({base64.b64encode(data).decode()!r})\nSOURCE_SHA256={sha!r}\n'
@@ -209,6 +204,13 @@ def build_retrieval(legacy=False):
         "if loaded is not None and Path(getattr(loaded,'__file__','')).resolve()!=(PROJECT/'src/__init__.py').resolve():\n"
         "    raise RuntimeError('Andere Projektversion importiert; frische Colab-Laufzeit verwenden.')\n"
         'sys.path.insert(0,str(PROJECT));os.chdir(PROJECT)\n')
+    add('code',"# Temporäre vollständige Bildkopie nach neuer Laufzeit wiederherstellen.\n"
+        "from src.integrated_prototype.colab_data import stage_images,staging_root\n"
+        "from src.data_pipeline.prepare import load_manifest\n"
+        "_manifest=load_manifest(CACHE/'ffhq')\n"
+        "_root=Path(_manifest['root'])\n"
+        "if _root==staging_root(SOURCE_DATA_ROOT):stage_images(SOURCE_DATA_ROOT,_root)\n"
+        "elif not _root.is_dir():raise RuntimeError('Bildroot des Importmanifests fehlt. Import im finalen Notebook wiederholen.')\n")
     add('code',"# Vorher final_workflow_colab.ipynb oder ffhq_incremental_colab.ipynb für den Import ausführen.\n"
         "PREPARED=CACHE/'ffhq'\nassert (PREPARED/'manifest.json').is_file(),f'Importmanifest fehlt: {PREPARED}'\n"
         f"MODELS={['clip','farl','flip','flip_itm'] if legacy else ['hf-clip','siglip2']!r}\n"
