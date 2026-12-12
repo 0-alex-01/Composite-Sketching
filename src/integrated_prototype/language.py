@@ -4,7 +4,7 @@ import re
 import unicodedata
 from src.face_actions.contract import validate
 
-VERSION='german-controls-v1.2'
+VERSION='german-controls-v1.3'
 
 
 def plain(text):
@@ -33,6 +33,8 @@ class GermanInterpreter:
         t=t.replace('nasse','nase').replace('nas ' ,'nase ')
         def finish(value):return validate(value),dict(interpreter=VERSION,kind='deterministic_rules',input=raw)
         def ask(question,reason='ambiguous'):return finish(clarification(question,reason))
+        from .dialogue_policy import capability_query,axis
+        if capability_query(text):return finish(dict(schema_version=1,status='help',action=None,reason='capabilities',question=None))
         if re.search(r'\b(?:nicht|keine|keiner|keines|nichts)\b',t) and not re.search(r'\b(?:ohne bart|keinen? bart)\b',t):
             return finish(dict(schema_version=1,status='noop',action=None,reason='no_change',question=None))
         if re.search(r'\b(?:nichts andern|nicht verandern|nicht andern|nicht entfernen|nicht breiter|nicht schmaler)\b',t):
@@ -114,12 +116,14 @@ class GermanInterpreter:
         elif region=='nose':
             action['operation']='bridge_width' if 'rucken' in t or 'wurzel' in t else 'alar_width' if 'flugel' in t else 'height' if re.search(r'kurzer|langer|kurzen|verlangern',t) else 'width'
         elif region in ('lips','upper_lip','lower_lip','mouth'):
-            if re.search(r'\bvoll(?:er|e|en|ere|eren)?\b|dicker|dunner|weniger voll',t):
+            if re.search(r'\bvoll(?:er|e|en|ere|eren)?\b|dicker|dunner|weniger voll',t) or axis(text)=='vertical':
                 action['operation']='upper_thickness' if region=='upper_lip' else 'lower_thickness' if region=='lower_lip' else 'thickness'
                 if region=='mouth':action['region']='lips'
             elif 'schmaler' in t and region!='mouth':return ask('Meinst du weniger Mundbreite oder dünnere Lippen?')
         elif region=='eyes':action['operation']='spacing' if re.search(r'abstand|auseinander|zusammen',t) else 'opening' if re.search(r'offener|geschlossener',t) else 'size' if re.search(r'grosser|kleiner',t) else 'width'
-        elif region=='eyebrows':action['operation']='height' if re.search(r'dicker|dunner',t) else 'width'
+        elif region=='eyebrows':
+            if 'schmal' in t and axis(text) is None:return ask('Meinst du dünnere oder kürzere Augenbrauen?')
+            action['operation']='height' if re.search(r'dicker|dunner',t) or axis(text)=='vertical' else 'width'
         elif region=='ears':
             action['operation']='protrusion' if 'absteh' in t or re.search(r'naher (?:am|an den) kopf',t) else 'size' if re.search(r'grosser|kleiner',t) else 'height' if re.search(r'langer|kurzer',t) else 'shift_y' if re.search(r'hoher|tiefer',t) else 'width'
             if action['operation']=='shift_y':action['direction']='decrease' if 'hoher' in t else 'increase'

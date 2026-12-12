@@ -78,6 +78,10 @@ def main():
     current_path=path.with_name('language_cases_v13.json')
     current_path.write_text(json.dumps(current,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
     print(len(current),current_path)
+    dialogue_path=path.with_name('language_cases_v14_dialogue.json')
+    dialogue=build_dialogue_regressions()
+    dialogue_path.write_text(json.dumps(dialogue,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+    print(len(dialogue),dialogue_path)
 
 
 def build_current():
@@ -102,6 +106,39 @@ def build_current():
         cases.append(dict(text=text,category='Frisur',expected=dict(tool='inpaint',region='hair',operation='restyle',style=style,color=color,
             intensity='small',selection='all',reference='current')))
     for i,case in enumerate(cases[62:],63):case.update(id=f'L{i:02d}',split='development',contract='face-actions-v1.3')
+    return cases
+
+
+def build_dialogue_regressions():
+    """User-observed failures are known regression material, never held-out evidence."""
+    cases=[]
+    def edit(text,region,operation,direction='decrease',level='small',**context):
+        cases.append(dict(text=text,expected=dict(tool='warp',region=region,operation=operation,
+            direction=direction,intensity=level,selection='all',reference='current'),**context))
+    def noedit(text,status,reason):cases.append(dict(text=text,expected=[status,reason]))
+    edit('Mache die Nase etwas länger.','nose','height','increase')
+    edit('Ihr Kiefer war deutlich schmaler','face','jaw_width',level='strong')
+    previous=dict(tool='warp',region='face',operation='jaw_width',direction='decrease',intensity='strong',selection='all',reference='current')
+    edit('Ihr Kinn war spitzer','face','chin_roundness',last=previous)
+    edit('Die Augen waren größer','eyes','size','increase')
+    edit('Die Augenbrauen waren dünner','eyebrows','height')
+    edit('Die Oberlippe war vertikal gesehen schmaler','upper_lip','upper_thickness')
+    edit('Beide Lippen dünner','lips','thickness')
+    edit('Den Mund schmaler','mouth','width')
+    edit('Beide Augenbrauen deutlich kürzer','eyebrows','width',level='strong')
+    noedit('Beide Augenbrauen waren deutlich schmaler','clarify','ambiguous')
+    noedit('Die Lippen sind schmaler','clarify','ambiguous')
+    noedit('Ursprünglicher Wunsch: Die Lippen sind schmaler\nRückfrage: Beide oder eine Lippe?\nAntwort: beide Lippen','clarify','ambiguous')
+    edit('Ursprünglicher Wunsch: Die Oberlippe war vertikal gesehen schmaler\nRückfrage: Dicke oder Breite?\nAntwort: Ich meinte die Dicke.','upper_lip','upper_thickness')
+    noedit('Ursprünglicher Wunsch: Ihr Kiefer war deutlich schmaler\nRückfrage: Links oder rechts?\nAntwort: rechts','clarify','unsupported')
+    edit('Ursprünglicher Wunsch: Ihr Kinn war spitzer\nRückfrage: Links oder rechts oder ganzes Kinn?\nAntwort: das ganze Kinn','face','chin_roundness',last=previous)
+    noedit('Nur die rechte Kieferseite schmaler','clarify','unsupported')
+    noedit('Nur das linke Kinn schmaler','clarify','unsupported')
+    noedit('Was kann ich am Kiefer ändern?','help','capabilities')
+    noedit('Was kann ich konkret am Gesicht verändern?','help','capabilities')
+    noedit('Welche Änderungen sind am Kinn möglich?','help','capabilities')
+    for index,case in enumerate(cases,1):case.update(id=f'D{index:02}',split='known_regression',
+        category='Nutzerdialog: Umfang, Dimension und Hilfe',contract='face-actions-v1.4')
     return cases
 
 

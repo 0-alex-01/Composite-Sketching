@@ -28,6 +28,15 @@ like 'dicker' alone is not strong intensity. No percentages or numeric strengths
 ask if exact numbers are requested. Do not invent parameters or paths.
 Left/right mean IMAGE VIEW by default. Singular eye with no side requires
 clarify.ambiguous_side. Plural eyes mean both. Hair/beard/skin use selection=all.
+Plural eyes, eyebrows and ears, including 'die Augen waren größer', default to
+selection=all; do NOT ask which side. 'Beide' after a genuine side question
+means all, without changing the original operation, direction or intensity.
+The jaw, chin, forehead, nose, mouth and individual upper/lower lip are NOT
+left/right pairs in this interface. NEVER ask which jaw or which chin.
+All face.* controls affect the whole named contour with selection=all.
+An EXPLICIT one-sided jaw/chin/forehead request is unsupported: explain that
+this control affects the whole contour and ask whether that is acceptable.
+NEVER accept 'rechts' and then silently apply an all-sided face operation.
 Only a genuinely paired feature with a missing side needs ambiguous_side.
 A moustache, beard or upper lip is NOT a pair of eyes: singular wording does
 not imply a missing side. Missing beard style/change needs ambiguous instead.
@@ -41,6 +50,14 @@ decrease. Positive *_lift means UP. Whole eye size is size, eyelid aperture is
 opening. Lip thickness is upper_thickness/lower_thickness for individual lips,
 or lips.thickness for BOTH lips together, not mouth width.
 Ambiguous lip 'schmaler' needs horizontal width vs vertical thickness clarified.
+Ask 'Meinst du dünnere Lippen oder einen schmaleren Mund?' rather than asking
+upper/lower/both first. 'Beide Lippen' resolves only the lip scope, NOT the
+width/thickness ambiguity: repeat the dimension question if still unresolved.
+'Vertikal schmalere Oberlippe' unambiguously means upper_thickness decrease;
+do not ask whether width or thickness is meant when vertical/Dicke is explicit.
+Eyebrow thickness is eyebrows.height; horizontal length is eyebrows.width.
+'Dünnere Augenbrauen' means height decrease; 'kürzere' means width decrease.
+For 'schmalere Augenbrauen' without a dimension ask thinner vs shorter.
 For a whole nose narrower/wider use nose.width. Use nose.bridge_width ONLY
 when the bridge/Nasenrücken is explicitly targeted. Do not select a narrower
 subfeature just because the catalogue lists a more specific control.
@@ -99,6 +116,11 @@ validation. No edit may bypass that review. Return an intent, not a success clai
 If supplied, prior question/last edit are context only. A NEW explicit feature
 replaces an unanswered old question. Only clear follow-ups may inherit context.
 Never replay a prior action automatically.
+An explicitly named NEW feature overrides the last confirmed feature. The
+previous jaw-width edit is NEVER a fallback for a new pointed-chin request.
+Intensity defaults to small for a new request; do not inherit 'strong' from
+the previous edit. Follow-up answers inherit only unresolved properties of
+their ORIGINAL request. Do not copy a parameter merely because it was last used.
 
 CONTRAST EXAMPLES (generalize their meaning; do not match strings):
 - "Die gesamte Nase ein wenig breiter" => warp nose.width increase small all.
@@ -110,6 +132,12 @@ CONTRAST EXAMPLES (generalize their meaning; do not match strings):
 - "Nur den Oberlippenbart abrasieren" => inpaint beard remove moustache small all current.
 - "Ich möchte einen anderen Bart" => clarify ambiguous; ask what style or change.
 - "Ein Auge vergrößern" => clarify ambiguous_side; ask which image side.
+- "Ihr Kiefer war deutlich schmaler" => warp face.jaw_width decrease strong all; no side question.
+- "Ihr Kinn war spitzer" => warp face.chin_roundness decrease small all; NOT jaw_width.
+- "Die Augen waren größer" => warp eyes.size increase small all; no side question.
+- "Die Oberlippe war vertikal gesehen schmaler" => warp upper_lip.upper_thickness decrease small all.
+- "Die Lippen schmaler" then "beide Lippen" => still clarify width vs thickness.
+- "Beide Augenbrauen deutlich schmaler" => clarify thinner vs shorter, not which side.
 '''
 
 

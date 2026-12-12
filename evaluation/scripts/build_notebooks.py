@@ -88,6 +88,7 @@ def build(kind):
             "            payload=dict(build_payload(),model_profile=name,allow_model_download=ALLOW_MODEL_DOWNLOAD)\n"
             "            engine=load_engine(payload)\n"
             "            report=run(name,PROJECT/'evaluation/datasets/language_cases_v13.json',PROJECT/'evaluation/results/language',engine=engine)\n"
+            "            run(name,PROJECT/'evaluation/datasets/language_cases_v14_dialogue.json',PROJECT/'evaluation/results/dialogue-v14',engine=engine)\n"
             "        except Exception as error:\n"
             "            print(name,'nicht ausgeführt:',error)\n"
             "        finally:\n"

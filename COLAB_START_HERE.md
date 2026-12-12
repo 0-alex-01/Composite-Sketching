@@ -51,6 +51,10 @@ Diese Grenzen sind konservative Vorprüfungen, keine neu gemessenen Qualitäts- 
 
 ## 2. Die einzelnen Evaluationen durchführen
 
+**Dialogfassung `face-actions-v1.4`:** Kiefer und Kinn werden als ganze Kontur behandelt; eine ausdrücklich einseitige Anfrage wird nicht stillschweigend beidseitig ausgeführt. „Kinn spitzer“ verwendet `chin_roundness`, nicht `jaw_width`. Lippen-/Augenbrauen-Dicke und horizontale Breite/Länge werden getrennt geklärt. Neue explizite Merkmale ersetzen offene alte Rückfragen; eine Antwort wie „beide Lippen“ ersetzt keine noch fehlende Dimensionsangabe. Informationsfragen erhalten konkrete, aus dem tatsächlichen Katalog abgeleitete Optionen ohne Modellaufruf. Widerspricht eine Modellantwort diesen Umfangsregeln, wird einmal neu interpretiert; eine erneut widersprüchliche Antwort führt nur zu einer Rückfrage. Beide Modellantworten bleiben zur Diagnose erhalten. Dies ist eine Anwendungsprüfung, kein nachträglich als korrekt gezähltes Qwen-Ergebnis.
+
+Das Qwen-Vergleichsnotebook prüft zusätzlich `evaluation/datasets/language_cases_v14_dialogue.json`: 20 bekannte Regressionen aus dem gemeldeten Dialog einschließlich Folgeantworten. Diese werden unter `evaluation/results/dialogue-v14/` getrennt von den bisherigen Fällen gespeichert. Es sind Entwicklungs-/Regressionsfälle, keine neue unabhängige Testmenge. Echte neue Qwen-Ergebnisse liegen erst nach deinem GPU-Lauf vor.
+
 Die folgenden Notebooks sind eigenständig. Jeweils eine frische Python-3.12-GPU-Laufzeit verwenden. Kein Notebook setzt ein anderes importiertes Quellpaket voraus; Daten und Cachepfade werden ausdrücklich angegeben.
 
 | Aufgabe | Notebook | Einstellungen |

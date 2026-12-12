@@ -5,7 +5,7 @@ from pathlib import Path
 
 VERSION=1
 PROTOCOL='face-actions-v1'
-PROMPT_VERSION='face-actions-v1.3'
+PROMPT_VERSION='face-actions-v1.4'
 LEVELS=('small','medium','strong')
 SIDES=('all','image-left','image-right')
 STYLES=('full_beard','moustache','goatee','stubble','beard_only')

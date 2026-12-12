@@ -192,6 +192,21 @@ class IntegratedSession:
         self.pending = None
         self.queued = []
         self.dialogue.append(dict(role='user', content=text))
+        from .dialogue_policy import capability_query,capability_help,subject,interpret_checked,scope_issue
+        if capability_query(text):
+            decision=dict(schema_version=1,status='help',action=None,reason='capabilities',question=None)
+            self.question=None
+            self.last_details=dict(source='live-capability-catalog')
+            self.dialogue.append(dict(role='assistant',content=capability_help(text)))
+            return plan_for(decision)
+        if self.question and subject(text) and subject(text)!=subject(self.question[0]):
+            self.question=None  # An explicit new feature replaces an unresolved old question.
+        user_request=text if self.question is None else self.question[0]+'\n'+text
+        if self.question:
+            import re
+            from .language import plain
+            if re.fullmatch(r'ja(?: bitte)?[.! ]*',plain(text).strip()) and re.search(r'soll.*(?:beiden seiten|beidseitig|gesamte kontur)',plain(self.question[1])):
+                user_request+='\nBestätigt: beide Seiten der gesamten Kontur.'
         request = text if self.question is None else (
             f'Ursprünglicher Wunsch: {self.question[0]}\n'
             f'Rückfrage: {self.question[1]}\nAntwort: {text}')
@@ -221,7 +236,7 @@ class IntegratedSession:
             import re
             clauses=re.split(r'\s+(?:und|sowie)\s+|;\s*',request,flags=re.IGNORECASE) if self.question is None else [request]
             if len(clauses)>6:raise ValueError('Bitte höchstens sechs Änderungen gemeinsam nennen.')
-            interpreted=[self.engine.interpret(context+clause) for clause in clauses]
+            interpreted=[interpret_checked(self.engine,context+clause,user_request if self.question else clause) for clause in clauses]
             # Validate every model answer BEFORE any tool executes. If any
             # clause needs clarification, the entire compound request waits.
             validated=[plan_for(value) for value,_ in interpreted]
@@ -234,15 +249,21 @@ class IntegratedSession:
                 decision,details=interpreted[0]
                 self.queued=[value for value,_ in interpreted[1:]]
                 if len(interpreted)>1:details=dict(details,validated_clauses=len(interpreted),clause_details=[detail for _,detail in interpreted])
+        if self.engine is None:
+            issue=scope_issue(user_request,decision)
+            if issue:
+                from .language import clarification
+                decision=clarification(issue[1],issue[0])
+                details=dict(details,scope_rejected=True)
         plan = plan_for(decision)
         self.last_details = deepcopy(details)
         if plan['executable']:
             self.question = None
             return self.prepare(decision,keep_queue=True)
         question = decision.get('question')
-        self.question = (request, question) if decision['status'] == 'clarify' else None
+        self.question = (user_request, question) if decision['status'] == 'clarify' else None
         message = question or ('Keine Bildänderung angefordert.' if decision['status'] == 'noop'
-                              else 'Möglich sind geometrische Änderungen, Farben und Bartänderungen. Bitte eine Änderung pro Schritt nennen.')
+                              else capability_help(text))
         self.dialogue.append(dict(role='assistant', content=message))
         return plan
 
@@ -311,6 +332,9 @@ class IntegratedSession:
         progress('Bildänderung wird ausgeführt …')
         if plan['tool'] == 'warp':
             result, details = self.tools.warp(image, plan, folder, pending['recipes'])
+            from .dialogue_policy import edit_feedback
+            details=dict(details,engine_message=details.get('message'))
+            details['message']=edit_feedback(plan['decision']['action'],details)
         elif plan['tool'] == 'color':
             result = recolor(image, mask, **plan['job']['parameters'])
             details = dict(message='Farbänderung angewendet.', parameters=plan['job']['parameters'])
