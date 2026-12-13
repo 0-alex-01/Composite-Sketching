@@ -136,8 +136,8 @@ def build_notebook(legacy=True):
         'ergänzt, werden nur neue Aufgaben angehängt. Im technischen Smoke-Test liegen ausdrücklich künstliche '
         'Kontrollbewertungen; diese niemals in die echte CSV übernehmen.')
     add('code',"print('Bewertungsdatei:',EXPERIMENT/'blind/annotations.csv')\n"
-        "import shutil\nfrom google.colab import files\n"
-        "review_zip=shutil.make_archive('/content/blind-review','zip',EXPERIMENT/'blind')\n"
+        "from evaluation.scripts.poster_archive import make_archive\nfrom google.colab import files\n"
+        "review_zip=make_archive(EXPERIMENT/'blind','/content/blind-review.zip',required=('annotations.csv','tasks.json'))\n"
         "files.download(review_zip)  # enthält keine Modell-/Rangzuordnung\n")
     add('markdown','## Ergebnisse auswerten\n\n'
         '**Nach dem Speichern der echten manuellen Bewertungen** nur die folgenden Zellen erneut ausführen. '
@@ -160,8 +160,8 @@ def build_notebook(legacy=True):
         "if chart: print('Hit@5 PDF/PNG:',chart)\n"
         "else: print('Noch keine echte gemeinsame Bewertung – keine Hit@5-Grafik.')\n"
         "print('Poster-Raster:',EXPERIMENT/'grids','| Tabelle: poster-table.csv | Rohwerte: model-summary.csv | Attribute: attribute-summary.csv')\n")
-    add('code',"import shutil,zipfile\nfrom google.colab import files\narchive=shutil.make_archive('/content/embedding-poster-results','zip',EXPERIMENT)\n"
-        "with zipfile.ZipFile(archive,'a',compression=zipfile.ZIP_DEFLATED) as export:\n"
-        "    for path in (GALLERY_DIR/'manifest.json',GALLERY_DIR/'gallery.csv'):export.write(path,'gallery/'+path.name)\n"
+    add('code',"from evaluation.scripts.poster_archive import make_archive\nfrom google.colab import files\n"
+        "archive=make_archive(EXPERIMENT,'/content/embedding-poster-results.zip',\n"
+        "    extra_files=[(path,'gallery/'+path.name) for path in (GALLERY_DIR/'manifest.json',GALLERY_DIR/'gallery.csv')])\n"
         "files.download(archive)\n")
     return dict(nbformat=4,nbformat_minor=5,cells=cells,metadata=dict(accelerator='GPU',kernelspec=dict(name='python3',display_name='Python 3'),language_info=dict(name='python')))
