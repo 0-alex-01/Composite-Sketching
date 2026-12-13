@@ -89,9 +89,15 @@ class PosterTest(unittest.TestCase):
         protocol=freeze_protocol(target,self.protocol['prompt_spec'],guidelines=guidelines)
         self.assertEqual(protocol['rating_guidelines'],guidelines)
         with self.assertRaisesRegex(ValueError,'Kriterien'):freeze_protocol(target,self.protocol['prompt_spec'],guidelines='geändert')
-        tasks,key=prepare_review(target,self.gallery,protocol,[])
+        _,results=self.run_model()
+        tasks,key=prepare_review(target,self.gallery,protocol,results)
         export_blind(target,self.gallery,tasks,key)
         self.assertIn(guidelines,(target/'blind/ANLEITUNG.txt').read_text(encoding='utf-8'))
+    def test_no_model_results_stops_before_creating_empty_review_files(self):
+        atomic_json(self.experiment/'last-run-status.json',dict(models=[dict(model='siglip2',status='blocked',error='weights unavailable')]))
+        with self.assertRaisesRegex(RuntimeError,'weights unavailable'):
+            prepare_review(self.experiment,self.gallery,self.protocol,[])
+        self.assertFalse((self.experiment/'blind').exists())
     def test_first_complete_batch_while_other_folder_in_progress(self):
         partial=self.data/'04000';partial.mkdir();Image.new('RGB',(5,5)).save(partial/'new.png')
         row=dict(self.manifest['images'][0],relative_path='04000/old.png')

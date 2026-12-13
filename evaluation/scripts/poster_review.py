@@ -13,7 +13,18 @@ FIELDS=['task_id','prompt_id','display_order','attribute_id','attribute_label','
 
 
 def prepare_review(experiment,gallery,protocol,results):
-    experiment=Path(experiment);blind=experiment/'blind';blind.mkdir(parents=True,exist_ok=True)
+    experiment=Path(experiment)
+    if not any(query.get('rows') for query in results):
+        status=experiment/'last-run-status.json';details=[]
+        if status.is_file():
+            try:
+                state=json.loads(status.read_text(encoding='utf-8'))
+                details=[f"{m['model']}: {m['status']} – {m.get('error','keine Treffer gespeichert')}" for m in state.get('models',[])]
+            except (OSError,ValueError,KeyError):pass
+        raise RuntimeError('Keine Suchtreffer vorhanden – noch keine Bewertung möglich. '
+            'Es wird kein leeres Bewertungspaket erzeugt. Zuerst Modellfehler beheben und Treffer erzeugen. '
+            f'Diagnose: {status}\n'+'\n'.join(details))
+    blind=experiment/'blind';blind.mkdir(parents=True,exist_ok=True)
     private=experiment/'private';private.mkdir(exist_ok=True)
     queries={q['id']:q for q in protocol['queries']};union={qid:{} for qid in queries}
     for query in results:

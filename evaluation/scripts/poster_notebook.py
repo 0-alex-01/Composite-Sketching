@@ -136,8 +136,8 @@ def build_notebook(legacy=True):
         'ergänzt, werden nur neue Aufgaben angehängt. Im technischen Smoke-Test liegen ausdrücklich künstliche '
         'Kontrollbewertungen; diese niemals in die echte CSV übernehmen.')
     add('code',"print('Bewertungsdatei:',EXPERIMENT/'blind/annotations.csv')\n"
-        "from evaluation.scripts.poster_archive import make_archive\nfrom google.colab import files\n"
-        "review_zip=make_archive(EXPERIMENT/'blind','/content/blind-review.zip',required=('annotations.csv','tasks.json'))\n"
+        "from evaluation.scripts.poster_archive import make_review_archive\nfrom google.colab import files\n"
+        "review_zip=make_review_archive(EXPERIMENT/'blind','/content/blind-review.zip')\n"
         "files.download(review_zip)  # enthält keine Modell-/Rangzuordnung\n")
     add('markdown','## Ergebnisse auswerten\n\n'
         '**Nach dem Speichern der echten manuellen Bewertungen** nur die folgenden Zellen erneut ausführen. '

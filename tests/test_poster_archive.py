@@ -3,8 +3,9 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 from zipfile import ZipFile
+import json
 
-from evaluation.scripts.poster_archive import make_archive
+from evaluation.scripts.poster_archive import make_archive,make_review_archive
 
 
 class ArchiveTests(unittest.TestCase):
@@ -39,6 +40,19 @@ class ArchiveTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'als CSV exportieren'):
             make_archive(self.source,self.destination,required=('annotations.csv',))
         self.assertFalse(self.destination.exists())
+    def test_empty_review_and_missing_images_cannot_be_downloaded(self):
+        (self.source/'tasks.json').write_text(json.dumps({'tasks':[]}))
+        with self.assertRaisesRegex(ValueError,'Keine Bewertungsbilder'):make_review_archive(self.source,self.destination)
+        (self.source/'tasks.json').write_text(json.dumps({'tasks':[{'task_id':'one','image':'images/one.jpg'}]}))
+        with self.assertRaisesRegex(ValueError,'Bild fehlt|bild fehlt'):make_review_archive(self.source,self.destination)
+        self.assertFalse(self.destination.exists())
+    def test_review_requires_csv_task_rows_and_exports_existing_images(self):
+        (self.source/'images').mkdir();(self.source/'images/one.jpg').write_bytes(b'test image fixture')
+        (self.source/'tasks.json').write_text(json.dumps({'tasks':[{'task_id':'one','image':'images/one.jpg'}]}))
+        with self.assertRaisesRegex(ValueError,'Bewertungszeilen fehlen'):make_review_archive(self.source,self.destination)
+        (self.source/'annotations.csv').write_text('task_id,rating\none,\n')
+        make_review_archive(self.source,self.destination)
+        with ZipFile(self.destination) as archive:self.assertIn('images/one.jpg',archive.namelist())
     def test_blind_export_excludes_private_key_and_full_export_can_include_gallery(self):
         (self.root/'private').mkdir();(self.root/'private/key.json').write_text('secret')
         gallery=self.root/'manifest.json';gallery.write_text('gallery')
