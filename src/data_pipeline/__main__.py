@@ -12,6 +12,10 @@ def main():
     prep.add_argument('--config',type=Path)
     prep.add_argument('--limit',type=int)
     prep.add_argument('--rebuild',action='store_true')
+    prep.add_argument('--workers',default='auto',help='auto oder 1–16 Prozesse; CPU/RAM begrenzen die tatsächliche Zahl')
+    prep.add_argument('--batch-size',type=int,default=32,help='Maximal wartende Bildaufträge, keine Bilder/s-Garantie')
+    prep.add_argument('--checkpoint-every',type=int,default=100,help='SQLite-Ergebnisse pro Transaktion')
+    prep.add_argument('--progress-every',type=int,default=100,help='Fortschritt nach so vielen Bildern oder spätestens nach 5 Sekunden')
     prep.add_argument('--hand-model',type=Path,help='Optional vorhandenes MediaPipe-Handmodell; kein Download')
     prep.add_argument('--segment-occlusions',action='store_true',help='Zusätzliche FACER-Sichtbarkeit; benötigt vorhandene Gewichte und RAM')
     embed=commands.add_parser('embed')
@@ -34,7 +38,8 @@ def main():
             if args.hand_model:config['hand_model']=str(args.hand_model.expanduser().resolve())
             if args.segment_occlusions:config['segment_occlusions']=True
             prepare(args.root,args.output,limit=args.limit,rebuild=args.rebuild,
-                    config=config)
+                    config=config,workers='auto' if args.workers=='auto' else int(args.workers),
+                    batch_size=args.batch_size,checkpoint_every=args.checkpoint_every,progress_every=args.progress_every)
         elif args.command=='rebind':
             import hashlib
             from .embeddings import SearchIndex

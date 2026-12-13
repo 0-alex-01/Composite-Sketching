@@ -20,6 +20,8 @@ Weitere Teilordner für denselben Cache auf derselben Ebene ablegen, z. B. `../d
 .venv/Scripts/python.exe -m src.data_pipeline prepare --root "../data" --output .cache/ffhq
 ```
 
+Für parallele Prüfung: `--workers auto --batch-size 32 --checkpoint-every 100` ergänzen. Auto berücksichtigt CPU/RAM; die Batchgröße begrenzt wartende Aufträge und ist keine Bilder/s-Angabe. Die Fortschrittsausgabe nennt den gemessenen Durchsatz und Cachetreffer. Laufende Prüfungen desselben Caches vor einem neuen Lauf stoppen. Die Leistungsoptionen ändern keine Filterentscheidung; unveränderte gespeicherte Ergebnisse bleiben gültig.
+
 Optionale Hand-/FACER-Prüfungen sind mit `--hand-model PFAD` bzw. `--segment-occlusions` verfügbar. Beispiel und Grenzen: [Colab-Anleitung](COLAB_START_HERE.md#3-optionale-zusätzliche-qualitätsprüfung). Die zusätzliche Ausdruckspräferenz ist über `max_expression` konfigurierbar. Eine neue Filterversion prüft betroffene Bilder einmal neu; danach greift wieder der inkrementelle Cache.
 
 Unveränderte Bilder werden wiederverwendet; neue/geänderte Bilder werden geprüft. Ein abgebrochener Lauf setzt anhand von SQLite fort. Nach den beiden realen kleinen Teilmengen wurden zusätzlich vier neue Bilder und eine geänderte **Testkopie** erkannt; drei unveränderte blieben im Cache. Ein weiterer Lauf prüfte keines der acht Bilder erneut.
@@ -33,7 +35,7 @@ Falls du stattdessen einen eigenständigen Ordner `daten/` im Repository verwend
 
 Ein Cache gehört zu genau einem Root-Pfad. Keine Zusammenführung durch Kopieren von Modellgewichten nötig. Absolute Pfade funktionieren ebenfalls. Unter Linux/Colab `python` statt `.venv/Scripts/python.exe` verwenden.
 
-Ausgaben unter `.cache/ffhq/`: `manifest.json`, `manifest.sqlite`, `accepted.csv`, `rejected.csv`, `review.csv`, Kontaktbögen `*-contact.png`, `statistics.json`, historische Laufstatistiken in `runs/`. Die rohen Landmarken bleiben platzsparend im SQLite-Cache; das Manifest enthält die normierten Gesichtsverhältnisse.
+Ausgaben unter `.cache/ffhq/`: `manifest.json`, `manifest.sqlite`, `accepted.csv`, `rejected.csv`, `review.csv`, Kontaktbögen `*-contact.png`, `statistics.json`, historische Laufstatistiken in `runs/`. Neue Filtereinträge speichern die gemessenen Qualitätswerte und normierten Gesichtsverhältnisse ohne vollständige Landmarkenliste. Alte SQLite-Einträge mit Rohpunkten bleiben kompatibel. `statistics.json` enthält zusätzlich Durchsatz, tatsächliche Prozesszahl und Review-Gründe.
 
 Manuelle Korrektur: `.cache/ffhq/overrides.csv` mit den Spalten `id,status,reason` anlegen, die Bild-ID aus einer der CSV-Listen übernehmen und erneut importieren. Erlaubte Statuswerte: `accepted`, `review`, `rejected`.
 

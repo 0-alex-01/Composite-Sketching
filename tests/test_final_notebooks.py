@@ -19,6 +19,8 @@ class FinalNotebookTests(unittest.TestCase):
         settings=''.join(notebook['cells'][1]['source'])
         self.assertIn('BUILD_EMBEDDINGS=False',settings)
         self.assertIn('IMPORT_LIMIT=None',settings)
+        self.assertIn("FILTER_WORKERS='auto'",settings)
+        self.assertIn('FILTER_BATCH_SIZE=32',settings)
         self.assertIn('/ffhq-dataset/images1024x1024',settings)
         code=[''.join(cell['source']) for cell in notebook['cells'] if cell['cell_type']=='code']
         install=next(cell for cell in code if 'SMOKE_TEST=' in cell)
@@ -28,6 +30,8 @@ class FinalNotebookTests(unittest.TestCase):
         filtering=next(cell for cell in code if 'manifest=prepare(' in cell)
         self.assertIn('DATA_ROOT=SOURCE_DATA_ROOT',filtering)
         self.assertIn('limit=IMPORT_LIMIT',filtering)
+        self.assertIn('workers=FILTER_WORKERS',filtering)
+        self.assertIn('checkpoint_every=FILTER_CHECKPOINT_EVERY',filtering)
         self.assertNotIn('stage_images(',filtering)
         embedding=next(cell for cell in code if cell.startswith('encoder=None'))
         with patch('src.data_pipeline.embeddings.HFEncoder') as load,patch('builtins.print'):

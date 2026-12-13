@@ -204,3 +204,9 @@ Neuer lokaler 2D-Regler `chin_angularity`: bewegt die beiden Kinnflanken vertika
 Modellrequest, rohe Ausgaben, tatsächliche Modellmetadaten und Neuinterpretationen werden mit der Sitzung exportiert, auch für abgelehnte Wünsche. 22 zusätzliche bekannte Regressionen im Colab-Modellvergleich bewerten die unbearbeitete Qwen-Ausgabe. Keine neue GPU-Qualitätsmessung wird behauptet; das reale Modellprofil der gemeldeten Sitzung lässt sich aus dem kopierten Dialog allein nicht feststellen.
 
 Abschließende lokale Prüfung: **87 gezielte Tests erfolgreich**. Echter Edge-Browser mit FFHQ und MediaPipe: Nasenflügel, neuer Kinnregler, Amorbogen, Augenbrauenhöhe, Undo/Redo, Differenz, PNG/ZIP und mobile Ansicht erfolgreich; Sprache ausdrücklich durch kontrollierte Antworten ersetzt. Artefakte unter `.cache/dialogue-v15-review/`. Die neue reale Qwen-Semantik und SDXL-Bildqualität sind damit nicht gemessen.
+
+## Ergänzung: paralleler 70.000-Bilder-Import
+
+Filterlauf auf begrenzte persistente CPU-Prozesse, eine einstellbare Warteschlange, einmaliges Lesen im Standardfilter und gebündelte SQLite-Transaktionen umgestellt. Die Qualitätsregeln und Filteridentität bleiben unverändert; vorhandene Entscheidungen werden wiederverwendet. Neue kompakte Datensätze vermeiden Rohlandmarkenlisten. Notebook zeigt Durchsatz, Cachetreffer, vorläufige Review-Zahl und danach die häufigsten Review-Gründe. Keine volle Bildkopie und keine automatische Lockerung für eine höhere Annahmequote.
+
+38 gezielte Tests erfolgreich, einschließlich serieller/paralleler Gleichwertigkeit, begrenzter Parallelität, Abbruch/Wiederaufnahme, Worker-Protokoll und aktueller Notebook-Snapshots. Lokaler Versuch mit echtem MediaPipe vor Modellstart durch RAM-Prüfung blockiert (etwa 0,37 GB frei). Reale Colab-/Drive-Durchsatzmessung offen; 20–50 Bilder/s sind kein nachgewiesenes Ergebnis. Details und aktualisierte Befehle in `COLAB_START_HERE.md` und `PROGRESS.md`.

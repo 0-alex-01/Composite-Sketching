@@ -77,6 +77,8 @@ def build_notebook():
         "RETRIEVAL_MODEL='siglip2'  # alternativ hf-clip\n"
         "STAGE_IMAGES=True  # vollständige Arbeitskopie; Originale bleiben in Drive\n"
         "EMBEDDING_BATCH_SIZE=4  # pro GPU-Schritt, KEIN Bildlimit\n"
+        "FILTER_WORKERS='auto'  # CPU/RAM-begrenzte parallele Bildprüfung\n"
+        "FILTER_BATCH_SIZE=32\nFILTER_CHECKPOINT_EVERY=100\n"
         "PREPARE_IMAGES=True\nBUILD_EMBEDDINGS=True\n"
         "# None = vollständiger Bestand, einschließlich aller Teilordner.\n"
         "IMPORT_LIMIT=None\n")
@@ -145,7 +147,8 @@ def build_notebook():
         'manuell freigegeben werden. Für Sonnenbrillen/Masken bleibt eine Sichtkontrolle erforderlich.')
     add('code', 'from src.data_pipeline.prepare import prepare,load_manifest\n'
         "PREPARED=CACHE/'ffhq';INDEX=CACHE/'ffhq-index'\n"
-        'if PREPARE_IMAGES: prepare(DATA_ROOT,PREPARED,limit=IMPORT_LIMIT)\n'
+        'if PREPARE_IMAGES: prepare(DATA_ROOT,PREPARED,limit=IMPORT_LIMIT,workers=FILTER_WORKERS,\n'
+        '    batch_size=FILTER_BATCH_SIZE,checkpoint_every=FILTER_CHECKPOINT_EVERY)\n'
         "manifest=load_manifest(PREPARED)\nprint(manifest['statistics'])\n"
         "accepted=sum(row['status']=='accepted' for row in manifest['images'])\n"
         "print('Importiert:',len(manifest['images']),'| für Embeddings freigegeben:',accepted,'| Teilimport:',manifest['partial'])\n"

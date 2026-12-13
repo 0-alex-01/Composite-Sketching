@@ -31,6 +31,9 @@ def build_notebook():
         "DATA_SUBFOLDER='daten'  # nur Rückfallwert für alternative Speicherorte\n"
         "MODEL_CACHE_ROOT='/content/model-cache'\n"
         "IMPORT_LIMIT=None  # ALLE Bilder, keine Begrenzung auf acht\n"
+        "FILTER_WORKERS='auto'  # CPU/RAM prüfen; automatisch bis zu 4 Prozesse\n"
+        "FILTER_BATCH_SIZE=32  # maximal wartende Aufträge, KEINE Bilder/s-Angabe\n"
+        "FILTER_CHECKPOINT_EVERY=100  # gebündelte SQLite-Speicherung, besonders für Drive\n"
         "BUILD_EMBEDDINGS=False  # zunächst nur filtern; später ausdrücklich True setzen\n"
         "MODEL='siglip2'\n"
         "ALLOW_MODEL_DOWNLOAD=False\n"
@@ -63,11 +66,22 @@ def build_notebook():
     add('markdown','## Private Bilder einbinden\n\n'
         'Mount optional Google Drive; ändere DATA_ROOT auf den Ordner mit deinen FFHQ-Teilordnern. '
         'Keine Bilder werden durch diesen Code veröffentlicht. Der Import verändert keine Originaldateien. '
-        'Das kleine MediaPipe-Modell wird in der folgenden Zelle bei Bedarf explizit eingerichtet.')
+        'Das kleine MediaPipe-Modell wird in der folgenden Zelle bei Bedarf explizit eingerichtet. '
+        'FILTER_WORKERS steuert dauerhaft geladene CPU-Prozesse; auto berücksichtigt verfügbare CPUs und RAM. '
+        'FILTER_BATCH_SIZE=32 hält höchstens 32 Aufträge bereit; es ist keine Durchsatzgarantie. '
+        'Viele kleine Dateien auf Drive und die CPU-Zahl können den Durchsatz begrenzen; dieser Filter nutzt keine GPU. '
+        'Der Fortschritt zeigt echte Bilder/s, Cachetreffer und eine grobe Restzeit. '
+        'Starte keine zweite Notebookkopie auf demselben Cache. Bei einer Aktualisierung zuerst den alten Lauf stoppen, '
+        'dann die aktuelle Notebookdatei in einer frischen Sitzung mit denselben Pfaden ausführen. '
+        'Bereits gespeicherte Filterentscheidungen bleiben gültig; REBUILD ist nicht nötig. '
+        'Bei normalem Abbruch werden bereits übernommene Ergebnisse gespeichert. Nach hartem Kernelabbruch '
+        'können die letzte noch ungespeicherte Transaktion und wartende Aufträge erneut geprüft werden.')
     add('code',"DATA_ROOT=SOURCE_DATA_ROOT\n"
         "assert DATA_ROOT.is_dir(),f'FFHQ-Ordner fehlt: {DATA_ROOT}'\n"
         "from src.landmarks.model import download_model\ndownload_model()\n"
-        "from src.data_pipeline.prepare import prepare\nmanifest=prepare(DATA_ROOT,CACHE/'ffhq',limit=IMPORT_LIMIT)\n"
+        "from src.data_pipeline.prepare import prepare\n"
+        "manifest=prepare(DATA_ROOT,CACHE/'ffhq',limit=IMPORT_LIMIT,workers=FILTER_WORKERS,\n"
+        "    batch_size=FILTER_BATCH_SIZE,checkpoint_every=FILTER_CHECKPOINT_EVERY)\n"
         "print(manifest['statistics'])\n"
         "print('Filterlisten und Berichte:',CACHE/'ffhq')\n"
         "print('Originalbilder bleiben unverändert unter:',DATA_ROOT)\n")
@@ -79,9 +93,18 @@ def build_notebook():
         'keine Hände/Masken/sonstigen Verdeckungen zuverlässig vollständig. '
         'Manuelle Entscheidungen können in overrides.csv mit den Spalten id,status,reason gespeichert werden; '
         'die id aus review.csv übernehmen, danach die Filterzelle erneut ausführen. '
-        'Unveränderte automatische Prüfungen werden wiederverwendet. Laufende Prüfungen werden pro Bild '
+        'Unveränderte automatische Prüfungen werden wiederverwendet. Ergebnisse werden gebündelt '
         'in manifest.sqlite gesichert; nach Unterbrechung dieselben Pfade verwenden und fortsetzen. '
         'Keine Cachedateien löschen oder den Datenroot während eines Imports wechseln.')
+    add('code',"from collections import Counter\n"
+        "stats=manifest['statistics']\n"
+        "print('Status:',stats['statuses'])\n"
+        "print('Neu geprüft:',stats['filtered'],'| Cache:',stats['cache_hits'],\n"
+        "      '| gemessen:',round(stats['filtered_per_second'],2),'neue Bilder/s')\n"
+        "review_reasons=stats['review_reasons']\n"
+        "print('Häufigste Review-Gründe (ein Bild kann mehrere haben):')\n"
+        "for reason,count in Counter(review_reasons).most_common(15):print(f'  {reason}: {count}')\n"
+        "print('Die Qualitätsgrenzen wurden für mehr Tempo nicht gelockert.')\n")
     add('markdown','## Modell und Index\n\n'
         'Erst ALLOW_MODEL_DOWNLOAD bewusst auf True setzen, falls Gewichte fehlen und Ressourcen passen. '
         'Vorhandene HF-Gewichte werden direkt aus dem Standardcache genutzt. '
