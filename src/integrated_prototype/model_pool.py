@@ -100,7 +100,7 @@ class ManagedActions:
         from src.face_actions.runtime import load_engine
         with self.pool.lease('qwen:'+self.payload['model_profile'], lambda: load_engine(self.payload)) as engine:
             decision, details = engine.interpret(text)
-            return decision, dict(details, model_residency='resident' if self.pool.retain else 'exclusive-lazy')
+            return decision, dict(details,model_metadata=dict(engine.metadata),model_residency='resident' if self.pool.retain else 'exclusive-lazy')
 
     def preload(self):
         from src.face_actions.runtime import load_engine

@@ -296,9 +296,11 @@ def create_server(workbench, port=8766, *, trusted_origins=(), proxy_token=None)
                     if data is None: raise ValueError('Zuerst ein Bild laden.')
                     return self.send(200, data, 'image/png', 'gesicht.png')
                 if path == '/export.json':
-                    state = workbench.state()
-                    return self.send(200, json.dumps(dict(dialogue=state['dialogue'],
-                        transformations=state['transformations']), ensure_ascii=False, indent=2).encode(),
+                    with workbench.lock:
+                        session=workbench.session
+                        data=dict(dialogue=deepcopy(session.dialogue),transformations=session.transformations,
+                                  interpretations=deepcopy(session.interpretations))
+                    return self.send(200, json.dumps(data, ensure_ascii=False, indent=2).encode(),
                         'application/json', 'bearbeitungsverlauf.json')
                 if path == '/export.zip':
                     with workbench.lock:data=workbench.session.export_bundle()

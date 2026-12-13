@@ -16,6 +16,7 @@ class FaceParameters(SpatialParameters):
     right_width: float = 1.
     jaw_angularity: float = 0.
     chin_roundness: float = 0.
+    chin_angularity: float = 0.
     cheekbone_definition: float = 0.
     forehead_height: float = 0.
     CONTROLS: ClassVar = SpatialParameters.CONTROLS + (
@@ -30,6 +31,7 @@ class FaceParameters(SpatialParameters):
         Control('right_width', 'Bildrechte Breite', 0.9, 1.1),
         Control('jaw_angularity', 'Kieferkontur kantiger / weicher (2D)', -.08, .08),
         Control('chin_roundness', 'Kinn runder / spitzer (2D)', -.06, .06),
+        Control('chin_angularity', 'Kinnunterkante kantiger / weicher (2D)', -.06, .06),
         Control('cheekbone_definition', 'Wangenknochen ausgeprägter / weicher (2D)', -.06, .06),
         Control('forehead_height', 'Stirn höher / niedriger (segmentierter Haaransatz)', -.06, .06),
     )

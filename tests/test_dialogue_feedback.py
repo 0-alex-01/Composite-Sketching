@@ -9,7 +9,7 @@ from PIL import Image
 
 from src.integrated_prototype.session import IntegratedSession
 from src.integrated_prototype.language import GermanInterpreter,clarification
-from src.integrated_prototype.dialogue_policy import capability_help,scope_issue,edit_feedback
+from src.integrated_prototype.dialogue_policy import capability_help,scope_issue,edit_feedback,request_clauses
 from tests.test_integrated_prototype import decision
 
 
@@ -144,6 +144,190 @@ class DialogueFeedbackTests(unittest.TestCase):
         changed=target_shape(region,FaceParameters(chin_roundness=-.02),'face')
         np.testing.assert_array_equal(changed[[4,8]],original[[4,8]])
         self.assertGreater(float(np.linalg.norm(changed[[5,6,7]]-original[[5,6,7]])),0)
+
+    def test_new_complete_nose_wish_replaces_stale_question_even_in_same_region(self):
+        self.session.question=('Die Nasenspitze ist deutlich flacher','Flacher oder kürzer?')
+        correct=decision(region='nose',operation='alar_width',direction='increase',intensity='strong')
+        self.reply(correct)
+        self.session.interpret('Die Nasenflügel sind deutlich breiter')
+        self.assertEqual(self.engine.interpret.call_args.args[0],'Die Nasenflügel sind deutlich breiter')
+        self.assertEqual(self.session.pending['plan']['decision'],correct)
+
+    def test_complete_restatement_replaces_same_subfeature_question(self):
+        self.session.question=('Die Nasenspitze flacher','Flacher oder kürzer?')
+        correct=decision(region='nose',operation='tip_width',direction='increase')
+        self.reply(correct)
+        self.session.interpret('Die Nasenspitze breiter')
+        self.assertNotIn('flacher',self.engine.interpret.call_args.args[0])
+        self.assertEqual(self.session.pending['plan']['decision'],correct)
+
+    def test_upper_lip_answer_preserves_original_cupid_direction_and_intensity(self):
+        self.session.question=('Der Amorbogen ist mittel höher','Oberlippe oder Unterlippe?')
+        correct=decision(region='upper_lip',operation='cupid_lift',direction='increase',intensity='medium')
+        self.reply(correct)
+        self.session.interpret('Der Oberlippe')
+        request=self.engine.interpret.call_args.args[0]
+        self.assertIn('Ursprünglicher Wunsch: Der Amorbogen ist mittel höher',request)
+        self.assertIn('Antwort: Der Oberlippe',request)
+        self.assertEqual(self.session.pending['plan']['decision'],correct)
+
+    def test_individual_lip_answer_keeps_unresolved_original_axis(self):
+        self.session.question=('Die Lippen schmaler','Oberlippe oder Unterlippe?')
+        question=clarification('Meinst du dünnere Lippen oder einen schmaleren Mund?')
+        self.reply(question)
+        self.session.interpret('Die Oberlippe')
+        self.assertIn('Die Lippen schmaler',self.engine.interpret.call_args.args[0])
+        self.assertIsNone(self.session.pending)
+
+    def test_preservation_constraints_and_coordinated_nouns_are_not_split(self):
+        texts=['Die Person hat lockige Haare und die Farbe bleibt gleich.',
+            'Die Haare lockig und nicht die Farbe ändern.',
+            'Die Nasenflügel und Nasenspitze mittel breiter machen']
+        for text in texts:self.assertEqual(request_clauses(text),[text])
+        self.assertEqual(request_clauses('Die Nase schmaler und die Augen größer'),
+            ['Die Nase schmaler','die Augen größer'])
+
+    def test_curly_hair_with_unchanged_color_reaches_one_reviewed_inpaint_plan(self):
+        correct=decision(tool='inpaint',region='hair',operation='restyle',style='curly',color='current')
+        self.session.tools.mask=Mock(return_value=Image.new('L',(180,180),255))
+        self.reply(correct)
+        text='Die Person hat lockige Haare und die Farbe bleibt gleich.'
+        self.session.interpret(text)
+        self.assertEqual(self.engine.interpret.call_args.args[0],text)
+        self.assertEqual(self.engine.interpret.call_count,1)
+        self.assertEqual(self.session.pending['plan']['decision'],correct)
+        self.assertFalse(self.session.queued)
+        self.assertEqual(self.session.cursor,0)  # Mask review remains mandatory.
+
+    def test_explicit_preserved_hair_color_rejects_an_invented_target_shade(self):
+        wrong=decision(tool='inpaint',region='hair',operation='restyle',style='curly',color='blond')
+        correct=decision(tool='inpaint',region='hair',operation='restyle',style='curly',color='current')
+        self.session.tools.mask=Mock(return_value=Image.new('L',(180,180),255))
+        self.reply(wrong,correct)
+        self.session.interpret('Die Person hat lockige Haare. Die Farbe bleibt aber gleich.')
+        self.assertEqual(self.session.pending['plan']['decision'],correct)
+        self.assertIn('Preserve the existing hair color',self.session.pending['plan']['job']['prompt'])
+
+    def test_redundant_anatomy_questions_get_one_model_retry(self):
+        cases=[('Der Amorbogen ist mittel höher',clarification('Oberlippe oder Unterlippe?'),
+                decision(region='upper_lip',operation='cupid_lift',direction='increase',intensity='medium')),
+            ('Die Augen sind mittel offener',clarification('Lidöffnung oder Gesamtgröße, beide oder eines?'),
+                decision(region='eyes',operation='opening',direction='increase',intensity='medium'))]
+        for text,wrong,correct in cases:
+            with self.subTest(text=text):
+                self.reply(wrong,correct)
+                self.session.interpret(text)
+                self.assertEqual(self.session.pending['plan']['decision'],correct)
+                self.assertTrue(self.session.last_details['scope_check']['retried'])
+
+    def test_declarative_curly_hair_noop_is_retried_but_negation_is_respected(self):
+        noop=dict(schema_version=1,status='noop',action=None,reason='no_change',question=None)
+        correct=decision(tool='inpaint',region='hair',operation='restyle',style='curly',color='current')
+        self.session.tools.mask=Mock(return_value=Image.new('L',(180,180),255))
+        self.reply(noop,correct)
+        self.session.interpret('Die Haare der Person sind lockig.')
+        self.assertEqual(self.session.pending['plan']['decision'],correct)
+        self.assertIsNone(scope_issue('Die Haare bitte nicht lockig machen',noop))
+
+    def test_darker_hair_does_not_need_texture_question(self):
+        correct=decision(tool='color',region='hair',operation='brightness',intensity='strong',direction='decrease')
+        correct['action'].pop('color')
+        self.session.tools.mask=Mock(return_value=Image.new('L',(180,180),255))
+        self.reply(clarification('Dunklere Haarfarbe oder Haarstruktur?'),correct)
+        self.session.interpret('Die Haare sind deutlich dunkler')
+        self.assertEqual(self.session.pending['plan']['decision'],correct)
+
+    def test_unsupported_tip_depth_is_not_whole_nose_or_repeated_false_choice(self):
+        bad=clarification('Meinst du flacher oder kürzer?')
+        self.reply(bad,bad)
+        plan=self.session.interpret('Die Nasenspitze soll flacher sein')
+        self.assertFalse(plan['executable']);self.assertIsNone(self.session.pending)
+        self.assertEqual(plan['decision']['reason'],'unsupported')
+        self.assertIn('keinen Regler',plan['decision']['question'])
+        for operation in ('height','tip_lift'):
+            self.assertIsNotNone(scope_issue('Die Nasenspitze deutlich kürzer',decision(region='nose',operation=operation)))
+        self.assertEqual(self.session.cursor,0)
+
+    def test_invalid_json_result_is_retried_without_crashing_or_executing(self):
+        correct=decision(region='nose',operation='width')
+        self.reply(None,correct)
+        self.session.interpret('Die Nase schmaler')
+        self.assertEqual(self.session.pending['plan']['decision'],correct)
+        self.reply(None,None)
+        plan=self.session.interpret('Die Nase schmaler')
+        self.assertFalse(plan['executable']);self.assertIsNone(self.session.pending)
+
+    def test_rejected_model_turns_and_both_raw_answers_survive_zip_export(self):
+        import json
+        from zipfile import ZipFile
+        bad=clarification('Meinst du flacher oder kürzer?')
+        self.reply(bad,bad)
+        self.session.interpret('Die Nasenspitze soll flacher sein')
+        with ZipFile(BytesIO(self.session.export_bundle())) as archive:
+            history=json.loads(archive.read('history.json'))
+        turn=history['interpretations'][0]
+        self.assertEqual(turn['text'],'Die Nasenspitze soll flacher sein')
+        self.assertEqual(turn['details']['scope_check']['first']['decision'],bad)
+        self.assertEqual(turn['details']['scope_check']['second'],bad)
+        self.assertTrue(turn['details']['scope_check']['rejected'])
+
+    def test_new_regression_cases_have_valid_expected_intents_and_stable_old_benchmark(self):
+        from evaluation.scripts.build_cases import build_followup_regressions
+        from src.face_actions.contract import validate
+        from src.llm_edit.prepare_colab import build_payload
+        cases=build_followup_regressions()
+        self.assertEqual(len(cases),22)
+        for case in cases:
+            self.assertEqual(case['split'],'known_regression')
+            if isinstance(case['expected'],dict):
+                validate(dict(schema_version=1,status='edit',action=case['expected'],reason=None,question=None))
+        build_payload()  # Must retain the historical prompt/schema/case hashes.
+
+    def test_new_complete_wish_does_not_include_unrelated_last_confirmed_action(self):
+        self.session.history[0]['decision']=decision(region='face',operation='jaw_width',intensity='strong')
+        correct=decision(region='upper_lip',operation='cupid_lift',direction='increase')
+        self.reply(correct)
+        self.session.interpret('Der Amorbogen höher')
+        self.assertNotIn('jaw_width',self.engine.interpret.call_args.args[0])
+        self.reply(decision(region='upper_lip',operation='cupid_lift',direction='increase',intensity='strong'))
+        self.session.history[0]['decision']=correct
+        self.session.interpret('Noch deutlich höher')
+        self.assertIn('cupid_lift',self.engine.interpret.call_args.args[0])
+
+    def test_raw_model_request_and_metadata_are_preserved_in_committed_step(self):
+        import json
+        self.engine.metadata=dict(model='controlled-test-model',prompt_version='test')
+        correct=decision(region='nose',operation='width')
+        self.reply(correct)
+        self.session.tools.warp=Mock(return_value=(Image.new('RGB',(180,180),'red'),dict(message='warp')))
+        self.session.interpret('Die Nase schmaler')
+        record=self.session.apply()
+        audit=record['interpretation']
+        self.assertEqual(audit['raw'],'controlled model answer')
+        self.assertEqual(audit['model_request'],'Die Nase schmaler')
+        self.assertEqual(audit['model_metadata']['model'],'controlled-test-model')
+        saved=json.loads((Path(record['artifact_folder'])/'step.json').read_text(encoding='utf-8'))
+        self.assertEqual(saved['interpretation'],audit)
+
+    def test_angular_chin_has_own_geometry_and_natural_feedback(self):
+        from src.warping.face.shapes import target_shape
+        from src.warping.face.parameters import FaceParameters
+        from src.experimental_lab.geometry import face_regions
+        from tests.test_masterprompt_completion import mesh
+        region=face_regions(mesh(),(300,300))[0]['face'];original=np.asarray(region['points'])
+        changed=target_shape(region,FaceParameters(chin_angularity=.02),'face')
+        np.testing.assert_array_equal(changed[[4,6,8]],original[[4,6,8]])
+        np.testing.assert_array_equal(changed[:,0],original[:,0])
+        self.assertTrue(np.all(changed[[5,7],1]>original[[5,7],1]))
+        wrong=decision(region='face',operation='jaw_angularity',direction='increase')
+        correct=decision(region='face',operation='chin_angularity',direction='increase')
+        self.reply(wrong,correct)
+        self.session.interpret('Das Kinn war kantiger')
+        self.assertEqual(self.session.pending['plan']['decision'],correct)
+        self.assertIn('Kinnunterkante',edit_feedback(correct['action'],{}))
+        brow=decision(region='eyebrows',operation='shift_y')['action']
+        feedback=edit_feedback(brow,{})
+        self.assertIn('höher',feedback);self.assertNotIn('reduziert',feedback)
 
 
 if __name__=='__main__':unittest.main()

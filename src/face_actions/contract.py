@@ -5,7 +5,7 @@ from pathlib import Path
 
 VERSION=1
 PROTOCOL='face-actions-v1'
-PROMPT_VERSION='face-actions-v1.4'
+PROMPT_VERSION='face-actions-v1.5'
 LEVELS=('small','medium','strong')
 SIDES=('all','image-left','image-right')
 STYLES=('full_beard','moustache','goatee','stubble','beard_only')
@@ -17,7 +17,7 @@ PALETTES={
     'iris':('brown','blue','green','gray','hazel'),
 }
 FACE_OPERATIONS=('jaw_width','jaw_angularity','cheek_width','cheekbone_definition',
-                 'chin_width','chin_length','chin_roundness','forehead_width','forehead_height')
+                 'chin_width','chin_length','chin_roundness','chin_angularity','forehead_width','forehead_height')
 AUTOMATIC_FEATURES=('nose','eyes','lips','eyebrows','mouth','upper_lip','lower_lip','ears')
 
 

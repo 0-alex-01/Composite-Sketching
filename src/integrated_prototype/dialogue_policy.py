@@ -4,7 +4,7 @@ from .language import plain,clarification
 from src.face_actions.contract import warp_keys
 
 
-SUBJECTS=(('upper_lip',r'oberlippe(?!nbart)|\bobere\s+lippe'),('lower_lip',r'unterlippe|\buntere\s+lippe'),
+SUBJECTS=(('upper_lip',r'oberlippe(?!nbart)|\bobere\s+lippe|amorbogen|cupid'),('lower_lip',r'unterlippe|\buntere\s+lippe'),
     ('eyebrows',r'braue'),('eyes',r'\bauge\b|\baugen\b'),('ears',r'ohr'),
     ('chin',r'kinn(?!bart)'),('jaw',r'kiefer'),('cheeks',r'wange'),('forehead',r'stirn'),
     ('nose',r'nase|nasen'),('lips',r'lippe'),('mouth',r'mund'),('hair',r'haar'),('face',r'gesicht'))
@@ -18,6 +18,35 @@ def subject(text):
     return None
 
 
+def complete_wish(text):
+    """Recognize a self-contained wish, not the action it should produce."""
+    value=plain(text)
+    if not subject(text):return False
+    if re.match(r'\s*(?:ich (?:meine|meinte)|gemeint (?:ist|war)|damit meine)',value):return False
+    return bool(re.search(r'breiter|schmaler|dicker|dunner|voller|grosser|kleiner|langer|kurzer|'
+        r'hoher|tiefer|niedriger|offener|geschlossener|flacher|spitzer|runder|kantiger|weicher|'
+        r'heller|dunkler|lockig|curly|wellig|wavy|glatt|straight|verbreit|verklein|vergros|'
+        r'vergos|anheben|absenken|entfernen|hinzufugen|farben',value))
+
+
+def replaces_question(text,original):
+    current,previous=subject(text),subject(original)
+    # Naming an individual lip can answer an old scope question without a
+    # direction of its own. Preserve the original direction/intensity then.
+    lip_scope={'lips','mouth','upper_lip','lower_lip'}
+    if current and current!=previous and not (current in lip_scope and previous in lip_scope):return True
+    return complete_wish(text)
+
+
+def request_clauses(text):
+    """Split only independent, explicit wishes; keep coordinated nouns/constraints."""
+    candidates=re.split(r'\s+(?:und|sowie)\s+|;\s*',text,flags=re.IGNORECASE)
+    if len(candidates)>1 and all(complete_wish(part) and not re.search(
+            r'bleib|beibehalt|unverand|nicht (?:andern|verandern)',plain(part)) for part in candidates):
+        return candidates
+    return [text]
+
+
 def capability_query(text):
     value=plain(text)
     return bool(re.search(r'\b(?:was|welche|welcher)\b',value) and
@@ -29,6 +58,7 @@ OPTIONS={
             ('face','jaw_angularity','kantiger oder weicher','Der Kiefer deutlich kantiger')],
     'chin': [('face','chin_width','schmaler oder breiter','Das Kinn schmaler'),
              ('face','chin_length','länger oder kürzer','Das Kinn etwas kürzer'),
+             ('face','chin_angularity','kantiger oder weicher','Das Kinn kantiger'),
              ('face','chin_roundness','spitzer oder runder','Das Kinn etwas spitzer')],
     'cheeks': [('face','cheek_width','schmaler oder voller','Die Wangen voller'),
                ('face','cheekbone_definition','Wangenknochen markanter oder weicher','Die Wangenknochen markanter')],
@@ -85,6 +115,34 @@ def scope_issue(text,decision):
     target=subject(text);value=plain(text)
     action=decision.get('action') or {}
     status=decision['status']
+    # These are rejection checks, not translations. Qwen must still generate
+    # a new valid intent, including negations and all preservation constraints.
+    question=plain(decision.get('question') or '')
+    negated=bool(re.search(r'\b(?:nicht|keine?)\b',value))
+    if re.search(r'amorbogen|cupid',value):
+        if status=='clarify' and re.search(r'oberlippe|unterlippe|beide lippen',question):
+            return 'ambiguous','Der Amorbogen gehört zur Oberlippe. Seine Höhenänderung ist angegeben; bitte sie berücksichtigen, ohne nochmals nach Ober-/Unterlippe zu fragen.'
+        if status=='edit' and (action.get('region'),action.get('operation'))!=('upper_lip','cupid_lift') and re.search(r'hoher|tiefer|niedriger',value):
+            return 'unsupported','Für die Höhe des Amorbogens ist der eigene Amorbogen-Regler vorgesehen; weder Lippendicke noch Kiefer ändern. Bitte die gewünschte Höhe erneut prüfen.'
+    if target=='hair' and not negated:
+        named_style=bool(re.search(r'lockig|\bcurly\b|wellig|\bwavy\b|glatt|\bstraight\b',value))
+        brightness=bool(re.search(r'heller|dunkler',value))
+        if named_style and status in ('clarify','noop') and not re.search(r'kurz|lang',value):
+            return 'ambiguous','Eine unterstützte Haarstruktur ist ausdrücklich genannt. Frisur und Haarstruktur sind dafür keine getrennten Aufträge. Bitte den Wunsch samt Farberhalt prüfen; die Maske wird danach separat geprüft.'
+        if brightness and status=='clarify' and re.search(r'struktur|reflex|heller|dunkler|haarfarbe',question):
+            return 'ambiguous','Heller/dunkler benennt bereits die relative Haarhelligkeit. Bitte diese Angabe berücksichtigen, statt eine zusätzliche Frage zur Haarstruktur zu stellen.'
+    if target=='hair' and status=='edit' and action.get('tool')=='inpaint' and re.search(r'farbe.*(?:bleib.*gleich|unverand|beibehalt)|nicht die farbe (?:andern|verandern)',value) and action.get('color')!='current':
+        return 'unsupported','Die Haarfarbe soll ausdrücklich erhalten bleiben. Bitte die Frisur mit dieser Einschränkung erneut prüfen; keine zusätzliche Zielfarbe erfinden.'
+    if target=='eyes' and 'offener' in value and not negated:
+        if status=='clarify' and re.search(r'offnung|grosse|size|opening|beide|eines',question):
+            return 'ambiguous','Offenere Augen bezeichnet die Lidöffnung; die Mehrzahl bezeichnet beide Augen. Bitte nur tatsächlich fehlende Angaben erfragen.'
+        if status=='edit' and action.get('operation')!='opening':
+            return 'unsupported','Die Lidöffnung ist ein eigener Regler, getrennt von der Gesamtgröße. Bitte den ursprünglichen Wunsch erneut prüfen.'
+    if target=='nose' and 'nasenspitze' in value and re.search(r'flacher|kurzer',value):
+        explanation=('Für Tiefe/Abflachung und eine isolierte Länge der Nasenspitze gibt es hier keinen Regler. '
+            'Möglich sind Spitze höher/tiefer oder breiter/schmaler. Möchtest du eine dieser Änderungen?')
+        if status=='edit' or status=='clarify' and (decision.get('reason')!='unsupported' or re.search(r'flacher.*kurzer|kurzer.*flacher',question)):
+            return 'unsupported',explanation
     global_part=target in ('jaw','chin','forehead','cheeks','nose','mouth','lips','upper_lip','lower_lip')
     side=None
     for line in reversed(text.splitlines()):
@@ -113,6 +171,8 @@ def scope_issue(text,decision):
         return 'unsupported','Für den Kiefer gibt es Breite und Kantigkeit. Soll er schmaler/breiter oder kantiger/weicher werden?'
     if target=='chin' and 'spitz' in value and (operation!='chin_roundness' or action.get('direction')!='decrease'):
         return 'unsupported','Für ein spitzeres Kinn ist der Kinnregler „runder/spitzer“ vorgesehen. Möchtest du das Kinn spitzer formen?'
+    if target=='chin' and 'kantig' in value and operation!='chin_angularity':
+        return 'unsupported','Für ein kantigeres Kinn ist der eigene Kinnunterkanten-Regler vorgesehen, nicht Kieferbreite oder Kinnbreite. Bitte die gewünschte Kontur erneut prüfen.'
     if target in ('lips','upper_lip','lower_lip','eyebrows'):
         dimension=axis(text)
         if 'schmal' in value and dimension is None:
@@ -127,17 +187,19 @@ def scope_issue(text,decision):
 def interpret_checked(engine,model_request,user_request):
     """Retry one inconsistent model response; keep both raw answers for audit."""
     decision,details=engine.interpret(model_request)
-    issue=scope_issue(user_request,decision)
-    if not issue:return decision,details
+    issue=scope_issue(user_request,decision) if decision is not None else ('unsupported','Die vorige Ausgabe war kein gültiger JSON-Auftrag. Bitte den ursprünglichen Wunsch mit dem unveränderten Vertrag erneut prüfen.')
+    metadata=getattr(engine,'metadata',{})
+    audit=dict(model_request=model_request,model_metadata=details.get('model_metadata') or (dict(metadata) if isinstance(metadata,dict) else {}))
+    if not issue:return decision,dict(details,**audit)
     initial=dict(decision=decision,details=details,issue=issue[0])
     retry=model_request+'\nWerkzeugprüfung: '+issue[1]+(
         '\nPrüfe deine vorige Interpretation erneut anhand des ursprünglichen Nutzerwunsches. '
         'Keine Werkzeugersetzung und keine zusätzliche Änderung. Antworte mit dem unveränderten JSON-Vertrag.')
     decision,details=engine.interpret(retry)
     second=decision
-    issue=scope_issue(user_request,decision)
+    issue=scope_issue(user_request,decision) if decision is not None else ('unsupported','Das Textmodell hat keinen gültigen Auftrag geliefert. Bitte den Wunsch erneut senden; es wurde nichts verändert.')
     if issue:decision=clarification(issue[1],issue[0])
-    return decision,dict(details,scope_check=dict(first=initial,second=second,retried=True,rejected=bool(issue)))
+    return decision,dict(details,**audit,scope_check=dict(first=initial,second=second,retry_request=retry,retried=True,rejected=bool(issue)))
 
 
 def edit_feedback(action,details):
@@ -146,17 +208,25 @@ def edit_feedback(action,details):
         ('face','jaw_width'):('die Kieferkontur auf beiden Seiten','schmaler' if down else 'breiter'),
         ('face','jaw_angularity'):('die Kieferkontur auf beiden Seiten','weicher' if down else 'kantiger'),
         ('face','chin_roundness'):('das Kinn','spitzer' if down else 'runder'),
+        ('face','chin_angularity'):('die Kinnunterkante','weicher' if down else 'kantiger'),
         ('face','chin_width'):('das Kinn','schmaler' if down else 'breiter'),
         ('face','chin_length'):('das Kinn','kürzer' if down else 'länger'),
         ('upper_lip','upper_thickness'):('die Oberlippe','dünner' if down else 'dicker'),
         ('lower_lip','lower_thickness'):('die Unterlippe','dünner' if down else 'dicker'),
         ('lips','thickness'):('beide Lippen','dünner' if down else 'dicker'),
         ('mouth','width'):('den Mund','schmaler' if down else 'breiter'),
+        ('nose','bridge_width'):('den Nasenrücken','schmaler' if down else 'breiter'),
+        ('nose','alar_width'):('die Nasenflügel','schmaler' if down else 'breiter'),
+        ('nose','tip_width'):('die Nasenspitze','schmaler' if down else 'breiter'),
+        ('nose','tip_lift'):('die Nasenspitze','tiefer' if down else 'höher'),
+        ('upper_lip','cupid_lift'):('den Amorbogen der Oberlippe','niedriger' if down else 'höher'),
         ('face','forehead_height'):('die sichtbare Stirn','niedriger' if down else 'höher')}
     if action.get('selection')=='all':
         changes[('eyes','size')]=('beide Augen','kleiner' if down else 'größer')
         changes[('eyebrows','height')]=('beide Augenbrauen','dünner' if down else 'dicker')
         changes[('eyebrows','width')]=('beide Augenbrauen','kürzer' if down else 'länger')
+        changes[('eyebrows','shift_y')]=('beide Augenbrauen','höher' if down else 'tiefer')
+        changes[('eyes','opening')]=('beide Augen','weniger offen' if down else 'offener')
     if key not in changes:return details.get('message','Änderung angewendet.')
     noun,change=changes[key];level={'small':'leicht','medium':'mittelstark','strong':'deutlich'}[action['intensity']]
     message=f'Ich habe {noun} {level} {change}'+('.' if key==('nose','height') else ' geformt.')

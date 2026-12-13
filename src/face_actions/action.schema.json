@@ -262,6 +262,7 @@
               "enum": [
                 "cheek_width",
                 "cheekbone_definition",
+                "chin_angularity",
                 "chin_length",
                 "chin_roundness",
                 "chin_width",

@@ -199,6 +199,7 @@ def build_notebook():
         'threading.Thread(target=studio_server.serve_forever,daemon=True).start()\n'
         "studio_entry=studio_url.rstrip('/')+'/?studio_key='+studio_key\n"
         "print('Studio wird direkt unten angezeigt. Qwen und SDXL laufen in dieser Colab-Sitzung; keine separate Verbindung erforderlich.')\n"
+        "print('Sprachmodell und Prompt:',json.dumps(studio.session.engine.metadata,ensure_ascii=False) if studio.session.engine else 'lokale Regeln; Qwen ausgeschaltet')\n"
         'display(IFrame(studio_entry,width="100%",height=1050))\n')
     add('markdown', '## Ergebnisse sichern und Diagnose\n\n'
         'Die folgende Zelle sichert zusätzlich die aktive Sitzung und die Modellwechsel. '

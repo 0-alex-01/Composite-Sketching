@@ -4,7 +4,7 @@ import re
 import unicodedata
 from src.face_actions.contract import validate
 
-VERSION='german-controls-v1.3'
+VERSION='german-controls-v1.4'
 
 
 def plain(text):
@@ -129,6 +129,7 @@ class GermanInterpreter:
             if action['operation']=='shift_y':action['direction']='decrease' if 'hoher' in t else 'increase'
         elif region=='face':
             action['operation']=('jaw_angularity' if re.search(r'kiefer|gesicht',t) and re.search(r'kantig|markant|weich',t)
+                else 'chin_angularity' if 'kinn' in t and re.search(r'kantig|weich',t)
                 else 'chin_roundness' if 'kinn' in t and re.search(r'rund|spitz',t)
                 else 'cheekbone_definition' if re.search(r'wangenknochen|wangenkontur',t) and re.search(r'ausgepragt|markant|weich',t) or 'wange' in t and 'weich' in t
                 else 'jaw_width' if 'kiefer' in t else 'cheek_width' if 'wange' in t else 'forehead_width' if 'stirn' in t

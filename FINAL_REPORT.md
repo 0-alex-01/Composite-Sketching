@@ -194,3 +194,13 @@ Bewertungsregeln: [MANUAL_REVIEW.md](evaluation/MANUAL_REVIEW.md). Architektur: 
 | Evaluation | Skripte/Notebooks/Bögen/Abbildungen vorhanden | lokale Messungen/Notebookintegrität geprüft | GPU-/Relevanz-/Menschen-/Referenzstudien offen |
 | Vollständiges Colab-Studio | eigenständiges Notebook, echte HTML-UI, privater Proxy, exklusiver Modellpool | Quellsnapshots/Syntax/Verträge lokal prüfbar | Nutzer führt GPU-/Proxy-Lauf aus |
 | Branch/lokale Commits | erstellt | `67b8bfe`, `f21c57f`, separate Dokumentationsübergabe | kein Push |
+
+## Ergänzung vom 13.12.2026: erneute Nutzerdialog-Regressionen
+
+Aktueller Sprachprompt: `face-actions-v1.5`. Die Anwendung verwirft veraltete Rückfragen bei neuen vollständigen Wünschen auch im selben Merkmal, erhält unvollständige Antworten im ursprünglichen Kontext und trennt Farberhalt/koordinierte Substantive nicht mehr blind an „und“. Vollständige neue Wünsche erhalten keinen unnötigen vorigen Auftrag als Anker. Amorbogen, offene Augen, relative Haarhelligkeit und deklarative Frisurwünsche sind im Prompt präzisiert. Widersprüche dürfen einen erneuten Modellversuch auslösen; keine regelbasierte Ersetzung von Qwens Editentscheidung.
+
+Neuer lokaler 2D-Regler `chin_angularity`: bewegt die beiden Kinnflanken vertikal für eine kantigere/weichere Unterkante; Kieferecken, Kinnbreite und Kinnspitze bleiben in den Zielknoten unverändert. Benachbarte Pixel können wegen des glatten Warpfeldes beeinflusst werden. Echte neue fotografische Abnahme bleibt offen. Isolierte Nasenspitzenlänge oder 3D-Abflachung ist weiterhin nicht verfügbar und darf nicht stillschweigend durch Nasenlänge oder Spitzenposition ersetzt werden.
+
+Modellrequest, rohe Ausgaben, tatsächliche Modellmetadaten und Neuinterpretationen werden mit der Sitzung exportiert, auch für abgelehnte Wünsche. 22 zusätzliche bekannte Regressionen im Colab-Modellvergleich bewerten die unbearbeitete Qwen-Ausgabe. Keine neue GPU-Qualitätsmessung wird behauptet; das reale Modellprofil der gemeldeten Sitzung lässt sich aus dem kopierten Dialog allein nicht feststellen.
+
+Abschließende lokale Prüfung: **87 gezielte Tests erfolgreich**. Echter Edge-Browser mit FFHQ und MediaPipe: Nasenflügel, neuer Kinnregler, Amorbogen, Augenbrauenhöhe, Undo/Redo, Differenz, PNG/ZIP und mobile Ansicht erfolgreich; Sprache ausdrücklich durch kontrollierte Antworten ersetzt. Artefakte unter `.cache/dialogue-v15-review/`. Die neue reale Qwen-Semantik und SDXL-Bildqualität sind damit nicht gemessen.

@@ -42,6 +42,7 @@ eyes,Augen,upper_lid,Oberlidöffnung,warp,small/medium/strong,MediaPipe,integrat
 eyes,Augen,width,Breite,warp,small/medium/strong,MediaPipe,integrated,Verträge/Geometrie automatisiert; neue fotografische Abnahme separat,Abhängig von erkannten Konturen und lokalem Spielraum
 face,Gesicht,cheek_width,Wangenbreite,warp,small/medium/strong,MediaPipe,integrated,Verträge/Geometrie automatisiert; neue fotografische Abnahme separat,Lokale 2D-Geometrie; keine neue 3D-Struktur
 face,Gesicht,cheekbone_definition,Wangenknochen ausgeprägter / weicher (2D),warp,small/medium/strong,MediaPipe,integrated,Verträge/Geometrie automatisiert; neue fotografische Abnahme separat,Lokale 2D-Geometrie; keine neue 3D-Struktur
+face,Gesicht,chin_angularity,Kinnunterkante kantiger / weicher (2D),warp,small/medium/strong,MediaPipe,integrated,Verträge/Geometrie automatisiert; neue fotografische Abnahme separat,Lokale 2D-Geometrie; keine neue 3D-Struktur
 face,Gesicht,chin_length,Kinnlänge,warp,small/medium/strong,MediaPipe,integrated,Verträge/Geometrie automatisiert; neue fotografische Abnahme separat,Lokale 2D-Geometrie; keine neue 3D-Struktur
 face,Gesicht,chin_roundness,Kinn runder / spitzer (2D),warp,small/medium/strong,MediaPipe,integrated,Verträge/Geometrie automatisiert; neue fotografische Abnahme separat,Lokale 2D-Geometrie; keine neue 3D-Struktur
 face,Gesicht,chin_width,Kinnbreite,warp,small/medium/strong,MediaPipe,integrated,Verträge/Geometrie automatisiert; neue fotografische Abnahme separat,Lokale 2D-Geometrie; keine neue 3D-Struktur

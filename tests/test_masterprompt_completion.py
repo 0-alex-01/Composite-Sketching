@@ -33,7 +33,7 @@ class ContourIntegrationTests(unittest.TestCase):
         y,x=np.mgrid[:300,:300]
         protected=np.zeros((300,300),dtype=bool)
         for polygon in region['protected_polygons']:protected |= polygon_distance(x,y,np.asarray(polygon))>=0
-        for operation in ('jaw_angularity','chin_roundness','cheekbone_definition','forehead_height'):
+        for operation in ('jaw_angularity','chin_roundness','chin_angularity','cheekbone_definition','forehead_height'):
             with self.subTest(operation=operation):
                 result,mask,metrics=warp_regions(image,{'face':region},{'face':FaceParameters(**{operation:.01})},SPEC,fit_grid_step=4)
                 self.assertGreater(np.count_nonzero(np.any(np.asarray(result)!=np.asarray(image),axis=2)),0)
@@ -41,7 +41,7 @@ class ContourIntegrationTests(unittest.TestCase):
 
     def test_silhouette_operations_are_distinct_from_width_and_have_opposite_directions(self):
         region=face_regions(mesh(),(300,300))[0]['face'];source=np.asarray(region['points'])
-        for operation in ('jaw_angularity','chin_roundness','cheekbone_definition','forehead_height'):
+        for operation in ('jaw_angularity','chin_roundness','chin_angularity','cheekbone_definition','forehead_height'):
             up=target_shape(region,FaceParameters(**{operation:.02}),'face')
             down=target_shape(region,FaceParameters(**{operation:-.02}),'face')
             np.testing.assert_allclose(up-source,source-down,atol=1e-10)
@@ -51,6 +51,7 @@ class ContourIntegrationTests(unittest.TestCase):
     def test_new_german_wishes_use_exact_controls_and_validated_plans(self):
         cases=[('Der Kiefer kantiger','jaw_angularity','increase'),('Die Kieferkontur weicher','jaw_angularity','decrease'),
                ('Das Kinn runder','chin_roundness','increase'),('Das Kinn spitzer','chin_roundness','decrease'),
+               ('Das Kinn kantiger','chin_angularity','increase'),('Das Kinn weicher','chin_angularity','decrease'),
                ('Die Wangenknochen ausgeprägter','cheekbone_definition','increase'),
                ('Die Wangenkonturen weicher','cheekbone_definition','decrease'),
                ('Die Stirn höher','forehead_height','increase'),('Die Stirn niedriger','forehead_height','decrease')]

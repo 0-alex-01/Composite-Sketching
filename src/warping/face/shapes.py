@@ -24,6 +24,9 @@ def target_shape(region, p, name):
     # them. A pointed chin narrows the flanks and lowers the apex.
     target[[5, 7], 0] += np.array([-1., 1.])*width*p.chin_roundness
     target[6, 1] -= height*p.chin_roundness*.6
+    # Lower the two chin flanks towards the apex for a squarer bottom contour.
+    # Jaw corners, chin width and apex position stay fixed for this control.
+    target[[5, 7], 1] += height*p.chin_angularity
     target[[3, 9], 0] += np.array([-1., 1.])*width*p.cheekbone_definition
     target[[3, 9], 1] -= height*p.cheekbone_definition*.5
     # The caller supplies an actual segmented hair/skin interface for this

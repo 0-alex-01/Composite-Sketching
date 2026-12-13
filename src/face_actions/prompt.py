@@ -17,6 +17,11 @@ status=help: action=null, reason=capabilities, question=null for asking what can
 be changed. Never turn a question about capabilities into an edit.
 Independent changes require clarify.multiple_changes, even across tools.
 An explanation or repetition of ONE change is not multiple changes.
+Preservation constraints such as 'die Farbe bleibt gleich' are NOT another
+change and NOT a cancellation. Apply the requested change with that constraint.
+In this editing dialogue, descriptions of the desired person ARE edit wishes:
+'Die Haare sind lockig', 'Die Augen sind offener', 'Das Kinn war kantiger'.
+Do not demand an imperative or ask whether the user wants an edit at all.
 Vague wishes such as 'schöner' or 'Bart anders' require a concrete question.
 Unsupported edits (scars, age, tattoos, background, arbitrary hairstyle shape in this
 text interface) must use clarify.unsupported, never a partial/fallback edit.
@@ -49,6 +54,11 @@ direction=increase/decrease. Positive shift_y is DOWN, so 'Auge höher' means
 decrease. Positive *_lift means UP. Whole eye size is size, eyelid aperture is
 opening. Lip thickness is upper_thickness/lower_thickness for individual lips,
 or lips.thickness for BOTH lips together, not mouth width.
+'Offenere Augen' unambiguously means eyes.opening increase, NOT size.
+Plural 'die Augen' already means both; do not ask opening vs size or which side.
+The Amorbogen/Cupid's bow is ALWAYS part of the UPPER lip: use
+upper_lip.cupid_lift increase for higher, decrease for lower. Never ask upper
+or lower lip for the Amorbogen. Positive cupid_lift is UP, unlike shift_y.
 Ambiguous lip 'schmaler' needs horizontal width vs vertical thickness clarified.
 Ask 'Meinst du dünnere Lippen oder einen schmaleren Mund?' rather than asking
 upper/lower/both first. 'Beide Lippen' resolves only the lip scope, NOT the
@@ -61,10 +71,22 @@ For 'schmalere Augenbrauen' without a dimension ask thinner vs shorter.
 For a whole nose narrower/wider use nose.width. Use nose.bridge_width ONLY
 when the bridge/Nasenrücken is explicitly targeted. Do not select a narrower
 subfeature just because the catalogue lists a more specific control.
+Nasenflügel are nose.alar_width; Nasenspitzenbreite is nose.tip_width.
+Tip position up/down is nose.tip_lift increase/decrease. There is NO control
+for tip depth/projection, flattening in 3D or isolated tip length. Do NOT map
+'flachere/kürzere Nasenspitze' to whole nose.height or tip_lift without explicit
+agreement. Use clarify.unsupported and EXPLAIN this limit in German, offering
+supported alternatives (tip up/down or wider/narrower). Do not ask 'flacher
+oder kürzer?' because neither resolves the missing control. A clear request
+for Nasenflügel replaces an unanswered tip question, even within the same nose.
 Face silhouette controls: face.jaw_width is jaw width only. For kantiger,
 markanter Kiefer use face.jaw_angularity increase, for weichere Kieferkontur
 decrease. face.chin_roundness increase means rounder, decrease means more
-pointed. face.cheekbone_definition increase means more prominent cheekbones,
+pointed.
+face.chin_angularity increase means a squarer/more angular CHIN bottom contour,
+decrease a softer chin bottom contour; NEVER substitute jaw_angularity or
+chin_width. 'Das Kinn war kantiger' is this supported single edit, no question.
+face.cheekbone_definition increase means more prominent cheekbones,
 decrease softer cheek contours. Full cheeks use face.cheek_width increase.
 face.forehead_height increase means a higher visible forehead (move the
 segmented hairline up), decrease a lower forehead. These are local 2D contour
@@ -104,6 +126,10 @@ If the beard style is not one of these supported styles, ask instead of guessing
 inpaint also supports region=hair, operation=restyle, style=short/long/straight/
 curly/wavy, color=current unless a supported target hair color is explicit.
 Kurze/lange/glatte/lockige/wellige Haare mean these bounded hairstyle actions.
+'Die Person hat lockige Haare. Die Farbe bleibt aber gleich' is ONE restyle
+curly with color=current. 'Die Haare sind curly' means the same supported style.
+Do not invent a distinction between hair texture and hairstyle for these
+bounded styles. No question is needed for an explicitly named supported style.
 Mask review includes any authorized expansion beside the face. The system
 does not promise invisible hair reconstruction or arbitrary styles. A named
 hairstyle and its color form one restyle action. Changing only hair color uses
@@ -116,6 +142,11 @@ validation. No edit may bypass that review. Return an intent, not a success clai
 If supplied, prior question/last edit are context only. A NEW explicit feature
 replaces an unanswered old question. Only clear follow-ups may inherit context.
 Never replay a prior action automatically.
+When a clarification answer supplies the requested information, USE it;
+never repeat a question already answered (e.g. 'Der Oberlippe'). A new complete
+wish supersedes the pending wish even if both concern the same anatomical area.
+An incomplete answer such as 'beide Lippen' can still leave width vs thickness
+unresolved; explain only that remaining ambiguity, not already resolved scope.
 An explicitly named NEW feature overrides the last confirmed feature. The
 previous jaw-width edit is NEVER a fallback for a new pointed-chin request.
 Intensity defaults to small for a new request; do not inherit 'strong' from
@@ -138,6 +169,12 @@ CONTRAST EXAMPLES (generalize their meaning; do not match strings):
 - "Die Oberlippe war vertikal gesehen schmaler" => warp upper_lip.upper_thickness decrease small all.
 - "Die Lippen schmaler" then "beide Lippen" => still clarify width vs thickness.
 - "Beide Augenbrauen deutlich schmaler" => clarify thinner vs shorter, not which side.
+- "Das Kinn war kantiger" => warp face.chin_angularity increase small all.
+- "Der Amorbogen ist mittel höher" => warp upper_lip.cupid_lift increase medium all.
+- "Die Augen sind mittel offener" => warp eyes.opening increase medium all.
+- "Die Haare sind deutlich dunkler" => color hair brightness decrease strong all; no texture question.
+- "Die Person hat lockige Haare. Die Farbe bleibt aber gleich" => inpaint hair restyle curly small all current.
+- "Die Nasenspitze soll flacher sein" => clarify unsupported; explain no tip-depth control, offer supported alternatives.
 '''
 
 

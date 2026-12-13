@@ -82,6 +82,10 @@ def main():
     dialogue=build_dialogue_regressions()
     dialogue_path.write_text(json.dumps(dialogue,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
     print(len(dialogue),dialogue_path)
+    followup_path=path.with_name('language_cases_v15_dialogue.json')
+    followup=build_followup_regressions()
+    followup_path.write_text(json.dumps(followup,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+    print(len(followup),followup_path)
 
 
 def build_current():
@@ -139,6 +143,43 @@ def build_dialogue_regressions():
     noedit('Welche Änderungen sind am Kinn möglich?','help','capabilities')
     for index,case in enumerate(cases,1):case.update(id=f'D{index:02}',split='known_regression',
         category='Nutzerdialog: Umfang, Dimension und Hilfe',contract='face-actions-v1.4')
+    return cases
+
+
+def build_followup_regressions():
+    """December 13 user failures: raw-model tests, with no application retries."""
+    cases=[]
+    def edit(text,region,operation,direction='increase',level='small',tool='warp',**fields):
+        action=dict(tool=tool,region=region,operation=operation,intensity=level,selection='all',reference='current')
+        if tool!='inpaint':action['direction']=direction
+        action.update(fields)
+        cases.append(dict(text=text,expected=action))
+    def noedit(text,status,reason):cases.append(dict(text=text,expected=[status,reason]))
+    edit('Das Kinn war kantiger.','face','chin_angularity')
+    edit('Ich würde gerne die Kinnbreite vergößern.','face','chin_width')
+    edit('Der Nasnerücken ist deutlich breiter','nose','bridge_width',level='strong')
+    noedit('Die Nasenspitze ist deutlich flacher.','clarify','unsupported')
+    noedit('Die Nasenspitze ist deutlich kürzer','clarify','unsupported')
+    edit('Die Nasenflügel sind deutlich breiter','nose','alar_width',level='strong')
+    noedit('Die Nasenflügel und Nasenspitze mittel breiter machen','clarify','multiple_changes')
+    edit('Die Unterlippe ist deutlich dicker','lower_lip','lower_thickness',level='strong')
+    edit('Der Amorbogen ist mittel höher','upper_lip','cupid_lift',level='medium')
+    edit('Ursprünglicher Wunsch: Der Amorbogen ist mittel höher\nRückfrage: Oberlippe oder Unterlippe?\nAntwort: Der Oberlippe',
+         'upper_lip','cupid_lift',level='medium')
+    for text in ('Die Person hat lockige Haare. Die Farbe bleibt aber gleich.',
+            'Die Haare der Person sind lockig.','Die Haare der Person sind curly',
+            'Die Haare lockig und die Farbe bleibt gleich.'):
+        edit(text,'hair','restyle',tool='inpaint',style='curly',color='current')
+    edit('Die Haare sind deutlich dunkler','hair','brightness','decrease',level='strong',tool='color')
+    edit('Beide Augenbrauen sind deutlich dicker.','eyebrows','height',level='strong')
+    edit('Beide Augenbrauen sitzen deutlich höher.','eyebrows','shift_y','decrease',level='strong')
+    edit('Die Augen sind mittel offener','eyes','opening',level='medium')
+    edit('Der Kiefer ist deutlich breiter','face','jaw_width',level='strong')
+    edit('Das Kinn ist kürzer','face','chin_length','decrease')
+    edit('Die Stirn ist ebenfalls mittel kürzer.','face','forehead_height','decrease',level='medium')
+    noedit('Die Haare bitte nicht lockig machen','noop','no_change')
+    for index,case in enumerate(cases,1):case.update(id=f'F{index:02}',split='known_regression',
+        category='Nutzerdialog: Anatomie, Aussageform und Farberhalt',contract='face-actions-v1.5')
     return cases
 
 

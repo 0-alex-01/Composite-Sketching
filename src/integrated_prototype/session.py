@@ -151,6 +151,7 @@ class IntegratedSession:
         self.pending = None
         self.question = None
         self.last_details = {}
+        self.interpretations = []
         self.variants = None
         self.queued = []
 
@@ -177,6 +178,7 @@ class IntegratedSession:
         self.pending = self.question = None
         self.dialogue = []
         self.last_details = {}
+        self.interpretations = []
         self.variants = None
         self.queued = []
 
@@ -192,15 +194,15 @@ class IntegratedSession:
         self.pending = None
         self.queued = []
         self.dialogue.append(dict(role='user', content=text))
-        from .dialogue_policy import capability_query,capability_help,subject,interpret_checked,scope_issue
+        from .dialogue_policy import capability_query,capability_help,replaces_question,complete_wish,request_clauses,interpret_checked,scope_issue
         if capability_query(text):
             decision=dict(schema_version=1,status='help',action=None,reason='capabilities',question=None)
             self.question=None
             self.last_details=dict(source='live-capability-catalog')
             self.dialogue.append(dict(role='assistant',content=capability_help(text)))
             return plan_for(decision)
-        if self.question and subject(text) and subject(text)!=subject(self.question[0]):
-            self.question=None  # An explicit new feature replaces an unresolved old question.
+        if self.question and replaces_question(text,self.question[0]):
+            self.question=None
         user_request=text if self.question is None else self.question[0]+'\n'+text
         if self.question:
             import re
@@ -217,7 +219,7 @@ class IntegratedSession:
             # clause remains one history step and receives fresh current masks.
             local=GermanInterpreter()
             request=text if self.question is None else self.question[0]+' '+text
-            clauses=re.split(r'\s+(?:und|sowie)\s+|;\s*',request,flags=re.IGNORECASE)
+            clauses=request_clauses(request)
             parsed=[local.interpret(clause,last['action'] if last else None) for clause in clauses]
             if len(parsed)>1:
                 if all(item[0]['status']=='edit' for item in parsed):
@@ -232,9 +234,9 @@ class IntegratedSession:
         else:
             last=self.history[self.cursor].get('decision') if self.history else None
             context=('Letzter bestätigter Auftrag (nur Kontext, nicht erneut ausführen): '
-                     +json.dumps(last['action'],ensure_ascii=False)+'\nNeuer Wunsch: ') if last else ''
+                     +json.dumps(last['action'],ensure_ascii=False)+'\nNeuer Wunsch: ') if last and self.question is None and not complete_wish(text) else ''
             import re
-            clauses=re.split(r'\s+(?:und|sowie)\s+|;\s*',request,flags=re.IGNORECASE) if self.question is None else [request]
+            clauses=request_clauses(request) if self.question is None else [request]
             if len(clauses)>6:raise ValueError('Bitte höchstens sechs Änderungen gemeinsam nennen.')
             interpreted=[interpret_checked(self.engine,context+clause,user_request if self.question else clause) for clause in clauses]
             # Validate every model answer BEFORE any tool executes. If any
@@ -257,9 +259,10 @@ class IntegratedSession:
                 details=dict(details,scope_rejected=True)
         plan = plan_for(decision)
         self.last_details = deepcopy(details)
+        self.interpretations.append(deepcopy(dict(text=text,user_request=user_request,decision=decision,details=details)))
         if plan['executable']:
             self.question = None
-            return self.prepare(decision,keep_queue=True)
+            return self.prepare(decision,keep_queue=True,interpretation=details)
         question = decision.get('question')
         self.question = (user_request, question) if decision['status'] == 'clarify' else None
         message = question or ('Keine Bildänderung angefordert.' if decision['status'] == 'noop'
@@ -267,7 +270,7 @@ class IntegratedSession:
         self.dialogue.append(dict(role='assistant', content=message))
         return plan
 
-    def prepare(self, decision, *, mask=None, recipes=(),keep_queue=False):
+    def prepare(self, decision, *, mask=None, recipes=(),keep_queue=False,interpretation=None):
         if not keep_queue:self.queued=[]
         self.pending = None
         self.variants = None
@@ -290,12 +293,12 @@ class IntegratedSession:
             mask = self.tools.mask(image, plan) if mask is None else mask
             mask = validate_mask(mask, image.size).copy()
         self.pending = dict(plan=deepcopy(plan), revision=self.revision, image_sha256=digest(image),
-                            mask=mask, recipes=tuple(recipes), geometry_preview=preview)
+                            mask=mask, recipes=tuple(recipes), geometry_preview=preview,interpretation=deepcopy(interpretation))
         return plan
 
     def prepare_next(self):
         if not self.queued:return None
-        return self.prepare(self.queued.pop(0),keep_queue=True)
+        return self.prepare(self.queued.pop(0),keep_queue=True,interpretation=self.last_details)
 
     def prepare_inpainting(self, *, region, operation, prompt, mask, parameters=None,
                            negative_prompt='different person, distorted face, artifacts'):
@@ -361,6 +364,7 @@ class IntegratedSession:
         if not changed.any():
             raise ValueError('Keine Pixeländerung; es wird kein erfolgreicher Schritt gespeichert.')
         record = dict(id=uuid4().hex,decision=plan['decision'], details=details, changed_pixels=int(changed.sum()),
+                      interpretation=deepcopy(self.pending.get('interpretation')) if self.pending else None,
                       seconds=seconds,method=plan['tool'],
                       user_instruction=next((x['content'] for x in reversed(self.dialogue) if x['role']=='user'),None),
                       requested_intensity=plan['decision'].get('action',{}).get('intensity'),input_revision=self.revision,
@@ -449,7 +453,7 @@ class IntegratedSession:
         path.parent.mkdir(parents=True, exist_ok=True)
         self.current.save(path, format='PNG')
         path.with_suffix('.json').write_text(json.dumps(dict(transformations=self.transformations,
-            dialogue=self.dialogue), ensure_ascii=False, indent=2), encoding='utf-8')
+            dialogue=self.dialogue,interpretations=self.interpretations), ensure_ascii=False, indent=2), encoding='utf-8')
         return path
 
     def export_bundle(self):
@@ -465,7 +469,7 @@ class IntegratedSession:
                 if folder and (Path(folder)/'mask.png').is_file():archive.write(Path(folder)/'mask.png',f'masks/{index:03d}.png')
                 field=item.get('details',{}).get('inverse_map')
                 if field and Path(field).is_file():archive.write(field,f'geometry/{index:03d}.npz')
-            archive.writestr('history.json',json.dumps(dict(schema_version=1,dialogue=dialogue,
+            archive.writestr('history.json',json.dumps(dict(schema_version=1,dialogue=dialogue,interpretations=deepcopy(self.interpretations),
                 steps=[{k:v for k,v in item.items() if k not in ('image','geometry')} for item in history]),
                 ensure_ascii=False,indent=2))
         return stream.getvalue()
