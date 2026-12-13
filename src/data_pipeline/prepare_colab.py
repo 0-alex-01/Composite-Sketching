@@ -75,7 +75,13 @@ def build_notebook():
         'dann die aktuelle Notebookdatei in einer frischen Sitzung mit denselben Pfaden ausführen. '
         'Bereits gespeicherte Filterentscheidungen bleiben gültig; REBUILD ist nicht nötig. '
         'Bei normalem Abbruch werden bereits übernommene Ergebnisse gespeichert. Nach hartem Kernelabbruch '
-        'können die letzte noch ungespeicherte Transaktion und wartende Aufträge erneut geprüft werden.')
+        'können die letzte noch ungespeicherte Transaktion und wartende Aufträge erneut geprüft werden. '
+        '**Filterversion resilient-workers-v1:** Nach 180 Sekunden ohne Antwort oder Prozessabbruch wird der '
+        'betroffene Prozess beendet und dasselbe Bild genau einmal in einem frischen Prozess wiederholt. '
+        'Bei erneutem Fehler stoppt der Lauf ohne falsche Bildentscheidung. Der Fehler mit Logauszug wird '
+        'nach Möglichkeit dauerhaft unter CACHE/ffhq/runs/failure-*.json gesichert. '
+        'Bei wiederholten Hängern FILTER_WORKERS=1 und FILTER_BATCH_SIZE=8 einstellen und mit denselben Pfaden fortsetzen. '
+        'Ein Laufzeitfehler ist kein Grund, den Filtercache zu löschen oder REBUILD einzuschalten.')
     add('code',"DATA_ROOT=SOURCE_DATA_ROOT\n"
         "assert DATA_ROOT.is_dir(),f'FFHQ-Ordner fehlt: {DATA_ROOT}'\n"
         "from src.landmarks.model import download_model\ndownload_model()\n"

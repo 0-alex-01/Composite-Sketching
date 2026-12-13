@@ -10,6 +10,11 @@ import threading
 from uuid import uuid4
 
 ROOT=Path(__file__).resolve().parents[2]
+WORKER_RUNTIME_VERSION='resilient-workers-v1'
+
+
+class WorkerTransportError(RuntimeError):
+    """No trustworthy response; retry only in a fresh process, never reject a face."""
 
 
 def worker_settings(requested, *, semantic=False):
@@ -49,6 +54,7 @@ class LandmarkWorker:
         from src.integrated_prototype.resources import require_ram
         require_ram(512*1024**2,'CPU-Bildfilter')
         self.hand_model=hand_model
+        self._close_lock=threading.Lock();self._closed=False
         python=Path(sys.executable) if importlib.util.find_spec('mediapipe') else (
             ROOT/'src/landmarks/.venv'/('Scripts/python.exe' if os.name=='nt' else 'bin/python'))
         if not python.is_file():raise ValueError('MediaPipe-Umgebung fehlt: python -m src.landmarks.setup')
@@ -71,19 +77,34 @@ class LandmarkWorker:
     def _read(self):
         try:
             for line in self.process.stdout:self.replies.put(line)
+        except (OSError,ValueError):pass  # forced shutdown may close the pipe
         finally:self.replies.put(None)
 
-    def request(self,payload):
-        if self.process.poll() is not None:raise RuntimeError(f'Filterprozess beendet. Siehe {self.log}')
+    def _failure(self,message,payload):
         try:
+            with self.log.open('rb') as stream:
+                stream.seek(max(0,self.log.stat().st_size-4000))
+                tail=stream.read(4000).decode('utf-8',errors='replace')[-1600:]
+        except OSError:tail='Log nicht lesbar.'
+        return WorkerTransportError(f'{message} Bild: {payload.get("path")}. '
+            f'Prozesscode: {self.process.poll()}. Log: {self.log}\nLetzte Logmeldungen:\n{tail}')
+
+    def request(self,payload):
+        if self.process.poll() is not None:raise self._failure('Filterprozess beendet.',payload)
+        try:
+            self.stderr.write('Anfrage: '+str(payload.get('path'))+'\n');self.stderr.flush()
             self.process.stdin.write(json.dumps(payload)+'\n');self.process.stdin.flush()
-        except OSError as error:raise RuntimeError(f'Filterprozess nicht erreichbar. Siehe {self.log}') from error
+        except (OSError,ValueError) as error:raise self._failure('Filterprozess nicht erreichbar.',payload) from error
         try:line=self.replies.get(timeout=180)
-        except queue.Empty as error:raise RuntimeError(f'Filterprozess antwortet seit 180 Sekunden nicht. Siehe {self.log}') from error
-        if line is None:raise RuntimeError(f'Filterprozess beendet. Siehe {self.log}')
-        result=json.loads(line)
+        except queue.Empty as error:raise self._failure('Filterprozess antwortet seit 180 Sekunden nicht.',payload) from error
+        if line is None:raise self._failure('Filterprozess beendet.',payload)
+        try:
+            result=json.loads(line)
+            if not isinstance(result,dict):raise ValueError('Antwort ist kein Objekt.')
+        except (ValueError,TypeError) as error:raise self._failure('Ungültige Filterprozess-Antwort.',payload) from error
         if result.get('infrastructure_error'):
-            raise RuntimeError('Filterprozess fehlgeschlagen; keine Bildentscheidung: '+result['infrastructure_error'])
+            raise RuntimeError('Filterprozess fehlgeschlagen; keine Bildentscheidung: '+result['infrastructure_error']+
+                               f' | Bild: {payload.get("path")} | Log: {self.log}')
         return result
 
     def __call__(self,path):
@@ -94,14 +115,17 @@ class LandmarkWorker:
             config=config,version=version,previous=previous,semantic_weights=semantic_weights))
 
     def close(self,*,force=False):
-        if force and self.process.poll() is None:self.process.terminate()
-        try:self.process.stdin.close()
-        except OSError:pass
-        try:self.process.wait(timeout=10)
-        except subprocess.TimeoutExpired:
-            self.process.kill();self.process.wait(timeout=5)
-        self.reader.join(timeout=2)
-        self.process.stdout.close();self.stderr.close()
+        with self._close_lock:
+            if self._closed:return
+            self._closed=True
+            if force and self.process.poll() is None:self.process.terminate()
+            try:self.process.stdin.close()
+            except (OSError,ValueError):pass
+            try:self.process.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                self.process.kill();self.process.wait(timeout=5)
+            self.reader.join(timeout=2)
+            self.process.stdout.close();self.stderr.close()
 
 
 class WorkerFleet:
@@ -116,23 +140,43 @@ class WorkerFleet:
             from .occlusion import SemanticOcclusions
             self.semantic=SemanticOcclusions(identity=semantic_weights)
 
+    def _worker(self):
+        if getattr(self.local,'worker',None) is None:
+            with self.lock:
+                if self.closing:raise RuntimeError('Filterlauf wurde abgebrochen.')
+                self.local.worker=LandmarkWorker(self.config['hand_model'])
+                self.processes.append(self.local.worker)
+        return self.local.worker
+
     def _filter(self,path,previous):
         if self.detector is not None:
             from .processing import inspect_file
             return inspect_file(path,self.config,self.version,previous,
                 lambda image,path:self.detector(path),self.semantic)
-        if not hasattr(self.local,'worker'):
-            with self.lock:
-                if self.closing:raise RuntimeError('Filterlauf wurde abgebrochen.')
-                self.local.worker=LandmarkWorker(self.config['hand_model'])
-                self.processes.append(self.local.worker)
-        if self.semantic is not None:
-            # Keep optional FACER in the application's environment. The small
-            # isolated landmark environment need not contain Torch/FACER.
-            from .processing import inspect_file
-            return inspect_file(path,self.config,self.version,previous,
-                lambda image,path:self.local.worker(path),self.semantic)
-        return self.local.worker.filter(path,self.config,self.version,previous,self.semantic_weights)
+        for attempt in range(2):
+            worker=self._worker()
+            try:
+                if self.semantic is not None:
+                    # Keep optional FACER in the application's environment.
+                    from .processing import inspect_file
+                    return inspect_file(path,self.config,self.version,previous,
+                        lambda image,path:worker(path),self.semantic)
+                return worker.filter(path,self.config,self.version,previous,self.semantic_weights)
+            except WorkerTransportError as error:
+                # Never reuse a timed-out pipe: a late response could otherwise
+                # be assigned to a different image. Other workers keep running.
+                worker.close(force=True)
+                with self.lock:
+                    if worker in self.processes:self.processes.remove(worker)
+                    self.local.worker=None
+                    closing=self.closing
+                if closing:raise RuntimeError('Filterlauf wurde abgebrochen.') from error
+                if attempt:
+                    raise WorkerTransportError(f'Filterprozess auch nach einmaligem Neustart fehlgeschlagen. '
+                        f'Keine Bildentscheidung für {path}. Gespeicherte Ergebnisse bleiben erhalten; '
+                        f'mit denselben Pfaden fortsetzen, ggf. FILTER_WORKERS=1 verwenden.\n{error}') from error
+                print(f'Filterprozess wird einmal neu gestartet; dasselbe Bild wird erneut geprüft: {path}\n{error}',
+                      file=sys.stderr,flush=True)
 
     def submit(self,path,previous):return self.executor.submit(self._filter,path,previous)
 

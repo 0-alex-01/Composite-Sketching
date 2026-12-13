@@ -13,7 +13,7 @@ from datetime import datetime,timezone
 from PIL import Image, ImageDraw
 from src.face_retrieval.dataset import EXTENSIONS, read_rgb, signature
 from .quality import DEFAULTS
-from .execution import LandmarkWorker,WorkerFleet,worker_settings,image_paths
+from .execution import LandmarkWorker,WorkerFleet,worker_settings,image_paths,WORKER_RUNTIME_VERSION
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -49,6 +49,7 @@ def prepare(root, output, *, config=None, limit=None, rebuild=False, detector=No
                                 ('progress_every',progress_every,10000)):
         if type(value) is not int or not 1<=value<=maximum:raise ValueError(f'{name} muss zwischen 1 und {maximum} liegen.')
     runtime=worker_settings(workers,semantic=config['segment_occlusions'])
+    runtime['worker_runtime']=WORKER_RUNTIME_VERSION
     for key,value in config.items():
         if key in ('require_occlusion_check','segment_occlusions','review_glasses'):
             if type(value) is not bool:raise ValueError(key+' muss boolesch sein.')
@@ -79,6 +80,7 @@ def prepare(root, output, *, config=None, limit=None, rebuild=False, detector=No
         db.close()
         raise ValueError('Dieser Cache gehört zu einem anderen Bildordner; anderen Ausgabeordner verwenden.')
     db.execute("INSERT OR REPLACE INTO meta VALUES ('root',?)",(str(root),));db.commit()
+    progress(f'Filterversion: {WORKER_RUNTIME_VERSION} | Bei Timeout/Prozessabbruch einmaliger Neustart pro Bild.')
     progress('Bildbestand auflisten; bei vielen Drive-Dateien kann bereits dieser Schritt dauern …')
     discovery_started=time.perf_counter()
     try:paths=image_paths(root,EXTENSIONS)
@@ -206,6 +208,16 @@ def prepare(root, output, *, config=None, limit=None, rebuild=False, detector=No
             sheet.save(output/(status+'-contact.png'))
         progress(json.dumps(counts,ensure_ascii=False))
         return manifest
+    except Exception as error:
+        # Keep the diagnostic on the persistent output volume even if the
+        # snapshot-local worker logs disappear with the Colab VM.
+        try:
+            (output/'runs').mkdir(exist_ok=True)
+            atomic_json(output/'runs'/('failure-'+datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%f')+'.json'),
+                dict(status='interrupted',error=str(error),filter_version=version,statistics=counts,
+                     resume='Same data root and output; completed decisions stay cached.'))
+        except OSError:pass  # Diagnostic I/O must not mask the original failure.
+        raise
     finally:
         try:
             if fleet:fleet.close(force=not finished)

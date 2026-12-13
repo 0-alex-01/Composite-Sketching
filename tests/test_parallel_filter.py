@@ -7,9 +7,14 @@ import threading
 import time
 import unittest
 from unittest.mock import patch
+from unittest.mock import Mock
+from pathlib import Path
+import queue
+import subprocess
+import sys
 
 from src.data_pipeline.prepare import prepare
-from src.data_pipeline.execution import worker_settings
+from src.data_pipeline.execution import worker_settings,WorkerFleet,LandmarkWorker,WorkerTransportError
 from src.data_pipeline.quality import DEFAULTS
 from tests import test_data_pipeline as fixtures
 
@@ -46,7 +51,8 @@ class ParallelFilterTests(unittest.TestCase):
 
     def test_changing_runtime_knobs_reuses_all_previous_decisions_and_skips_models(self):
         for i in range(4):self.image(f'00000/{i}.png',(i*60,40,90))
-        first=self.run_prepare(workers=1,checkpoint_every=1)
+        with patch('src.data_pipeline.prepare.WORKER_RUNTIME_VERSION','older-worker-runtime'):
+            first=self.run_prepare(workers=1,checkpoint_every=1)
         old_calls=self.calls
         with patch('src.data_pipeline.prepare.WorkerFleet',side_effect=AssertionError('models must stay unloaded')):
             second=self.run_prepare(workers='auto',batch_size=50,checkpoint_every=500,progress_every=1)
@@ -55,6 +61,7 @@ class ParallelFilterTests(unittest.TestCase):
         self.assertEqual(first['filter_version'],second['filter_version'])
         self.assertEqual(first['fingerprint'],second['fingerprint'])
         self.assertEqual(self.calls,old_calls)
+        self.assertNotEqual(first['statistics']['runtime']['worker_runtime'],second['statistics']['runtime']['worker_runtime'])
 
     def test_partial_checkpoint_is_committed_on_graceful_failure(self):
         for i in range(5):self.image(f'00000/{i}.png',(i*40,30,70))
@@ -67,6 +74,104 @@ class ParallelFilterTests(unittest.TestCase):
         resumed=self.run_prepare()
         self.assertEqual(resumed['statistics']['cache_hits'],2)
         self.assertEqual(resumed['statistics']['filtered'],3)
+        failures=list((self.out/'runs').glob('failure-*.json'))
+        self.assertEqual(len(failures),1)
+        self.assertIn('controlled model failure',json.loads(failures[0].read_text())['error'])
+
+    def test_timed_out_worker_is_replaced_once_and_same_image_is_retried(self):
+        first=Mock();first.filter.side_effect=WorkerTransportError('controlled timeout')
+        second=Mock();second.filter.return_value={'record':{'status':'accepted'},'kind':'filtered'}
+        path=Path('same-image.png');previous={'previous':'unchanged'}
+        with patch('src.data_pipeline.execution.LandmarkWorker',side_effect=[first,second]) as factory,patch('sys.stderr',StringIO()) as log:
+            fleet=WorkerFleet(1,dict(DEFAULTS),'version',None)
+            try:
+                result=fleet.submit(path,previous).result(timeout=3)
+                self.assertEqual(result['record']['status'],'accepted')
+                self.assertEqual(factory.call_count,2)
+                first.close.assert_called_once_with(force=True)
+                self.assertEqual(first.filter.call_args,second.filter.call_args)
+                self.assertIn('einmal neu gestartet',log.getvalue())
+                # The healthy replacement is reused for the next image.
+                fleet.submit(Path('next.png'),None).result(timeout=3)
+                self.assertEqual(factory.call_count,2)
+            finally:fleet.close()
+        first.close.assert_called_once_with(force=True)
+        second.close.assert_called_once_with()
+
+    def test_second_timeout_stops_without_a_rejection_or_infinite_retries(self):
+        first=Mock();second=Mock()
+        for worker in (first,second):worker.filter.side_effect=WorkerTransportError('controlled timeout')
+        with patch('src.data_pipeline.execution.LandmarkWorker',side_effect=[first,second]) as factory,patch('sys.stderr',StringIO()):
+            fleet=WorkerFleet(1,dict(DEFAULTS),'version',None)
+            try:
+                with self.assertRaisesRegex(WorkerTransportError,'auch nach einmaligem Neustart'):
+                    fleet.submit(Path('stuck.png'),None).result(timeout=3)
+                self.assertEqual(factory.call_count,2)
+            finally:fleet.close()
+        for worker in (first,second):worker.close.assert_called_once_with(force=True)
+
+    def test_persistent_worker_timeout_keeps_checkpoint_and_resume_skips_completed_images(self):
+        for i in range(5):self.image(f'00000/{i}.png',(i*40,30,70))
+        fixture=self
+        class Worker:
+            def __init__(self,*args):pass
+            def filter(self,path,config,version,previous,semantic):
+                if path.name=='2.png':raise WorkerTransportError('controlled stalled process')
+                from src.data_pipeline.processing import inspect_file
+                return inspect_file(path,config,version,previous,lambda image,p:fixture.detect(p))
+            def close(self,**kwargs):pass
+        with patch('src.data_pipeline.execution.LandmarkWorker',Worker),patch('sys.stderr',StringIO()):
+            with self.assertRaises(WorkerTransportError):
+                prepare(self.root,self.out,config=self.config,workers=1,batch_size=1,checkpoint_every=100,progress=lambda _:None)
+        with closing(sqlite3.connect(self.out/'manifest.sqlite')) as db:
+            saved=[json.loads(r[0]) for r in db.execute('SELECT record FROM images')]
+        self.assertEqual(len(saved),2)
+        self.assertNotIn('00000/2.png',[r['relative_path'] for r in saved])
+        resumed=self.run_prepare()
+        self.assertEqual(resumed['statistics']['cache_hits'],2)
+        self.assertEqual(resumed['statistics']['filtered'],3)
+
+    def test_force_close_terminates_a_real_idle_process_and_is_idempotent(self):
+        worker=object.__new__(LandmarkWorker)
+        worker._close_lock=threading.Lock();worker._closed=False
+        worker.stderr=(self.base/'idle-worker.log').open('w',encoding='utf-8')
+        worker.process=subprocess.Popen([sys.executable,'-u','-c','import time; time.sleep(3600)'],
+            stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=worker.stderr,text=True,encoding='utf-8')
+        worker.replies=queue.Queue();worker.reader=threading.Thread(target=worker._read,daemon=True);worker.reader.start()
+        try:
+            worker.close(force=True);worker.close(force=True)
+            self.assertIsNotNone(worker.process.poll());self.assertFalse(worker.reader.is_alive())
+        finally:
+            if worker.process.poll() is None:worker.process.kill();worker.process.wait(timeout=5)
+
+    def test_model_initialization_error_is_not_retried_as_transport_failure(self):
+        worker=Mock();worker.filter.side_effect=RuntimeError('model weights missing')
+        with patch('src.data_pipeline.execution.LandmarkWorker',return_value=worker) as factory:
+            fleet=WorkerFleet(1,dict(DEFAULTS),'version',None)
+            try:
+                with self.assertRaisesRegex(RuntimeError,'model weights missing'):
+                    fleet.submit(Path('image.png'),None).result(timeout=3)
+                self.assertEqual(factory.call_count,1)
+            finally:fleet.close()
+
+    def test_transport_timeout_has_image_log_tail_and_exit_code(self):
+        worker=object.__new__(LandmarkWorker)
+        worker.log=self.base/'worker.log';worker.log.write_text('diagnostic tail',encoding='utf-8')
+        worker.process=Mock();worker.process.poll.return_value=None
+        worker.stderr=StringIO();worker.replies=Mock();worker.replies.get.side_effect=queue.Empty
+        with self.assertRaises(WorkerTransportError) as raised:worker.request({'path':'specific-image.png'})
+        self.assertIn('specific-image.png',str(raised.exception));self.assertIn('diagnostic tail',str(raised.exception))
+        self.assertIn('180 Sekunden',str(raised.exception))
+
+    def test_protocol_corruption_is_transport_failure_but_model_error_is_not(self):
+        worker=object.__new__(LandmarkWorker)
+        worker.log=self.base/'worker.log';worker.log.write_text('diagnostic',encoding='utf-8')
+        worker.process=Mock();worker.process.poll.return_value=None;worker.stderr=StringIO();worker.replies=queue.Queue()
+        worker.replies.put('invalid-json')
+        with self.assertRaises(WorkerTransportError):worker.request({'path':'image.png'})
+        worker.replies.put(json.dumps({'infrastructure_error':'missing model'}))
+        with self.assertRaises(RuntimeError) as raised:worker.request({'path':'image.png'})
+        self.assertNotIsInstance(raised.exception,WorkerTransportError)
 
     def test_pending_window_never_exceeds_batch_size(self):
         for i in range(9):self.image(f'00000/{i}.png',(i*25,30,70))
