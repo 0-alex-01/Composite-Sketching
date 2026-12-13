@@ -5,10 +5,36 @@ Stand: 13.12.2026. Einstieg für die ursprünglichen vier Varianten:
 Zusätzliches HF-CLIP/SigLIP2-Experiment:
 [retrieval_comparison_colab.ipynb](notebooks/retrieval_comparison_colab.ipynb).
 
+## Aktueller Vollbestand: 13.163 akzeptierte aus 70.000 Bildern
+
+Die Notebook-Standardwerte verwenden jetzt den vom Nutzer gemeldeten vollständigen Filterbestand, **keinen einzelnen Teilordner**. Das vollständige Drive-Manifest ist lokal nicht verfügbar; seine Zahlen werden beim Start in Colab geprüft:
+
+```python
+PROJECT_FOLDER='/content/drive/MyDrive/Composite-Sketching/ffhq-shared'
+IMAGE_FOLDER='/content/drive/MyDrive/ffhq-dataset/images1024x1024'
+FILTER_MANIFEST=PROJECT_FOLDER+'/cache/ffhq/manifest.json'
+OUTPUT_DIR=PROJECT_FOLDER+'/cache/evaluation/embedding-poster-accepted-13163'
+BATCH='all'
+EXPECTED_ACCEPTED_COUNT=13163
+EXPECTED_SOURCE_COUNT=70000
+```
+
+Die Ausgabe muss `Batch: all | Galerie: 13163 akzeptierte Bilder` und `Geprüfter Ausgangsbestand: 70000` bestätigen. Bei Abweichung stoppt das Notebook vor dem Modellladen und speichert keine versehentlich kleinere Galerie. Fehlende Filterentscheidungen in irgendeinem Teilordner verhindern den Vollvergleich. Der neue Ausgabeordner bewahrt frühere Teilordner-Versuche. `EMBEDDING_BATCH_SIZE=4` bedeutet vier gleichzeitig verarbeitete Bilder, alle 13.163 werden eingebettet. Filterung und Bildkopien sind nicht erforderlich.
+
+**Eigene Richtlinien:** vor dem ersten Modelllauf als Text in `RATING_GUIDELINES` eintragen, beispielsweise mehrzeilig zwischen dreifachen Anführungszeichen. Die tatsächlichen eigenen Richtlinien wurden in dieser Unterhaltung noch nicht übermittelt. Der Eintrag wird mit den Prompts in `protocol.json` eingefroren und in `blind/tasks.json` und `blind/ANLEITUNG.txt` exportiert. Anker für die vier Attributurteile und die Ja/Nein-Gesamtbrauchbarkeit für sämtliche Modelle einheitlich verwenden. Nachträgliche Änderungen erfordern einen neuen Versuch; keine Kriterien an sichtbare Modellergebnisse anpassen. Andere Bewertungsskalen müssen ausdrücklich abgebildet werden und werden nicht automatisch als gleichwertig interpretiert.
+
+Zuerst die Treffer aller gewünschten Modelle sammeln, danach blind bewerten. Legacy-Notebook: CLIP, FaRL, FLIP und FLIP + ITM. Modernes Notebook in frischer Laufzeit: HF CLIP und SigLIP2, mit exakt denselben Pfaden und Richtlinien. Für einen gemeinsamen Sechs-Varianten-Vergleich beim abschließenden Auswerten explizit setzen:
+
+```python
+EVALUATION_MODELS=['clip','farl','flip','flip_itm','hf-clip','siglip2']
+```
+
+Bei vier Varianten und zehn Prompts sind maximal 200 Bild/Prompt-Paare zu bewerten, bei sechs maximal 300; identische Bilder innerhalb eines Prompts werden nur einmal bewertet. Nicht alle 13.163 Galeriebilder manuell bewerten. Nach dem Ausfüllen derselben Blind-CSV den Abschnitt „Ergebnisse auswerten“ ausführen. Modellnamen/Ränge bis dahin verborgen halten. Die erste Embedding-Berechnung und FLIP-ITM-Re-Ranking können deutlich länger als spätere Suchanfragen dauern.
+
 ## Anleitung in Colab
 
 1. Das Legacy-Notebook in einer **frischen Python-3.12-GPU-Laufzeit** öffnen. Oben `PROJECT_FOLDER`, `IMAGE_FOLDER`, `FILTER_MANIFEST`, `OUTPUT_DIR` und `MODEL_CACHE_ROOT` anpassen. `IMAGE_FOLDER` ist der vorhandene FFHQ-Root über `05000/`, `06000/` usw., auch eine Drive-Verknüpfung zum freigegebenen Bestand. Originalbilder werden gelesen, nicht kopiert. Ergebnisse und Modellcache auf dem eigenen Drive ablegen; ausreichend Speicher einplanen.
-2. Einstellungen, Einrichtung und **Treffer erzeugen** ausführen. Nach dem einmaligen automatischen Installationsneustart „Alle ausführen“. `BATCH='auto'` wählt den lexikografisch ersten derzeit vollständig gefilterten Unterordner mit mindestens fünf akzeptierten Bildern. Bereits gespeicherte Galerie bleibt unverändert. Später fertig gefilterte Ordner beeinflussen diesen Versuch nicht. Für einen neuen Vergleich neuen `OUTPUT_DIR` wählen.
+2. Einstellungen, Einrichtung und **Treffer erzeugen** ausführen. Nach dem einmaligen automatischen Installationsneustart „Alle ausführen“. Standard ist jetzt `BATCH='all'` für den Vollbestand mit den erwarteten Anzahlen oben. Optional wählt `BATCH='auto'` den lexikografisch ersten derzeit vollständig gefilterten Unterordner mit mindestens fünf akzeptierten Bildern; dafür beide erwarteten Anzahlen bewusst auf `None` setzen. Bereits gespeicherte Galerie bleibt unverändert. Für einen neuen Vergleich neuen `OUTPUT_DIR` wählen.
 3. Die Cacheübersicht prüfen. `ALLOW_MODEL_DOWNLOAD=False` verwendet vorhandene Gewichte und protokolliert fehlende Assets pro Modell. **Nur für den bewusst gewünschten ersten Download in Colab** auf `True` ändern und die Modellzelle wiederholen. Die Modelle werden nacheinander geladen; FLIP und FLIP + ITM teilen ihre Bildvektoren. Ein fehlgeschlagenes Modell hält die unabhängigen Modelle nicht auf. Batchgröße 4 ist kein Bestandslimit.
 4. **Treffer bewerten:** ausschließlich `blind/` ansehen. Kontaktbögen/Einzelbilder und `annotations.csv` herunterladen oder auf Drive bearbeiten. Jede Attributzeile mit `erfüllt`, `teilweise erfüllt`, `nicht erfüllt` oder `nicht beurteilbar` ausfüllen. `usable` mindestens einmal pro Bild mit `ja`/`nein`, optionale Begründung in `reason`. Die Datei mit UTF-8 und unveränderten IDs/Spalten am selben Pfad speichern. Bestehende Eingaben bleiben bei erneutem Lauf erhalten; neue Modelle ergänzen Aufgaben und bewahren bestehende Kontaktbogenpositionen. Die Reihenfolge ist beim ursprünglichen Export mit Seed 42 gemischt.
 5. **Ergebnisse auswerten** ausführen. `EVALUATION_MODELS` bestimmt ausdrücklich, welche Modelle verglichen werden. Ein fehlendes Modell wird nicht automatisch ausgeschlossen. Hit@5/P@5 verwenden nur die gemeinsamen vollständig bewerteten Prompts, einschließlich Attributen und Gesamtbrauchbarkeit. Bei bewusstem Teilvergleich diese Liste ändern und die Auswertungszellen wiederholen. Ohne gemeinsame echte Bewertungen gibt es keine Hit@5-Grafik.

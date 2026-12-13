@@ -16,6 +16,9 @@ def main():
     parser.add_argument('--data-root')
     parser.add_argument('--output',required=True)
     parser.add_argument('--batch',default='auto')
+    parser.add_argument('--expected-count',type=int)
+    parser.add_argument('--expected-source-count',type=int)
+    parser.add_argument('--guidelines-file',help='UTF-8 text with predeclared rating guidelines.')
     parser.add_argument('--models',nargs='+',choices=list(catalog()),default=['clip','farl','flip','flip_itm'])
     parser.add_argument('--model-cache',default='.cache/face_retrieval/models')
     parser.add_argument('--cache-root',action='append',default=[])
@@ -28,9 +31,11 @@ def main():
     parser.add_argument('--skip-models',action='store_true')
     parser.add_argument('--evaluate',action='store_true',help='Only after actual human annotations; never creates labels.')
     args=parser.parse_args();output=Path(args.output);experiment=output/args.language
-    gallery=freeze_gallery(args.filter_manifest,output/'gallery',data_root=args.data_root,batch=args.batch)
+    gallery=freeze_gallery(args.filter_manifest,output/'gallery',data_root=args.data_root,batch=args.batch,
+        expected_count=args.expected_count,expected_source_count=args.expected_source_count)
     prompts=json.loads((Path(__file__).resolve().parents[1]/'datasets/embedding_poster_prompts.json').read_text(encoding='utf-8'))
-    protocol=freeze_protocol(experiment,prompts,language=args.language)
+    guidelines=Path(args.guidelines_file).read_text(encoding='utf-8') if args.guidelines_file else None
+    protocol=freeze_protocol(experiment,prompts,language=args.language,guidelines=guidelines)
     print('Galerie:',gallery['batch'],gallery['count'],'Bilder',gallery['fingerprint'])
     if args.smoke:print('Technischer Smoke-Test:',smoke(gallery,experiment/'technical-smoke')['passed'])
     if not args.skip_models:

@@ -85,6 +85,10 @@ def export_blind(experiment,gallery,tasks,key):
         'Brauchbar: wesentliche Merkmale passen, übrige Abweichungen sind mit Dialogoperationen plausibel bearbeitbar.\n'
         'Mann/Frau nur als visuelle Passung zur Angabe bewerten, keine Geschlechtsidentität ableiten.\n'
         'CSV mit UTF-8 und unveränderten IDs/Spalten speichern. Leere Felder bleiben fehlende Bewertungen.\n',encoding='utf-8')
+    guidelines=json.loads((folder/'tasks.json').read_text(encoding='utf-8')).get('rating_guidelines')
+    if guidelines:
+        with (folder/'ANLEITUNG.txt').open('a',encoding='utf-8') as stream:
+            stream.write('\nVorab festgelegte zusätzliche Bewertungsrichtlinien:\n'+guidelines+'\n')
     return folder
 
 

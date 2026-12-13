@@ -61,6 +61,37 @@ class PosterTest(unittest.TestCase):
     def test_incomplete_batch_is_not_used(self):
         Image.new('RGB',(5,5)).save(self.data/'05000/unfiltered.png')
         with self.assertRaisesRegex(ValueError,'vollständig'):freeze_gallery(self.source,self.output/'new')
+    def test_all_accepted_folders_and_expected_counts_are_enforced_before_freezing(self):
+        # Two complete folders, no review/rejected images in the accepted gallery.
+        row=deepcopy(self.manifest['images'][0]);row.update(id='second-folder',relative_path='06000/0.png')
+        path=self.data/row['relative_path'];path.parent.mkdir();Image.new('RGB',(25,25),(123,234,100)).save(path)
+        row.update(sha256=hashlib.sha256(path.read_bytes()).hexdigest(),bytes=path.stat().st_size,mtime_ns=path.stat().st_mtime_ns)
+        self.manifest['images'].append(row);atomic_json(self.source/'manifest.json',self.manifest)
+        target=self.output/'all'
+        with self.assertRaisesRegex(ValueError,'statt erwarteter 13163'):
+            freeze_gallery(self.source,target,batch='all',expected_count=13163,expected_source_count=70000)
+        self.assertFalse((target/'manifest.json').exists())
+        with self.assertRaisesRegex(ValueError,'Ausgangsbestand'):
+            freeze_gallery(self.source,target,batch='all',expected_count=7,expected_source_count=70000)
+        all_gallery=freeze_gallery(self.source,target,batch='all',expected_count=7,expected_source_count=9)
+        self.assertEqual(all_gallery['batch'],'all');self.assertEqual(all_gallery['count'],7)
+        self.assertEqual(all_gallery['batch_file_count'],9)
+        self.assertIn('second-folder',[r['id'] for r in all_gallery['images']])
+        with self.assertRaisesRegex(ValueError,'statt erwarteter 8'):
+            freeze_gallery(self.source,target,batch='all',expected_count=8)
+        with self.assertRaisesRegex(ValueError,'Andere Galerie'):
+            freeze_gallery(self.source,self.output/'gallery',batch='all')
+    def test_all_mode_refuses_unfiltered_files_in_any_folder(self):
+        folder=self.data/'06000';folder.mkdir();Image.new('RGB',(5,5)).save(folder/'not-filtered.png')
+        with self.assertRaisesRegex(ValueError,'vollständig'):freeze_gallery(self.source,self.output/'all',batch='all')
+    def test_own_guidelines_are_frozen_and_exported_to_blind_review(self):
+        target=self.output/'custom';guidelines='Eigene festgelegte Anker: nur sichtbare Merkmale bewerten.'
+        protocol=freeze_protocol(target,self.protocol['prompt_spec'],guidelines=guidelines)
+        self.assertEqual(protocol['rating_guidelines'],guidelines)
+        with self.assertRaisesRegex(ValueError,'Kriterien'):freeze_protocol(target,self.protocol['prompt_spec'],guidelines='geändert')
+        tasks,key=prepare_review(target,self.gallery,protocol,[])
+        export_blind(target,self.gallery,tasks,key)
+        self.assertIn(guidelines,(target/'blind/ANLEITUNG.txt').read_text(encoding='utf-8'))
     def test_first_complete_batch_while_other_folder_in_progress(self):
         partial=self.data/'04000';partial.mkdir();Image.new('RGB',(5,5)).save(partial/'new.png')
         row=dict(self.manifest['images'][0],relative_path='04000/old.png')

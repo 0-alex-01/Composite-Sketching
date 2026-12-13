@@ -1,4 +1,4 @@
-"""Freeze one fully checked FFHQ folder; later imports cannot grow this gallery."""
+"""Freeze a fully checked FFHQ folder or the entire accepted collection."""
 from collections import Counter
 from contextlib import closing
 from copy import deepcopy
@@ -47,7 +47,15 @@ def _read_sources(source,prefer_checkpoint=False):
     return root[0],rows,None,'SQLite checkpoint; overrides + snapshot deduplication',database
 
 
-def freeze_gallery(source,output,*,data_root=None,batch='auto',prefer_checkpoint=False):
+def freeze_gallery(source,output,*,data_root=None,batch='auto',prefer_checkpoint=False,
+                   expected_count=None,expected_source_count=None):
+    for name,value in [('expected_count',expected_count),('expected_source_count',expected_source_count)]:
+        if value is not None and (type(value) is not int or value<5):raise ValueError(name+' muss mindestens 5 oder None sein.')
+    def check_counts(value):
+        if expected_count is not None and value['count']!=expected_count:
+            raise ValueError(f'Akzeptierter Bestand: {value["count"]} statt erwarteter {expected_count}. Filtermanifest/Pfade prüfen; keine kleinere Galerie verwenden.')
+        if expected_source_count is not None and value['batch_file_count']!=expected_source_count:
+            raise ValueError(f'Ausgangsbestand: {value["batch_file_count"]} statt erwarteter {expected_source_count}. Bildroot/Filtervollständigkeit prüfen.')
     output=Path(output);output.mkdir(parents=True,exist_ok=True)
     frozen=output/'manifest.json'
     if frozen.exists():
@@ -56,6 +64,7 @@ def freeze_gallery(source,output,*,data_root=None,batch='auto',prefer_checkpoint
         if data_root and Path(data_root).resolve()!=Path(value['root']).resolve():
             raise ValueError('Die eingefrorene Galerie gehört zu einem anderen Datenroot; bewusst neuen Ausgabeordner wählen.')
         _validate_gallery(value)
+        check_counts(value)
         return value
     original_root,rows,version,kind,actual_source=_read_sources(source,prefer_checkpoint)
     root=Path(data_root or original_root).expanduser().resolve()
@@ -68,13 +77,13 @@ def freeze_gallery(source,output,*,data_root=None,batch='auto',prefer_checkpoint
     candidates=sorted(groups) if batch=='auto' else [batch]
     notes=[]
     for group in candidates:
-        folder=(root/group).resolve()
+        folder=root if group=='all' else (root/group).resolve()
         if not folder.is_relative_to(root):raise ValueError('Batchpfad verlässt den Bildroot.')
         if not folder.is_dir():notes.append(dict(batch=group,reason='Ordner fehlt'));continue
         files=image_paths(folder,EXTENSIONS)
         if group=='.':files=[path for path in files if path.parent==root]
         expected={path.relative_to(root).as_posix() for path in files}
-        selected={row['relative_path']:deepcopy(row) for row in groups.get(group,[])}
+        selected={row['relative_path']:deepcopy(row) for row in (rows if group=='all' else groups.get(group,[]))}
         if not expected or not expected<=set(selected):
             notes.append(dict(batch=group,discovered=len(expected),filtered=len(expected & set(selected)),reason='noch nicht vollständig gefiltert'));continue
         records=[selected[name] for name in sorted(expected)]
@@ -99,13 +108,15 @@ def freeze_gallery(source,output,*,data_root=None,batch='auto',prefer_checkpoint
             images=accepted,fingerprint=signature([(row['id'],row['sha256'],row['status']) for row in accepted]),
             skipped_batches=notes)
         _validate_gallery(value)
+        check_counts(value)
         atomic_json(frozen,value)
         with (output/'gallery.csv').open('w',encoding='utf-8-sig',newline='') as stream:
             writer=csv.DictWriter(stream,fieldnames=['id','relative_path','sha256']);writer.writeheader()
             writer.writerows({key:row[key] for key in writer.fieldnames} for row in accepted)
         return value
     if kind=='manifest.json' and actual_source.with_name('manifest.sqlite').is_file():
-        return freeze_gallery(source,output,data_root=data_root,batch=batch,prefer_checkpoint=True)
+        return freeze_gallery(source,output,data_root=data_root,batch=batch,prefer_checkpoint=True,
+                              expected_count=expected_count,expected_source_count=expected_source_count)
     raise ValueError('Kein vollständig gefilterter Batch mit mindestens fünf akzeptierten Bildern. '+json.dumps(notes,ensure_ascii=False))
 
 
@@ -117,13 +128,16 @@ def _validate_gallery(value):
         raise ValueError('Die eingefrorene Galerie wurde verändert.')
 
 
-def freeze_protocol(directory,prompts,*,language='de',seed=42,top_k=5):
+def freeze_protocol(directory,prompts,*,language='de',seed=42,top_k=5,guidelines=None):
     if language not in ('de','en') or top_k!=5:raise ValueError('Hauptvergleich verlangt de/en und Top K = 5.')
     if len(prompts['prompts'])!=10 or [row['id'] for row in prompts['prompts']]!=[f'P{i:02}' for i in range(1,11)]:
         raise ValueError('Genau die zehn festgelegten Prompts P01–P10 verwenden.')
     value=dict(protocol='embedding-poster-v1',language=language,seed=seed,top_k=top_k,prompt_spec=prompts,
         queries=[dict(row,search_text=row[language]) for row in prompts['prompts']],
         translation='none; German passed unchanged' if language=='de' else 'fixed human-authored English translation, identical for all models')
+    if guidelines is not None:
+        if not isinstance(guidelines,str):raise ValueError('Bewertungsrichtlinien als Text angeben.')
+        if guidelines.strip():value['rating_guidelines']=guidelines.strip()
     path=Path(directory)/'protocol.json';path.parent.mkdir(parents=True,exist_ok=True)
     if path.exists():
         if json.loads(path.read_text(encoding='utf-8'))!=value:raise ValueError('Prompts/Kriterien/Experiment geändert; neuen Ausgabeordner verwenden.')

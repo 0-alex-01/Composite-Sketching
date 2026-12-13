@@ -68,6 +68,7 @@ def prepare_review(experiment,gallery,protocol,results):
         rating_values=list(RATINGS),usable_values=['ja','nein'],
         instructions='Jedes Attribut bewerten; brauchbar ja/nein mindestens einmal pro Bild eintragen. Wiederholte Angaben müssen übereinstimmen.',
         definition=protocol['prompt_spec'].get('usable_definition'),
+        rating_guidelines=protocol.get('rating_guidelines'),
         visual_gender_note=protocol['prompt_spec'].get('visual_gender_note')))
     atomic_json(private/'blind-key.json',key)
     return tasks,key
