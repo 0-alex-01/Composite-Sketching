@@ -1,0 +1,38 @@
+{
+  "clip": {
+    "key": "clip", "label": "CLIP", "checkpoint": "ViT-B-32.pt",
+    "source": "https://openaipublic.azureedge.net/clip/models/40d365715913c9da98579312b702a82c18be219cc2a73407c4526f58eba950af/ViT-B-32.pt",
+    "revision": "40d365715913c9da98579312b702a82c18be219cc2a73407c4526f58eba950af",
+    "revision_kind": "checkpoint_sha256", "code_revision": "a1d071733d7111c9c014f024669f959182114e33",
+    "runtime": "legacy", "scoring": "cosine", "base": "clip"
+  },
+  "farl": {
+    "key": "farl", "label": "FaRL", "checkpoint": "FaRL-Base-Patch16-LAIONFace20M-ep16.pth",
+    "source": "https://github.com/FacePerceiver/FaRL/releases/download/pretrained_weights/FaRL-Base-Patch16-LAIONFace20M-ep16.pth",
+    "revision": "pretrained_weights/ep16", "revision_kind": "release_asset; SHA256 recorded when loaded",
+    "code_revision": "a1d071733d7111c9c014f024669f959182114e33",
+    "runtime": "legacy", "scoring": "cosine", "base": "farl"
+  },
+  "flip": {
+    "key": "flip", "label": "FLIP", "checkpoint": "OpenFace-CQUPT/FLIP/ckpt/FLIP-base.pth",
+    "source": "OpenFace-CQUPT/FLIP", "revision": "a699427d1ea8bcfdd6c6a10cee90b711cb1f41ad",
+    "revision_kind": "huggingface_commit", "runtime": "legacy", "scoring": "cosine", "base": "flip"
+  },
+  "flip_itm": {
+    "key": "flip_itm", "label": "FLIP + ITM", "checkpoint": "OpenFace-CQUPT/FLIP/ckpt/FLIP-base.pth",
+    "source": "OpenFace-CQUPT/FLIP", "revision": "a699427d1ea8bcfdd6c6a10cee90b711cb1f41ad",
+    "revision_kind": "huggingface_commit", "runtime": "legacy", "scoring": "cosine + positive ITM logit on top 256", "base": "flip"
+  },
+  "hf-clip": {
+    "key": "hf-clip", "label": "HF-CLIP", "checkpoint": "openai/clip-vit-base-patch32",
+    "source": "openai/clip-vit-base-patch32", "revision": null,
+    "revision_kind": "not pinned in previous repo; resolve exact cached/downloaded commit and freeze actual metadata",
+    "runtime": "modern", "scoring": "cosine", "base": "hf-clip"
+  },
+  "siglip2": {
+    "key": "siglip2", "label": "SigLIP2", "checkpoint": "google/siglip2-base-patch16-224",
+    "source": "google/siglip2-base-patch16-224", "revision": null,
+    "revision_kind": "not pinned in previous repo; resolve exact cached/downloaded commit and freeze actual metadata",
+    "runtime": "modern", "scoring": "cosine", "base": "siglip2"
+  }
+}

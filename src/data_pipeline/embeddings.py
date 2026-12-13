@@ -33,13 +33,13 @@ def verified_image(root,row):
 
 
 class HFEncoder:
-    def __init__(self, name='siglip2', *, device='auto', allow_download=False, model_id=None):
+    def __init__(self, name='siglip2', *, device='auto', allow_download=False, model_id=None,revision=None):
         if name not in MODEL_IDS: raise ValueError('Modell muss hf-clip oder siglip2 sein.')
         self.model_id=model_id or MODEL_IDS[name]
         source=self.model_id
         if not allow_download:
             from huggingface_hub import snapshot_download
-            try:source=snapshot_download(self.model_id,local_files_only=True)
+            try:source=snapshot_download(self.model_id,revision=revision,local_files_only=True)
             except OSError as error:
                 raise ValueError(f'Text-Bild-Modell {self.model_id} fehlt im HF-Cache. Kein automatischer Download. '
                                  'Index in Colab erstellen oder Gewichte bewusst bereitstellen.') from error
@@ -55,17 +55,20 @@ class HFEncoder:
         self.device=device
         # Use the actual HF cache directly; do not make a second repository cache.
         try:
-            self.processor=AutoProcessor.from_pretrained(source,local_files_only=not allow_download)
+            self.processor=AutoProcessor.from_pretrained(source,revision=revision,local_files_only=not allow_download)
         except OSError as error:
             raise ValueError(f'Text-Bild-Modell {self.model_id} fehlt im HF-Cache. Kein automatischer Download. '
                              'Index in Colab erstellen oder Gewichte bewusst bereitstellen.') from error
         self.model=AutoModel.from_pretrained(source,local_files_only=not allow_download,
-                                            torch_dtype=torch.float32).eval().to(device)
+                                            revision=revision,torch_dtype=torch.float32).eval().to(device)
+        requested_revision=revision
         revision=getattr(self.model.config,'_commit_hash',None)
         if revision is None and not allow_download:revision=Path(source).name
         import re
         if not isinstance(revision,str) or not re.fullmatch('[a-f0-9]{40,64}',revision):
             raise ValueError('Keine eindeutige Modellrevision ermittelt. Es wird kein unversionierter Index erstellt.')
+        if requested_revision is not None and revision!=requested_revision:
+            raise ValueError('Geladene Modellrevision entspricht nicht dem festgelegten Checkpoint.')
         config={k:v for k,v in self.model.config.to_dict().items() if k not in ('_name_or_path','transformers_version','_commit_hash')}
         tokenizer=self.processor.tokenizer
         from importlib.metadata import version

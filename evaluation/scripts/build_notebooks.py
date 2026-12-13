@@ -167,6 +167,11 @@ def main():
 
 
 def build_retrieval(legacy=False):
+    from evaluation.scripts.poster_notebook import build_notebook
+    return build_notebook(legacy)
+
+
+def build_retrieval_matrix(legacy=False):
     # FLIP's original transformers 4.40 runtime and SigLIP2's >=4.51 runtime
     # cannot share one installation. Compare identical frozen galleries across
     # two notebooks instead of silently patching a third-party model.
