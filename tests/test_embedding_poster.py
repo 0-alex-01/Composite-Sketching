@@ -12,7 +12,7 @@ from unittest.mock import patch
 import numpy as np
 from PIL import Image
 
-from evaluation.scripts.poster_gallery import freeze_gallery,freeze_protocol
+from evaluation.scripts.poster_gallery import freeze_gallery,freeze_protocol,sample_gallery
 from evaluation.scripts.poster_retrieval import catalog,run_models,read_results,reuse_vectors,_validate_search
 from evaluation.scripts.poster_review import prepare_review,read_annotations,calculate_metrics,evaluate
 from evaluation.scripts.poster_figures import export_grids,export_blind,hit_chart
@@ -84,6 +84,31 @@ class PosterTest(unittest.TestCase):
     def test_all_mode_refuses_unfiltered_files_in_any_folder(self):
         folder=self.data/'06000';folder.mkdir();Image.new('RGB',(5,5)).save(folder/'not-filtered.png')
         with self.assertRaisesRegex(ValueError,'vollständig'):freeze_gallery(self.source,self.output/'all',batch='all')
+    def test_seeded_subset_is_fixed_accepted_only_and_preserves_full_gallery(self):
+        parent=self.output/'gallery';original=(parent/'manifest.json').read_bytes()
+        sample=sample_gallery(parent,self.output/'sample',size=5,seed=42)
+        repeated=sample_gallery(parent,self.output/'repeat',size=5,seed=42)
+        self.assertEqual(sample['fingerprint'],repeated['fingerprint']);self.assertEqual(sample['count'],5)
+        self.assertTrue(all(r['status']=='accepted' for r in sample['images']))
+        self.assertEqual(sample['sampling']['population_count'],6)
+        self.assertEqual(original,(parent/'manifest.json').read_bytes())
+        self.assertEqual(sample_gallery(parent,self.output/'sample',size=5,seed=42),sample)
+        with self.assertRaisesRegex(ValueError,'Andere Stichprobe'):sample_gallery(parent,self.output/'sample',size=5,seed=43)
+        with self.assertRaisesRegex(ValueError,'größer'):sample_gallery(parent,self.output/'oversized',size=7)
+        full=sample_gallery(parent,self.output/'sample-six',size=6,seed=42)
+        self.assertTrue({r['id'] for r in sample['images']}<={r['id'] for r in full['images']})
+    def test_subset_uses_matching_vectors_from_an_interrupted_population_index(self):
+        self.run_model();encoder=Encoder();identity=signature(encoder.metadata)
+        source=self.experiment/'indexes';(source/identity/'index.json').unlink()
+        sample=sample_gallery(self.output/'gallery',self.output/'sample',size=5,seed=42)
+        target=self.output/'sample-index'
+        reuse=reuse_vectors(sample,encoder,[source],target)
+        self.assertEqual(reuse['imported_vectors'],5)
+        from src.data_pipeline.embeddings import build_index
+        index=build_index(self.output/'sample',target,encoder,progress=lambda *a:None)
+        self.assertEqual(index['statistics']['encoded'],0)
+        other=Encoder();other.metadata=dict(other.metadata,revision='different')
+        self.assertEqual(reuse_vectors(sample,other,[source],target)['imported_vectors'],0)
     def test_own_guidelines_are_frozen_and_exported_to_blind_review(self):
         target=self.output/'custom';guidelines='Eigene festgelegte Anker: nur sichtbare Merkmale bewerten.'
         protocol=freeze_protocol(target,self.protocol['prompt_spec'],guidelines=guidelines)

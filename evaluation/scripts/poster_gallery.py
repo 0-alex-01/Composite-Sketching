@@ -128,6 +128,36 @@ def _validate_gallery(value):
         raise ValueError('Die eingefrorene Galerie wurde verändert.')
 
 
+def sample_gallery(population,directory,*,size=2000,seed=42,data_root=None):
+    """Fixed seeded ordering; smaller samples are prefixes, no prompt-based selection."""
+    if type(size) is not int or size<5 or type(seed) is not int:raise ValueError('Stichprobe mindestens 5 Bilder; ganzzahligen Seed verwenden.')
+    source=Path(population)/'manifest.json'
+    parent=json.loads(source.read_text(encoding='utf-8'));_validate_gallery(parent)
+    if size>parent['count']:raise ValueError(f'Stichprobe {size} ist größer als der akzeptierte Bestand {parent["count"]}.')
+    ordered=sorted(parent['images'],key=lambda r:(signature([seed,r['id'],r['sha256']]),r['id']))
+    selected=sorted((deepcopy(r) for r in ordered[:size]),key=lambda r:r['id'])
+    root=Path(data_root or parent['root']).expanduser().resolve()
+    sampling=dict(method='SHA256 seeded permutation of accepted IDs/content; prefix selection',size=size,seed=seed,
+        population_count=parent['count'],population_fingerprint=parent['fingerprint'])
+    value=dict(parent,root=str(root),images=selected,count=size,sampling=sampling,population_manifest=str(source.resolve()),
+        fingerprint=signature([(r['id'],r['sha256'],r['status']) for r in selected]))
+    directory=Path(directory);frozen=directory/'manifest.json'
+    if frozen.exists():
+        prior=json.loads(frozen.read_text(encoding='utf-8'));_validate_gallery(prior)
+        if prior.get('sampling')!=sampling or prior['fingerprint']!=value['fingerprint'] or Path(prior['root']).resolve()!=root:
+            raise ValueError('Andere Stichprobe/Galerie eingefroren; neuen Ausgabeordner verwenden.')
+        return prior
+    # The full source snapshot is already frozen. Only the selected files need
+    # checking now; do not enumerate/read all 70,000 source images again.
+    for row in selected:bound_path(root,row)
+    directory.mkdir(parents=True,exist_ok=True);_validate_gallery(value)
+    atomic_json(frozen,value)
+    with (directory/'gallery.csv').open('w',encoding='utf-8-sig',newline='') as stream:
+        writer=csv.DictWriter(stream,fieldnames=['id','relative_path','sha256']);writer.writeheader()
+        writer.writerows({k:r[k] for k in writer.fieldnames} for r in selected)
+    return value
+
+
 def freeze_protocol(directory,prompts,*,language='de',seed=42,top_k=5,guidelines=None):
     if language not in ('de','en') or top_k!=5:raise ValueError('Hauptvergleich verlangt de/en und Top K = 5.')
     if len(prompts['prompts'])!=10 or [row['id'] for row in prompts['prompts']]!=[f'P{i:02}' for i in range(1,11)]:

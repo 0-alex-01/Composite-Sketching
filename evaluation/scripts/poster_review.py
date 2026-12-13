@@ -155,6 +155,7 @@ def evaluate(experiment,gallery,protocol,results,comparison_models):
     key=json.loads((experiment/'private/blind-key.json').read_text(encoding='utf-8'))
     metrics=calculate_metrics(results,protocol['queries'],key,read_annotations(experiment,public['tasks']),comparison_models)
     metrics['gallery_count']=gallery['count'];metrics['gallery_fingerprint']=gallery['fingerprint']
+    if gallery.get('sampling'):metrics['sampling']=gallery['sampling']
     atomic_json(experiment/'metrics.json',metrics)
     for name,rows in [('model-summary',metrics['models']),('attribute-summary',metrics['attributes'])]:
         with (experiment/(name+'.csv')).open('w',encoding='utf-8-sig',newline='') as stream:
@@ -166,6 +167,9 @@ def evaluate(experiment,gallery,protocol,results,comparison_models):
         for row in metrics['models']:
             writer.writerow([LABELS.get(row['model'],row['model']),row['hit_at_5'],row['precision_at_5'],row['median_search_seconds']])
     n=len(metrics['common_prompts']);lines=[f'Explorativer Vergleich auf einer eingefrorenen Galerie mit {gallery["count"]} Bildern und zehn vorgegebenen Suchaufgaben.']
+    if gallery.get('sampling'):
+        sampling=gallery['sampling']
+        lines.append(f'Feste Stichprobe von {gallery["count"]} aus {sampling["population_count"]} akzeptierten Bildern, Seed {sampling["seed"]}. Die Aussagen beziehen sich auf diese Teilgalerie; keine stratifizierte Stichprobe.')
     if not n:lines.append('Noch keine gemeinsame vollständig bewertete Aufgabe. Hit@5 und Precision@5 bleiben offen; es wird keine bewertungsabhängige Grafik erzeugt.')
     else:
         lines.append(f'Bewertungsgrundlage: {n} von 10 Prompts, identisch für alle Vergleichsmodelle: '+', '.join(metrics['common_prompts'])+'.')

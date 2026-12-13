@@ -132,6 +132,16 @@ def reuse_vectors(gallery,encoder,cache_roots,destination):
     wanted={row['sha256'] for row in gallery['images']};copied=0;sources=[]
     with closing(sqlite3.connect(target/'vectors.sqlite')) as db:
         db.execute('CREATE TABLE IF NOT EXISTS vectors (sha TEXT PRIMARY KEY, dimension INTEGER, vector BLOB)')
+        def import_database(database):
+            nonlocal copied
+            with closing(sqlite3.connect(database.resolve().as_uri()+'?mode=ro',uri=True)) as old:
+                for sha,dimension,blob in old.execute('SELECT sha,dimension,vector FROM vectors'):
+                    if sha not in wanted:continue
+                    vector=np.frombuffer(blob,dtype='<f4')
+                    if vector.size!=dimension or not np.isfinite(vector).all() or np.linalg.norm(vector)<=1e-12:
+                        raise ValueError('Beschädigter vorhandener Embedding-Cache: '+str(database))
+                    cursor=db.execute('INSERT OR IGNORE INTO vectors VALUES (?,?,?)',(sha,dimension,blob))
+                    copied+=cursor.rowcount
         for root in cache_roots:
             root=Path(root)
             if not root.exists():continue
@@ -142,15 +152,14 @@ def reuse_vectors(gallery,encoder,cache_roots,destination):
                 if meta.get('model_signature')!=identity or meta.get('model')!=encoder.metadata:continue
                 database=path.with_name('vectors.sqlite')
                 if not database.exists():continue
-                with closing(sqlite3.connect(database.resolve().as_uri()+'?mode=ro',uri=True)) as old:
-                    for sha,dimension,blob in old.execute('SELECT sha,dimension,vector FROM vectors'):
-                        if sha not in wanted:continue
-                        vector=np.frombuffer(blob,dtype='<f4')
-                        if vector.size!=dimension or not np.isfinite(vector).all() or np.linalg.norm(vector)<=1e-12:
-                            raise ValueError('Beschädigter vorhandener Embedding-Cache: '+str(database))
-                        cursor=db.execute('INSERT OR IGNORE INTO vectors VALUES (?,?,?)',(sha,dimension,blob))
-                        copied+=cursor.rowcount
+                import_database(database)
                 sources.append(str(path))
+            # build_index commits image batches before publishing index.json.
+            # Its directory is the exact hash of encoder/preprocessing metadata.
+            partial=root if root.name==identity else root/identity
+            database=partial/'vectors.sqlite'
+            if partial.resolve()!=target.resolve() and database.is_file() and not (partial/'index.json').exists():
+                import_database(database);sources.append(str(database))
             # Original four-model service: verify the entire original ID/content
             # fingerprint, checkpoint and preprocessing before importing its NPZ.
             for path in root.rglob('manifest.json'):

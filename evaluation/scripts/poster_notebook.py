@@ -21,7 +21,8 @@ def build_notebook(legacy=True):
         'Danach **Treffer bewerten** lesen und `blind/annotations.csv` ausfüllen. '
         '**Erst danach:** Zellen unter **Ergebnisse auswerten** ausführen. Bei Wiederverbindung darf Teil 1 erneut laufen: '
         'Galerie, fertige Suchläufe, passende Embeddings und vorhandene Annotationen werden erhalten.\n\n'
-        'Hauptvergleich: zehn festgelegte deutsche Prompts P01–P10, Top 5, der gesamte akzeptierte FFHQ-Bestand. '
+        'Hauptvergleich: zehn festgelegte deutsche Prompts P01–P10, Top 5, standardmäßig eine feste Stichprobe '
+        'von 2.000 aus den 13.163 akzeptierten FFHQ-Bildern. Alle Modelle verwenden dieselben IDs. '
         'Die Produktionssuche übergibt Deutsch unverändert; hier genauso. `SEARCH_LANGUAGE="en"` ist ein getrenntes '
         'Experiment mit einmal festgelegten Übersetzungen auf derselben Galerie. Explorativ, insbesondere wiederverwendete '
         'Prompt-Ideen P05/P06/P09/P10; keine unabhängige Testmenge.\n\n'
@@ -40,16 +41,18 @@ def build_notebook(legacy=True):
         "DATA_SUBFOLDER='daten'\n"
         "MODEL_CACHE_ROOT='/content/drive/MyDrive/Composite-Sketching/model-cache'\n"
         "FILTER_MANIFEST=PROJECT_FOLDER+'/cache/ffhq/manifest.json'  # SQLite-Zwischenstand daneben wird unterstützt\n"
-        "OUTPUT_DIR=PROJECT_FOLDER+'/cache/evaluation/embedding-poster-accepted-13163'  # eigener Versuch, keine alte Teilgalerie\n"
+        "GALLERY_SIZE=2000  # alternativ 1000; None für alle 13.163 akzeptierten Bilder\nSEED=42\n"
+        "FULL_GALLERY_DIR=PROJECT_FOLDER+'/cache/evaluation/embedding-poster-accepted-13163/gallery'\n"
+        "OUTPUT_DIR=PROJECT_FOLDER+'/cache/evaluation/'+(f'embedding-poster-sample-{GALLERY_SIZE}-seed-{SEED}' if GALLERY_SIZE is not None else 'embedding-poster-accepted-13163')\n"
         "BATCH='all'  # ALLE akzeptierten Bilder aus ALLEN vollständig gefilterten Unterordnern\n"
         "EXPECTED_ACCEPTED_COUNT=13163\nEXPECTED_SOURCE_COUNT=70000\n"
         "RATING_GUIDELINES=''  # eigenen Richtlinientext VOR dem ersten Modelllauf hier eintragen; mehrzeilig mit dreifachen Anführungszeichen\n"
         "ALLOW_MODEL_DOWNLOAD=False\nDEVICE='cuda'\nEMBEDDING_BATCH_SIZE=4\n"
-        "RUN_MODELS=True\nRUN_SMOKE_TEST=True\nSEARCH_LANGUAGE='de'\nSEED=42\nTOP_K=5\n"
+        "RUN_MODELS=True\nRUN_SMOKE_TEST=True\nSEARCH_LANGUAGE='de'\nTOP_K=5\n"
         "POSTER_PAIR=('P05','P06')\n"
         f"CHECKPOINTS={[specs[k] for k in keys]!r}\n"
         f"EVALUATION_MODELS={keys!r}  # explizit: ein fehlendes Modell wird nicht stillschweigend entfernt\n"
-        "CACHE_ROOTS=[PROJECT_FOLDER+'/cache/ffhq-index',PROJECT_FOLDER+'/cache/evaluation/retrieval-legacy/indexes',PROJECT_FOLDER+'/cache/evaluation/retrieval-modern/indexes',PROJECT_FOLDER+'/cache/face-retrieval']\n")
+        "CACHE_ROOTS=[PROJECT_FOLDER+'/cache/ffhq-index',PROJECT_FOLDER+'/cache/evaluation/retrieval-legacy/indexes',PROJECT_FOLDER+'/cache/evaluation/retrieval-modern/indexes',PROJECT_FOLDER+'/cache/face-retrieval',PROJECT_FOLDER+'/cache/evaluation/embedding-poster-accepted-13163/'+SEARCH_LANGUAGE+'/indexes']\n")
     if legacy:
         packages=[line.strip() for line in (ROOT/'experiments/face_retrieval/requirements-colab.txt').read_text().splitlines() if line.strip() and not line.startswith('#')]+['scipy']
     else:
@@ -74,32 +77,40 @@ def build_notebook(legacy=True):
         "import torch\nprint('Freier RAM:',available_ram(),'CUDA:',torch.cuda.is_available())\n"
         "if torch.cuda.is_available(): print(torch.cuda.get_device_name(0),'VRAM frei/gesamt:',torch.cuda.mem_get_info())\n")
     add('markdown','## Treffer erzeugen\n\n'
-        'Standard: **BATCH="all"**, **13.163 akzeptierte aus 70.000 geprüften Bildern**. Beide Anzahlen werden geprüft, '
-        'bevor die Galerie gespeichert oder ein Modell geladen wird. Bei Abweichung stoppt das Notebook. '
+        'Standard: **GALLERY_SIZE=2000**, **SEED=42**, Auswahl aus **13.163 akzeptierten aus 70.000 geprüften Bildern**. '
+        'GALLERY_SIZE=1000 verkleinert die Stichprobe; None nutzt den gesamten akzeptierten Bestand. '
+        'Die vorhandene Vollgalerie wird wiederverwendet, eine neue Stichprobe separat gespeichert. '
+        'Die Auswahl hängt nur vom Seed, Bild-ID und Bildhash ab, nicht von Suchprompts oder Modelltreffern. '
+        'Die erwarteten Anzahlen beziehen sich weiterhin auf den Ausgangsbestand, nicht auf die Stichprobe. '
         'Für einen anderen bewusst gewählten Bestand die erwarteten Anzahlen anpassen; nicht einen Zählfehler umgehen. '
         'Für den früheren Teilordner-Versuch BATCH="auto" und beide erwarteten Anzahlen auf None setzen. '
         'Das Filtermanifest wird nur gelesen; es wird nicht erneut gefiltert. Der Root muss dieselben relativen '
         'Pfade wie beim Filtern enthalten; bei `05000/bild.png` also den Ordner **über** `05000` wählen. '
         'Windows- oder temporäre Colab-Pfade werden über IMAGE_FOLDER auf die vorhandenen Originalbilder abgebildet. '
-        'Es werden nur die akzeptierten Bilder verwendet, ohne Bildlimit. Die Batchgröße begrenzt nur den Speicherbedarf. '
+        'Es werden nur akzeptierte Bilder verwendet. Die Stichprobengröße bestimmt den Suchbestand; '
+        'EMBEDDING_BATCH_SIZE begrenzt nur den gleichzeitigen Speicherbedarf. Kleinere Galerien sparen Bild-Encoding, '
+        'nicht Gewichtsdownloads oder Modellladen. Ergebnisse gelten für die gewählte Galerie; '
+        'die zufällige Auswahl ist nicht nach Geschlecht/Haaren/Formen stratifiziert. '
         'Später eintreffende Bilder verändern diesen Versuch nicht. Für einen neuen Vergleich neuen OUTPUT_DIR wählen. '
         '**Eigene Bewertungsrichtlinien vor dem ersten Modelllauf in RATING_GUIDELINES eintragen.** Der Text wird '
         'unverändert im Protokoll und im Blind-Bewertungspaket gespeichert. Die vier Attributurteile und die separate '
         'Ja/Nein-Gesamtbrauchbarkeit bleiben die CSV-Skalen. Bei nachträglicher Änderung neuen Versuch anlegen.')
-    add('code',"from evaluation.scripts.poster_gallery import freeze_gallery,freeze_protocol\n"
+    add('code',"from evaluation.scripts.poster_gallery import freeze_gallery,freeze_protocol,sample_gallery\n"
         "from evaluation.scripts.poster_retrieval import cache_inventory,catalog,probe_assets,run_models,read_results\n"
         "from src.data_pipeline.prepare import atomic_json\n"
         "DATA_ROOT=Path(IMAGE_FOLDER).expanduser()\n"
         "OUTPUT=Path(OUTPUT_DIR);GALLERY_DIR=OUTPUT/'gallery'\n"
-        "print('Galerie prüfen und einfrieren; die Auflistung von 70.000 Drive-Dateien kann dauern …')\n"
-        "gallery=freeze_gallery(FILTER_MANIFEST,GALLERY_DIR,data_root=DATA_ROOT,batch=BATCH,\n"
-        "    expected_count=EXPECTED_ACCEPTED_COUNT,expected_source_count=EXPECTED_SOURCE_COUNT)\n"
+        "print('Vorhandene Galerie prüfen; nur beim erstmaligen Einfrieren wird der Bildbestand aufgelistet …')\n"
+        "population=freeze_gallery(FILTER_MANIFEST,Path(FULL_GALLERY_DIR) if GALLERY_SIZE is not None else GALLERY_DIR,\n"
+        "    data_root=DATA_ROOT,batch=BATCH,expected_count=EXPECTED_ACCEPTED_COUNT,expected_source_count=EXPECTED_SOURCE_COUNT)\n"
+        "gallery=sample_gallery(FULL_GALLERY_DIR,GALLERY_DIR,size=GALLERY_SIZE,seed=SEED,data_root=DATA_ROOT) if GALLERY_SIZE is not None else population\n"
         "EXPERIMENT=OUTPUT/SEARCH_LANGUAGE\n"
         "prompts=json.loads((PROJECT/'evaluation/datasets/embedding_poster_prompts.json').read_text(encoding='utf-8'))\n"
         "protocol=freeze_protocol(EXPERIMENT,prompts,language=SEARCH_LANGUAGE,seed=SEED,top_k=TOP_K,guidelines=RATING_GUIDELINES)\n"
         "inventory=cache_inventory();atomic_json(EXPERIMENT/'cache-inventory.json',inventory)\n"
         "print('Batch:',gallery['batch'],'| Galerie:',gallery['count'],'akzeptierte Bilder | Fingerprint:',gallery['fingerprint'])\n"
         "print('Geprüfter Ausgangsbestand:',gallery['batch_file_count'],'| Status:',gallery['batch_statuses'])\n"
+        "if gallery.get('sampling'): print('Stichprobe:',gallery['sampling'])\n"
         "print('HF-Cache:',inventory['hf_hub_cache'],'| PyTorch:',inventory['torch_hub_dir'])\n"
         "for spec in CHECKPOINTS:print(probe_assets(spec,MODEL_CACHE_ROOT,inventory))\n"
         "for query in protocol['queries']:print(query['id'],query['search_text'])\n")

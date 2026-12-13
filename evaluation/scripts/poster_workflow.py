@@ -3,7 +3,7 @@ import argparse
 import json
 from pathlib import Path
 
-from evaluation.scripts.poster_gallery import freeze_gallery,freeze_protocol
+from evaluation.scripts.poster_gallery import freeze_gallery,freeze_protocol,sample_gallery
 from evaluation.scripts.poster_retrieval import catalog,run_models,read_results
 from evaluation.scripts.poster_review import prepare_review,evaluate
 from evaluation.scripts.poster_figures import export_grids,export_blind,hit_chart
@@ -18,6 +18,9 @@ def main():
     parser.add_argument('--batch',default='auto')
     parser.add_argument('--expected-count',type=int)
     parser.add_argument('--expected-source-count',type=int)
+    parser.add_argument('--sample-size',type=int)
+    parser.add_argument('--seed',type=int,default=42)
+    parser.add_argument('--population-gallery',help='Existing full frozen gallery directory; enables reuse without another source scan.')
     parser.add_argument('--guidelines-file',help='UTF-8 text with predeclared rating guidelines.')
     parser.add_argument('--models',nargs='+',choices=list(catalog()),default=['clip','farl','flip','flip_itm'])
     parser.add_argument('--model-cache',default='.cache/face_retrieval/models')
@@ -31,11 +34,15 @@ def main():
     parser.add_argument('--skip-models',action='store_true')
     parser.add_argument('--evaluate',action='store_true',help='Only after actual human annotations; never creates labels.')
     args=parser.parse_args();output=Path(args.output);experiment=output/args.language
-    gallery=freeze_gallery(args.filter_manifest,output/'gallery',data_root=args.data_root,batch=args.batch,
+    population=Path(args.population_gallery) if args.population_gallery else output/('population-gallery' if args.sample_size is not None else 'gallery')
+    gallery=freeze_gallery(args.filter_manifest,population,data_root=args.data_root,batch=args.batch,
         expected_count=args.expected_count,expected_source_count=args.expected_source_count)
+    if args.sample_size is not None:
+        gallery=sample_gallery(population,output/'gallery',size=args.sample_size,seed=args.seed,data_root=args.data_root)
+        args.cache_root.append(str(population.parent/args.language/'indexes'))
     prompts=json.loads((Path(__file__).resolve().parents[1]/'datasets/embedding_poster_prompts.json').read_text(encoding='utf-8'))
     guidelines=Path(args.guidelines_file).read_text(encoding='utf-8') if args.guidelines_file else None
-    protocol=freeze_protocol(experiment,prompts,language=args.language,guidelines=guidelines)
+    protocol=freeze_protocol(experiment,prompts,language=args.language,seed=args.seed,guidelines=guidelines)
     print('Galerie:',gallery['batch'],gallery['count'],'Bilder',gallery['fingerprint'])
     if args.smoke:print('Technischer Smoke-Test:',smoke(gallery,experiment/'technical-smoke')['passed'])
     if not args.skip_models:

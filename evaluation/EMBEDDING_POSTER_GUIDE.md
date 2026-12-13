@@ -5,9 +5,26 @@ Stand: 13.12.2026. Einstieg für die ursprünglichen vier Varianten:
 Zusätzliches HF-CLIP/SigLIP2-Experiment:
 [retrieval_comparison_colab.ipynb](notebooks/retrieval_comparison_colab.ipynb).
 
+## Schneller Vergleich mit 1.000 oder 2.000 Bildern
+
+Aktueller Notebook-Standard: **GALLERY_SIZE=2000**, **SEED=42**. Für einen kleineren ersten Vergleich auf `1000` setzen und die Einstellungszelle ausführen. Für den gesamten Bestand `GALLERY_SIZE=None`. Beide Notebooks müssen dieselbe Größe, denselben Seed und denselben automatisch bestimmten Ausgabeordner verwenden.
+
+Die Teilmenge wird ausschließlich aus der bereits eingefrorenen Galerie der 13.163 akzeptierten Bilder gezogen. Die Auswahl erfolgt über eine feste, mit Seed gebildete SHA-256-Reihenfolge der IDs und Bildhashes, unabhängig von Prompts und Ergebnissen. Ein 1.000er-Sample ist bei gleichem Seed eine Teilmenge des 2.000er-Samples. Keine Auswahl nach gewünschten Merkmalen, keine Zusicherung einer ausgewogenen Verteilung seltener Merkmale. Nachträglich keine Bilder zur Verbesserung der Ergebnisse austauschen.
+
+```python
+GALLERY_SIZE=2000  # oder 1000
+SEED=42
+```
+
+Die Notebookzelle bildet daraus z.B. `cache/evaluation/embedding-poster-sample-2000-seed-42/`. `gallery/manifest.json` und `gallery.csv` halten die tatsächlichen Such-IDs fest; das Manifest speichert auch Seed, Größe und Fingerprint des akzeptierten Ausgangsbestands. Die alten Vollbestands-Ergebnisse werden nicht überschrieben. **EXPECTED_ACCEPTED_COUNT=13163 und EXPECTED_SOURCE_COUNT=70000 bleiben unverändert**, weil sie den Ausgangsbestand prüfen, nicht die Stichprobe. `FULL_GALLERY_DIR` zeigt auf den bereits vorhandenen Vollbestands-Snapshot; so wird nicht erneut der gesamte Drive-Bildbestand aufgelistet. Es werden nur die ausgewählten Bilder geprüft/eingebettet, kein neuer physischer Bilderordner angelegt und nicht neu gefiltert.
+
+Vorhandene passende Vektoren aus dem Vollbestands-Versuch werden anhand identischer Modell-/Preprocessing-Identität und Bildhash wiederverwendet, auch aus bereits gespeicherten Batches eines unterbrochenen Indexaufbaus. Modellgewichte müssen weiterhin einmal vorhanden sein oder bewusst heruntergeladen werden. Die Teilmenge verkürzt Bild-Encoding und Kandidatensuche, nicht den ersten Gewichtsdownload oder das Modellladen; für FLIP-ITM bleibt der Kandidatenpool maximal 256 pro Prompt. Keine feste Laufzeitbeschleunigung versprochen.
+
+Die manuelle Bewertung bleibt gleich: zehn Prompts, Top 5, gemeinsame Blind-CSV für alle sechs Varianten. Die Resultate und Posterbeschriftungen nennen die tatsächliche Suchgalerie (1.000/2.000), die Textauswertung zusätzlich den Seed und den Ausgangsbestand. Aussagen gelten zunächst für diese explorative Teilgalerie, nicht automatisch für alle 13.163 Bilder. Bewertungen verschiedener Galerien werden nicht vermischt.
+
 ## Aktueller Vollbestand: 13.163 akzeptierte aus 70.000 Bildern
 
-Die Notebook-Standardwerte verwenden jetzt den vom Nutzer gemeldeten vollständigen Filterbestand, **keinen einzelnen Teilordner**. Das vollständige Drive-Manifest ist lokal nicht verfügbar; seine Zahlen werden beim Start in Colab geprüft:
+Der vollständige Filterbestand ist die gemeinsame Ausgangsbasis, **kein einzelner Teilordner**. Für den Vollvergleich `GALLERY_SIZE=None` wählen; der aktuelle Standard nutzt die oben beschriebene 2.000er-Stichprobe. Die Zahlen des Drive-Bestands werden beim Start in Colab geprüft:
 
 ```python
 PROJECT_FOLDER='/content/drive/MyDrive/Composite-Sketching/ffhq-shared'
