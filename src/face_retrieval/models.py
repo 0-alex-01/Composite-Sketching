@@ -13,6 +13,9 @@ FLIP_REPO = 'OpenFace-CQUPT/FLIP'
 FLIP_REVISION = 'a699427d1ea8bcfdd6c6a10cee90b711cb1f41ad'
 CLIP_REVISION = 'a1d071733d7111c9c014f024669f959182114e33'
 FARL_URL = 'https://github.com/FacePerceiver/FaRL/releases/download/pretrained_weights/FaRL-Base-Patch16-LAIONFace20M-ep16.pth'
+FARL_CLIP_CONFIG = dict(embed_dim=512,image_resolution=224,vision_layers=12,vision_width=768,
+    vision_patch_size=16,context_length=77,vocab_size=49408,transformer_width=512,
+    transformer_heads=8,transformer_layers=12)
 REGISTRY = {
     'clip': dict(name='CLIP ViT-B/32', architecture='ViT-B/32', source='https://github.com/openai/CLIP', code_revision=CLIP_REVISION),
     'farl': dict(name='FaRL FaceCLIP ep16', architecture='ViT-B/16', source='https://github.com/FacePerceiver/FaRL', checkpoint=FARL_URL, code_revision=CLIP_REVISION),
@@ -47,6 +50,18 @@ def require_weights(model, state):
     model.load_state_dict({key: state[key] for key in required}, strict=True)
 
 
+def build_farl_model(state,clip_model):
+    """Official FaceCLIP ViT-B/16 architecture, with every inference tensor checked.
+
+    CLIP.build_model counts *all* visual attention blocks, including FaRL's
+    masked-image decoder, and therefore invents a nonexistent 13th image layer.
+    Construct the documented architecture without downloading CLIP base weights.
+    """
+    model=clip_model.CLIP(**FARL_CLIP_CONFIG)
+    require_weights(model,state)
+    return model.float()
+
+
 class ClipEncoder:
     def __init__(self, name, directory, device, *, allow_download=False):
         import torch
@@ -69,11 +84,10 @@ class ClipEncoder:
             state = torch.load(path, map_location='cpu', weights_only=True)
             # Build directly from FaRL instead of downloading a redundant CLIP
             # base checkpoint that would immediately be overwritten.
-            self.model=clip.model.build_model(state['state_dict']).float()
+            self.model=build_farl_model(state['state_dict'],clip.model)
             from torchvision.transforms import Compose,Resize,CenterCrop,ToTensor,Normalize,InterpolationMode
             self.preprocess=Compose([Resize(224,interpolation=InterpolationMode.BICUBIC),CenterCrop(224),
                 ToTensor(),Normalize((.48145466,.4578275,.40821073),(.26862954,.26130258,.27577711))])
-            require_weights(self.model, state['state_dict'])
             checkpoint_url, checkpoint_sha = FARL_URL, sha256_file(path)
             del state
         else:
@@ -85,10 +99,11 @@ class ClipEncoder:
             self.model,self.preprocess=clip.load(str(path) if path else architecture,device='cpu',download_root=str(Path.home()/'.cache/clip'))
         self.model = self.model.float().eval().to(device)
         self.metadata = dict(REGISTRY[name], checkpoint=checkpoint_url, checkpoint_sha256=checkpoint_sha,
-            adapter_version=1, preprocessing=str(self.preprocess), text_context=77,
+            adapter_version=2 if name=='farl' else 1, preprocessing=str(self.preprocess), text_context=77,
             clip_source_sha256={filename: sha256_file(Path(clip.__file__).parent / filename)
                                 for filename in ('clip.py', 'model.py', 'simple_tokenizer.py', 'bpe_simple_vocab_16e6.txt.gz')},
             scoring='cosine', embedding_dimension=int(self.model.text_projection.shape[1]))
+        if name=='farl':self.metadata['architecture_config']=dict(FARL_CLIP_CONFIG)
 
     def encode_images(self, images):
         import torch
