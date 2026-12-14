@@ -9,6 +9,7 @@ import statistics
 from src.data_pipeline.prepare import atomic_json
 
 RATINGS={'erfüllt':1.,'teilweise erfüllt':.5,'nicht erfüllt':0.,'nicht beurteilbar':None}
+RATING_ALIASES={'2':'erfüllt','1':'teilweise erfüllt','0':'nicht erfüllt','NB':'nicht beurteilbar'}
 FIELDS=['task_id','prompt_id','display_order','attribute_id','attribute_label','rating','usable','reason']
 
 
@@ -76,7 +77,7 @@ def prepare_review(experiment,gallery,protocol,results):
             writer=csv.DictWriter(stream,fieldnames=FIELDS);writer.writeheader();writer.writerows(rows)
         temporary.replace(path)
     atomic_json(blind/'tasks.json',dict(seed=protocol['seed'],tasks=tasks,
-        rating_values=list(RATINGS),usable_values=['ja','nein'],
+        rating_values=list(RATINGS),rating_aliases=dict(RATING_ALIASES),usable_values=['ja','nein'],
         instructions='Jedes Attribut bewerten; brauchbar ja/nein mindestens einmal pro Bild eintragen. Wiederholte Angaben müssen übereinstimmen.',
         definition=protocol['prompt_spec'].get('usable_definition'),
         rating_guidelines=protocol.get('rating_guidelines'),
@@ -98,6 +99,9 @@ def read_annotations(experiment,tasks):
             attribute=next(a for a in task['attributes'] if a['id']==row['attribute_id'])
             if row['attribute_label']!=attribute['label']:raise ValueError('Attribut-ID und Beschriftung passen nicht zusammen.')
             rating=row['rating'].strip();usable=row['usable'].strip().lower()
+            # Normalize only the in-memory labels; preserve the user's CSV.
+            # Numeric 1 means partial, not the normalized full-credit score 1.0.
+            rating=RATING_ALIASES.get(rating.upper(),rating)
             if rating and rating not in RATINGS:raise ValueError('Ungültige Bewertung: '+rating)
             if usable and usable not in ('ja','nein'):raise ValueError('Brauchbar muss ja/nein oder leer sein.')
             label=labels[row['task_id']]
@@ -146,7 +150,8 @@ def calculate_metrics(results,queries,key,labels,comparison_models):
                 assessable=len(assessable),not_assessable=len(values)-len(assessable)))
     return dict(common_prompts=common,pending=pending,models=summary,attributes=attributes,
         basis='Gemeinsame vollständig bewertete Prompts aller explizit ausgewählten Modelle. Nicht beurteilbare Attribute bleiben unbekannt.',
-        attribute_scale='erfüllt=1, teilweise erfüllt=0.5, nicht erfüllt=0; nicht beurteilbar ausgeschlossen')
+        attribute_scale='erfüllt=1, teilweise erfüllt=0.5, nicht erfüllt=0; nicht beurteilbar ausgeschlossen',
+        rating_input_aliases=dict(RATING_ALIASES))
 
 
 def evaluate(experiment,gallery,protocol,results,comparison_models):

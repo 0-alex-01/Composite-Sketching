@@ -81,6 +81,8 @@ def export_blind(experiment,gallery,tasks,key):
     (folder/'ANLEITUNG.txt').write_text(
         'Kontaktbögen enthalten weder Modell noch Rang. Zuordnung über task_id in annotations.csv.\n'
         'rating: erfüllt / teilweise erfüllt / nicht erfüllt / nicht beurteilbar.\n'
+        'Alternativ: 2=erfüllt, 1=teilweise erfüllt, 0=nicht erfüllt, NB=nicht beurteilbar.\n'
+        'Intern: 2 -> 1.0, 1 -> 0.5, 0 -> 0.0; NB bleibt unbekannt und wird nicht als 0 gewertet.\n'
         'usable: ja / nein mindestens einmal pro Bild; optionale Begründung in reason.\n'
         'Brauchbar: wesentliche Merkmale passen, übrige Abweichungen sind mit Dialogoperationen plausibel bearbeitbar.\n'
         'Mann/Frau nur als visuelle Passung zur Angabe bewerten, keine Geschlechtsidentität ableiten.\n'

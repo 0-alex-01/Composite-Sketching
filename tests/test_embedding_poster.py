@@ -239,6 +239,38 @@ class PosterTest(unittest.TestCase):
         self.assertNotIn('P01',measured['common_prompts'])
         measured=calculate_metrics(results,self.protocol['queries'],key,labels,['clip','MISSING'])
         self.assertEqual(measured['common_prompts'],[])
+    def test_numeric_ratings_preserve_csv_and_match_text_metrics(self):
+        _,results=self.run_model();tasks,key=prepare_review(self.experiment,self.gallery,self.protocol,results)
+        path=self.experiment/'blind/annotations.csv'
+        with path.open(encoding='utf-8-sig',newline='') as stream:rows=list(csv.DictReader(stream))
+        aliases={'2':'erfüllt','1':'teilweise erfüllt','0':'nicht erfüllt','NB':'nicht beurteilbar'}
+        def write_rows():
+            with path.open('w',encoding='utf-8-sig',newline='') as stream:
+                writer=csv.DictWriter(stream,fieldnames=list(rows[0]));writer.writeheader();writer.writerows(rows)
+        for i,row in enumerate(rows):row.update(rating=list(aliases)[i%4],usable='ja')
+        write_rows();original=path.read_bytes()
+        numeric=read_annotations(self.experiment,tasks)
+        self.assertEqual(original,path.read_bytes())
+        for row in rows:
+            self.assertEqual(numeric[row['task_id']]['attributes'][row['attribute_id']],aliases[row['rating']])
+            row['rating']=aliases[row['rating']]
+        measured=calculate_metrics(results,self.protocol['queries'],key,numeric,['clip'])
+        write_rows();text=read_annotations(self.experiment,tasks)
+        self.assertEqual(numeric,text)
+        self.assertEqual(measured,calculate_metrics(results,self.protocol['queries'],key,text,['clip']))
+        self.assertEqual(len(measured['common_prompts']),10)
+        self.assertTrue(any(r['not_assessable'] for r in measured['attributes']))
+    def test_numeric_zero_nb_and_missing_remain_distinct(self):
+        _,results=self.run_model();tasks,_=prepare_review(self.experiment,self.gallery,self.protocol,results)
+        path=self.experiment/'blind/annotations.csv'
+        with path.open(encoding='utf-8-sig',newline='') as stream:rows=list(csv.DictReader(stream))
+        for row,value in zip(rows,['0',' nb ','']):row['rating']=value
+        with path.open('w',encoding='utf-8-sig',newline='') as stream:
+            writer=csv.DictWriter(stream,fieldnames=list(rows[0]));writer.writeheader();writer.writerows(rows)
+        labels=read_annotations(self.experiment,tasks)
+        self.assertEqual(labels[rows[0]['task_id']]['attributes'][rows[0]['attribute_id']],'nicht erfüllt')
+        self.assertEqual(labels[rows[1]['task_id']]['attributes'][rows[1]['attribute_id']],'nicht beurteilbar')
+        self.assertNotIn(rows[2]['attribute_id'],labels[rows[2]['task_id']]['attributes'])
     def test_invalid_annotation_is_rejected(self):
         _,results=self.run_model();tasks,key=prepare_review(self.experiment,self.gallery,self.protocol,results)
         path=self.experiment/'blind/annotations.csv'
