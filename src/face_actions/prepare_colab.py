@@ -18,7 +18,7 @@ def build_payload():
     frozen='FROZEN_WARP_KEYS='+repr(contract.warp_keys())+'\n'+Path(contract.__file__).read_text(encoding='utf8')
     frozen+='\n'+'\n'.join(inspect.getsource(function) for function in (
         prompt.messages_for_request,prompt.validate_for_request,prompt.schema_for_request))
-    value=dict(prompt_version=contract.PROMPT_VERSION,system_prompt=prompt.system_prompt(),
+    value=dict(prompt_version=contract.PROMPT_VERSION,grammar_policy=contract.GRAMMAR_POLICY,system_prompt=prompt.system_prompt(),
         schema=contract.schema(),contract_source=frozen,
         context_tokens=8192,max_output_tokens=384,
         cases_source=Path(__file__).with_name('cases.json').read_text(encoding='utf8'))

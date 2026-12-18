@@ -6,6 +6,7 @@ from pathlib import Path
 VERSION=1
 PROTOCOL='face-actions-v1'
 PROMPT_VERSION='face-actions-v1.5'
+GRAMMAR_POLICY='coherent-envelope-v1'
 LEVELS=('small','medium','strong')
 SIDES=('all','image-left','image-right')
 STYLES=('full_beard','moustache','goatee','stubble','beard_only')
@@ -65,11 +66,16 @@ def schema(keys=None):
     actions.append(obj(dict(tool=enum(('inpaint',)),region=enum(('hair',)),
         operation=enum(('restyle',)),style=enum(HAIRSTYLES),
         color=enum(('current',*PALETTES['hair'])),selection=enum(('all',)),**shared)))
-    return obj(dict(schema_version=dict(type='integer',enum=[VERSION]),
-        status=enum(('edit','clarify','noop','help')),
-        action=dict(anyOf=[*actions,dict(type='null')]),
-        reason=dict(anyOf=[enum(REASONS),dict(type='null')]),
-        question=dict(anyOf=[dict(type='string',minLength=1,maxLength=240),dict(type='null')])))
+    # Enforce the SAME cross-field rules as validate(). The model still chooses
+    # status and action; no request text selects a branch or repairs an answer.
+    null=dict(type='null')
+    def envelope(status,action,reason,question):
+        return obj(dict(schema_version=dict(type='integer',enum=[VERSION]),status=enum((status,)),
+            action=action,reason=reason,question=question))
+    return dict(anyOf=[envelope('edit',dict(anyOf=actions),null,null),
+        envelope('clarify',null,enum(REASONS[:4]),dict(type='string',minLength=1,maxLength=240)),
+        envelope('noop',null,enum(('no_change',)),null),
+        envelope('help',null,enum(('capabilities',)),null)])
 
 
 def validate(value,keys=None):

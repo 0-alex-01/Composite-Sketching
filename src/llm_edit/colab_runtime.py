@@ -8,6 +8,7 @@ import platform
 import shutil
 import time
 import types
+from contextlib import nullcontext
 
 MODEL_ID = 'Qwen/Qwen3-14B'
 MODEL_REVISION = '40c069824f4251a91eefaf281ebe4c544efd3e18'
@@ -48,6 +49,72 @@ def generation_options(max_tokens, eos, pad):
                 repetition_penalty=1.,use_cache=True,eos_token_id=eos,pad_token_id=pad)
 
 
+def expanded_kv_sdpa(module,query,key,value,attention_mask=None,dropout=0.,scaling=None,is_causal=None,**kwargs):
+    """Equivalent GQA with explicit KV repetition; avoid CUDA's GQA math fallback.
+
+    In Torch 2.11 enable_gqa=True excludes the efficient kernel. On a T4 this
+    can materialize quadratic FP32 attention scores for the complete prompt.
+    Keep the complete prompt, causal mask and scaling; use fused CUDA kernels.
+    """
+    import torch
+    from torch.nn.attention import sdpa_kernel,SDPBackend
+    from transformers.integrations.sdpa_attention import repeat_kv
+    if query.shape[1]!=key.shape[1]:
+        groups=query.shape[1]//key.shape[1]
+        key=repeat_kv(key,groups);value=repeat_kv(value,groups)
+    if attention_mask is not None and attention_mask.ndim==4:
+        attention_mask=attention_mask[:,:,:,:key.shape[-2]]
+    if is_causal is None:is_causal=bool(query.shape[2]>1 and attention_mask is None and getattr(module,'is_causal',True))
+    context=sdpa_kernel([SDPBackend.EFFICIENT_ATTENTION,SDPBackend.FLASH_ATTENTION]) if query.device.type=='cuda' else nullcontext()
+    with context:
+        output=torch.nn.functional.scaled_dot_product_attention(query,key,value,attn_mask=attention_mask,
+            dropout_p=dropout,scale=scaling,is_causal=is_causal,enable_gqa=False)
+    return output.transpose(1,2).contiguous(),None
+
+
+def configure_attention(*,probe=False):
+    from transformers import AttentionInterface,AttentionMaskInterface
+    from transformers.masking_utils import sdpa_mask
+    name='sdpa_explicit_kv_v1'
+    AttentionInterface.register(name,expanded_kv_sdpa)
+    AttentionMaskInterface.register(name,sdpa_mask)
+    if probe:
+        import torch
+        # Check kernel availability BEFORE downloading/loading large weights.
+        with torch.inference_mode():
+            q=torch.zeros((1,4,32,128),dtype=torch.float16,device='cuda:0')
+            k=torch.zeros((1,2,32,128),dtype=torch.float16,device='cuda:0')
+            expanded_kv_sdpa(None,q,k,k)
+            torch.cuda.synchronize()
+    return name
+
+
+class CacheSpaceError(RuntimeError):
+    def __init__(self,storage):
+        self.cache_storage=storage
+        self.failure_kind='cache_space'
+        hint=("Für den Colab-Test MODEL_CACHE_ROOT='/content/model-cache' verwenden; "
+              "Ergebnisse können weiterhin auf Drive liegen. Nach einem Cachewechsel die Python-Sitzung neu starten."
+              if storage['cache_dir'].startswith('/content/drive/') else
+              "Einen Gewichtscache auf einem Dateisystem mit genügend freiem Platz wählen.")
+        super().__init__(f"Zu wenig Platz im Gewichtscache für {storage['model']}: "
+            f"{storage['cache_dir']}; frei {storage['free_bytes']/1024**3:.2f} GiB, "
+            f"eingeplante Reserve {storage['minimum_free_bytes']/1024**3:.1f} GiB. "
+            "Das betrifft Festplattenspeicher, nicht GPU-RAM. "+hint)
+
+
+def inspect_cache_storage(cache_dir,model,required_gib,*,cached):
+    """Measure the filesystem actually used by both HF loaders, before downloads."""
+    cache_dir=Path(cache_dir).expanduser().resolve();cache_dir.mkdir(parents=True,exist_ok=True)
+    usage=shutil.disk_usage(cache_dir)
+    storage=dict(cache_dir=str(cache_dir),model=model,total_bytes=usage.total,used_bytes=usage.used,
+        free_bytes=usage.free,minimum_free_bytes=int(required_gib*1024**3),weights_cached=cached)
+    print(f"Gewichtscache {cache_dir}: {usage.free/1024**3:.2f} GiB frei; "
+          +('Gewichte bereits vorhanden.' if cached else f'Reserve für Download: {required_gib} GiB.'),flush=True)
+    if not cached and usage.free<storage['minimum_free_bytes']:raise CacheSpaceError(storage)
+    return storage
+
+
 class ColabInterpreter:
     dialogue_protocol = 'face-dialogue-v3.2'
     def __init__(self, payload):
@@ -72,38 +139,38 @@ class ColabInterpreter:
         free, total = torch.cuda.mem_get_info()
         if total < self.profile['min_total_gib'] * 1024**3 or free < self.profile['min_free_gib'] * 1024**3:
             raise RuntimeError(f"Für {self.model_id} mindestens {self.profile['min_total_gib']} GiB GPU-Speicher und {self.profile['min_free_gib']} GiB frei benötigt. Andere Modelle freigeben oder größere GPU wählen.")
-        # Permit reusing an already downloaded checkpoint on a nearly full runtime.
-        index = try_to_load_from_cache(self.model_id, 'model.safetensors.index.json', revision=self.model_revision)
+        from huggingface_hub.constants import HF_HUB_CACHE
+        cache_parent=Path(HF_HUB_CACHE).expanduser().resolve()
+        # Check and load from the same explicit cache, including on environments
+        # with a conflicting legacy TRANSFORMERS_CACHE setting.
+        index = try_to_load_from_cache(self.model_id, 'model.safetensors.index.json', revision=self.model_revision,cache_dir=cache_parent)
         cached = False
         if isinstance(index, str):
             shards = set(json.loads(Path(index).read_text())['weight_map'].values())
-            cached = all(isinstance(try_to_load_from_cache(self.model_id, shard, revision=self.model_revision), str)
+            cached = all(isinstance(try_to_load_from_cache(self.model_id, shard, revision=self.model_revision,cache_dir=cache_parent), str)
                          for shard in shards)
         else:
-            cached=isinstance(try_to_load_from_cache(self.model_id,'model.safetensors',revision=self.model_revision),str)
+            cached=isinstance(try_to_load_from_cache(self.model_id,'model.safetensors',revision=self.model_revision,cache_dir=cache_parent),str)
         local_only = not self.payload.get('allow_model_download', True)
         if local_only and not cached:
             raise RuntimeError('Qwen-Gewichte fehlen im HF-Cache. In der Notebook-Konfiguration ALLOW_MODEL_DOWNLOAD bewusst aktivieren oder den vorhandenen Cache einbinden.')
-        from huggingface_hub.constants import HF_HUB_CACHE
-        cache_parent = Path(HF_HUB_CACHE).expanduser()
-        cache_parent.mkdir(parents=True, exist_ok=True)
-        disk_free = shutil.disk_usage(cache_parent).free
-        if not cached and disk_free < self.profile['disk_gib'] * 1024**3:
-            raise RuntimeError(f"Für {self.model_id} werden mindestens {self.profile['disk_gib']} GiB freier Cache-Speicher eingeplant.")
+        cache_storage=inspect_cache_storage(cache_parent,self.model_id,self.profile['disk_gib'],cached=cached)
+        attention=configure_attention(probe=True)
+        disk_free=cache_storage['free_bytes']
         print(f'GPU: {torch.cuda.get_device_name(0)}; VRAM frei: {free/1024**3:.1f} GiB; Cache frei: {disk_free/1024**3:.1f} GiB', flush=True)
         torch.manual_seed(42)
         torch.cuda.manual_seed_all(42)
         started = time.perf_counter()
         self.tokenizer = AutoTokenizer.from_pretrained(self.model_id, revision=self.model_revision,
-                                                       trust_remote_code=False, local_files_only=local_only)
+                                                       trust_remote_code=False, local_files_only=local_only,cache_dir=cache_parent)
         self.model = AutoModelForCausalLM.from_pretrained(
             self.model_id, revision=self.model_revision, trust_remote_code=False,
-            local_files_only=local_only,
+            local_files_only=local_only,cache_dir=cache_parent,
             quantization_config=BitsAndBytesConfig(load_in_4bit=True,
                 bnb_4bit_quant_type='nf4', bnb_4bit_use_double_quant=True,
                 bnb_4bit_compute_dtype=torch.float16),
             torch_dtype=torch.float16, device_map={'': 0}, low_cpu_mem_usage=True,
-            attn_implementation='sdpa')
+            attn_implementation=attention)
         self.model.eval()
         torch.cuda.synchronize()
         model_load_seconds = time.perf_counter()-started
@@ -112,7 +179,8 @@ class ColabInterpreter:
         # Reuse immutable vocabulary data, but not per-answer parser state.
         self.tokenizer_data = build_token_enforcer_tokenizer_data(self.tokenizer)
         self.metadata = dict(model=self.model_id, model_revision=self.model_revision,
-            backend='transformers+bitsandbytes+lm-format-enforcer',
+            backend='transformers+bitsandbytes+lm-format-enforcer',cache_storage=cache_storage,
+            attention_implementation=attention,grammar_policy=self.payload.get('grammar_policy','legacy'),
             quantization='NF4 4bit double-quant, FP16 compute',
             model_load_seconds=round(model_load_seconds, 3),
             parser_setup_seconds=round(time.perf_counter()-parser_start, 3),
@@ -133,6 +201,7 @@ class ColabInterpreter:
         return self
 
     def interpret(self, text):
+        self.last_inference=dict(phase='preparation')
         import torch
         from lmformatenforcer import JsonSchemaParser
         from lmformatenforcer.integrations.transformers import build_transformers_prefix_allowed_tokens_fn
@@ -152,6 +221,8 @@ class ColabInterpreter:
                     add_generation_prompt=True, enable_thinking=False)
         inputs = self.tokenizer(prompt, return_tensors='pt', add_special_tokens=False).to('cuda:0')
         length = inputs['input_ids'].shape[-1]
+        self.last_inference.update(input_tokens=length,attention_implementation=self.metadata.get('attention_implementation'),
+            prompt_version=self.payload['prompt_version'],phase='generation')
         max_tokens=self.max_tokens
         if length + max_tokens > self.n_ctx:
             raise ValueError('Anweisung überschreitet den Vergleichskontext; kein Abschneiden.')
@@ -182,14 +253,20 @@ class ColabInterpreter:
                        prompt_version=self.payload['prompt_version'],message_roles=[message['role'] for message in messages],
                        system_prompt_sha256=digest(messages[0]['content']),
                        generation_seconds=round(time.perf_counter()-start, 3))
+        self.last_inference=dict(details,phase='validation')
         eos_ids = eos if isinstance(eos, list) else [eos]
-        if not ids or ids[-1] not in eos_ids:
-            return None, dict(details, error='Ausgabe ohne reguläres Ende; keine Bearbeitung.')
+        ended=bool(ids) and ids[-1] in eos_ids
+        details.update(ended_with_eos=ended,token_limit_reached=len(ids)>=max_tokens,
+            finish_reason='eos' if ended else 'length' if len(ids)>=max_tokens else 'no_eos',
+            last_token_ids=ids[-8:])
+        if not ended:
+            return None, dict(details,failure_kind='output_token_limit' if details['token_limit_reached'] else 'output_without_eos',
+                error='Ausgabe ohne reguläres Ende; keine Bearbeitung.')
         try:
             decision = (self.contract.validate_for_request(text,raw) if hasattr(self.contract,'validate_for_request')
                         else self.contract.decode_semantic(raw))
         except (ValueError, TypeError) as error:
-            return None, dict(details, error=str(error))
+            return None, dict(details, error=str(error),failure_kind='output_validation_error')
         return decision, details
 
 
@@ -203,6 +280,11 @@ def reuse_loaded_interpreter(existing, payload):
             raise ValueError('Geladene Laufzeit ist unvollständig: '+attribute)
         setattr(engine,attribute,getattr(existing,attribute))
     engine.metadata=dict(engine.metadata,prompt_version=payload['prompt_version'])
+    engine.metadata['grammar_policy']=payload.get('grammar_policy','legacy')
+    if callable(getattr(engine.model,'set_attn_implementation',None)):
+        attention=configure_attention()
+        engine.model.set_attn_implementation(attention)
+        engine.metadata['attention_implementation']=attention
     engine.metadata['generation_policy']='explicit-greedy-v1'
     if 'settings' in engine.metadata:
         engine.metadata['settings']=dict(engine.metadata['settings'],

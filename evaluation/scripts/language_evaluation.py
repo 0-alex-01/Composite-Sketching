@@ -4,21 +4,19 @@ from collections import defaultdict
 import csv
 import hashlib
 import json
-import os
 from pathlib import Path
 import sys
-import time
 
 ROOT=Path(__file__).resolve().parents[2];sys.path.insert(0,str(ROOT))
-from src.face_actions.contract import validate,signature
 from src.integrated_prototype.language import GermanInterpreter,LocalQwenActions,VERSION
+from evaluation.scripts.language_diagnostics import score_case,summary as diagnostic_summary,print_diagnostics
 
 
-def run(backend,cases_path,output,engine=None):
+def run(backend,cases_path,output,engine=None,*,make_plots=True,purpose='benchmark'):
     cases=json.loads(cases_path.read_text(encoding='utf-8'))
     from src.face_actions.contract import PROMPT_VERSION
     report=dict(backend=backend,interpreter_version=VERSION if backend=='rules' else PROMPT_VERSION,cases_sha256=hashlib.sha256(cases_path.read_bytes()).hexdigest(),
-                scope='Language interpretation only; no image execution or visual quality',results=[])
+                purpose=purpose,scope='Language interpretation only; no image execution or visual quality',results=[])
     output.mkdir(parents=True,exist_ok=True)
     if engine is not None:report['model_metadata']=getattr(engine,'metadata',{})
     elif backend=='rules':engine=GermanInterpreter()
@@ -29,36 +27,36 @@ def run(backend,cases_path,output,engine=None):
         except ValueError as error:
             report.update(status='blocked',reason=str(error));(output/(backend+'.json')).write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding='utf-8');print(report['reason']);return report
         engine=LocalQwenActions(DEFAULT_MODEL if backend=='qwen-small' else STRONG_MODEL)
+    payload=getattr(engine,'payload',{})
+    report['inference_integrity']={key:payload.get('integrity',{}).get(key) for key in ('system_prompt','schema','contract_source')}
     for case in cases:
-        started=time.perf_counter();row=dict(case)
-        try:
-            if backend=='rules':decision,details=engine.interpret(case['text'],case.get('last'))
-            else:
-                context=('Vorheriger bestätigter Auftrag: '+json.dumps(case['last'],ensure_ascii=False)+'\n') if case.get('last') else ''
-                decision,details=engine.interpret(context+'Neuer Wunsch: '+case['text'])
-            validate(decision);actual=signature(decision)
-            row.update(schema_valid=True,actual=actual,passed=actual==case['expected'],details=details,
-                       undesired_edit=isinstance(case['expected'],list) and decision['status']=='edit',
-                       incorrect_edit=decision['status']=='edit' and actual!=case['expected'])
-            if isinstance(actual,dict) and isinstance(case['expected'],dict):
-                row['fields']={key:actual.get(key)==value for key,value in case['expected'].items()}
-        except Exception as error:row.update(schema_valid=False,passed=False,error=str(error))
-        row['seconds']=time.perf_counter()-started;report['results'].append(row)
+        row=score_case(engine,case,rules=backend=='rules');report['results'].append(row)
         (output/(backend+'-partial.json')).write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding='utf-8')
+        if row.get('failure_kind') in ('cuda_oom','attention_backend_error'):
+            print(backend,': technische Inferenz gescheitert; keine weiteren gleichen Fehlversuche.',flush=True)
+            break
+        if len(report['results'])%10==0:print(backend,len(report['results']),'/',len(cases),flush=True)
     groups=defaultdict(list)
     for row in report['results']:groups[(row['split'],row['category'])].append(row)
     report['summary']=[dict(split=split,category=category,count=len(rows),passed=sum(r['passed'] for r in rows),
         undesired_edits=sum(r.get('undesired_edit',False) for r in rows),mean_seconds=sum(r['seconds'] for r in rows)/len(rows))
         for (split,category),rows in groups.items()]
-    report.update(status='completed',total=len(cases),passed=sum(r['passed'] for r in report['results']))
+    report.update(diagnostic_summary(report['results']))
+    fatal=next((r['failure_kind'] for r in report['results'] if r.get('failure_kind') in ('cuda_oom','attention_backend_error')),None)
+    report.update(status='aborted_'+fatal if fatal else 'completed' if not report['invalid_outputs'] else 'completed_with_errors',
+        complete=report['evaluated']==len(cases),
+        total=len(cases),passed=sum(r['passed'] for r in report['results']))
+    print_diagnostics(report)
     (output/(backend+'.json')).write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding='utf-8')
     with (output/(backend+'-categories.csv')).open('w',encoding='utf-8-sig',newline='') as stream:
         writer=csv.DictWriter(stream,fieldnames=['split','category','count','passed','undesired_edits','mean_seconds']);writer.writeheader();writer.writerows(report['summary'])
+    if not make_plots or fatal:return report
     import matplotlib
     matplotlib.use('Agg')
     import matplotlib.pyplot as plt
     summary=report['summary'];fig,axis=plt.subplots(figsize=(12,7),layout='constrained')
-    labels=[r['category']+' ('+('Test' if r['split']=='held_out' else 'Entwicklung')+')' for r in summary]
+    splits={'held_out':'zurückgehalten','development':'Entwicklung','known_regression':'bekannte Regression'}
+    labels=[r['category']+' ('+splits.get(r['split'],r['split'])+')' for r in summary]
     axis.barh(labels,[100*r['passed']/r['count'] for r in summary],color=['#6847d9' if r['split']=='held_out' else '#8d9db3' for r in summary])
     axis.set_xlim(0,100);axis.set_xlabel('Vollständige semantische Übereinstimmung (%)');axis.set_title('Deutsche Auftragsinterpretation · '+backend+' (keine Bildausführung)')
     for ext in ('.png','.pdf'):fig.savefig(output/(backend+ext),dpi=220,bbox_inches='tight')
