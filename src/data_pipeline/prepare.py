@@ -1,6 +1,7 @@
 """Incremental SQLite manifest; originals are always opened read-only."""
 from collections import Counter
 from collections import deque
+from contextlib import closing
 import csv
 import hashlib
 import json
@@ -27,6 +28,34 @@ def atomic_json(path, value):
 
 def load_manifest(output):
     return json.loads((Path(output)/'manifest.json').read_text(encoding='utf-8'))
+
+
+def cache_paths(root, cache):
+    """Keep matching legacy caches; isolate other image roots without moving data.
+
+    Read SQLite ownership even when an interrupted first import has not yet
+    published manifest.json. Selection itself never creates or modifies files.
+    """
+    root = Path(root).expanduser().resolve()
+    cache = Path(cache)
+    suffix = hashlib.sha256(str(root).encode()).hexdigest()[:16]
+    prepared, index = cache/f'ffhq-{suffix}', cache/f'ffhq-index-{suffix}'
+    if prepared.exists():
+        return prepared, index
+    legacy = cache/'ffhq'
+    saved_root = None
+    database = legacy/'manifest.sqlite'
+    if database.is_file():
+        with closing(sqlite3.connect(database.resolve().as_uri()+'?mode=ro', uri=True)) as db:
+            if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='meta'").fetchone():
+                row = db.execute("SELECT value FROM meta WHERE key='root'").fetchone()
+                if row:
+                    saved_root = row[0]
+    if saved_root is None and (legacy/'manifest.json').is_file():
+        saved_root = load_manifest(legacy)['root']
+    if saved_root is None or saved_root == str(root):
+        return legacy, cache/'ffhq-index'
+    return prepared, index
 
 
 def prepare(root, output, *, config=None, limit=None, rebuild=False, detector=None, progress=print,
@@ -78,7 +107,9 @@ def prepare(root, output, *, config=None, limit=None, rebuild=False, detector=No
     saved_root = db.execute("SELECT value FROM meta WHERE key='root'").fetchone()
     if saved_root and saved_root[0]!=str(root):
         db.close()
-        raise ValueError('Dieser Cache gehört zu einem anderen Bildordner; anderen Ausgabeordner verwenden.')
+        raise ValueError(f'Dieser Cache gehört zu einem anderen Bildordner. '
+                         f'Gespeichert: {saved_root[0]} | Aktuell: {root} | Cache: {output}. '
+                         'Passenden Bildordner einstellen oder einen anderen Ausgabeordner verwenden.')
     db.execute("INSERT OR REPLACE INTO meta VALUES ('root',?)",(str(root),));db.commit()
     progress(f'Filterversion: {WORKER_RUNTIME_VERSION} | Bei Timeout/Prozessabbruch einmaliger Neustart pro Bild.')
     progress('Bildbestand auflisten; bei vielen Drive-Dateien kann bereits dieser Schritt dauern …')

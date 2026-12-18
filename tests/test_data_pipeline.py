@@ -7,7 +7,7 @@ import unittest
 import numpy as np
 from PIL import Image
 
-from src.data_pipeline.prepare import prepare
+from src.data_pipeline.prepare import prepare,cache_paths
 from src.data_pipeline.embeddings import build_index,SearchIndex
 from tests.test_mediapipe_landmarks import synthetic_mesh
 
@@ -40,6 +40,65 @@ class PipelineTests(unittest.TestCase):
         return dict(pixel_xy=points.tolist(),facial_transformation_matrix=np.eye(4).tolist(),model={'test':True})
     def run_prepare(self,**kwargs):return prepare(self.root,self.out,config=self.config,detector=self.detect,progress=lambda _:None,**kwargs)
     def image(self,path,color):Image.new('RGB',(300,300),color).save(self.root/path)
+
+    def test_notebook_switches_roots_and_reuses_each_cache_without_overwriting_other(self):
+        from shutil import copy2
+        from unittest.mock import patch
+        from src.integrated_prototype.final_colab import build_notebook
+        cache=self.base/'cache'
+        cell=next(''.join(cell['source']) for cell in build_notebook()['cells']
+                  if cell['cell_type']=='code' and 'PREPARED,INDEX=cache_paths' in ''.join(cell['source']))
+        settings=dict(Path=Path,CACHE=cache,DATA_ROOT=self.root,PREPARE_IMAGES=True,
+                      IMPORT_LIMIT=None,FILTER_WORKERS=1,FILTER_BATCH_SIZE=2,FILTER_CHECKPOINT_EVERY=1)
+        def run_cell(root):
+            settings['DATA_ROOT']=root
+            with patch('src.data_pipeline.prepare.prepare',side_effect=lambda *args,**kwargs:
+                       prepare(*args,config=self.config,detector=self.detect,progress=lambda _:None,**kwargs)), \
+                    patch('builtins.print'):
+                exec(compile(cell,'notebook-filter-cell','exec'),settings)
+            return settings['PREPARED'],settings['INDEX'],settings['manifest']
+        self.image('00000/a.png','red')
+        first_prepared,first_index,first=run_cell(self.root)
+        self.assertEqual(first_prepared,cache/'ffhq')
+        self.assertEqual(first['statistics']['filtered'],1)
+        build_index(first_prepared,first_index,Encoder(),progress=lambda _:None)
+        original={path:path.read_bytes() for path in cache.rglob('*') if path.is_file()}
+        other=self.base/'other';(other/'00000').mkdir(parents=True)
+        copy2(self.root/'00000/a.png',other/'00000/a.png')
+        second_prepared,second_index,second=run_cell(other)
+        self.assertNotEqual(second_prepared,first_prepared)
+        self.assertNotEqual(second_index,first_index)
+        self.assertEqual(second['root'],str(other.resolve()))
+        # Identical relative paths and image hashes must still bind to the new root.
+        self.assertEqual(second['fingerprint'],first['fingerprint'])
+        index=build_index(second_prepared,second_index,Encoder(),progress=lambda _:None)
+        self.assertEqual(index['root'],str(other.resolve()))
+        self.assertEqual(run_cell(other)[2]['statistics']['cache_hits'],1)
+        settings['PREPARE_IMAGES']=False
+        self.assertEqual(run_cell(other)[0],second_prepared)
+        for path,content in original.items():self.assertEqual(path.read_bytes(),content)
+        settings['PREPARE_IMAGES']=True
+        returned_prepared,returned_index,returned=run_cell(self.root)
+        self.assertEqual((returned_prepared,returned_index),(first_prepared,first_index))
+        self.assertEqual(returned['statistics']['cache_hits'],1)
+        self.assertEqual(returned['statistics']['filtered'],0)
+
+    def test_cache_selection_reads_interrupted_sqlite_import_without_modifying_it(self):
+        import sqlite3
+        from contextlib import closing
+        legacy=self.base/'cache/ffhq';legacy.mkdir(parents=True)
+        database=legacy/'manifest.sqlite'
+        with closing(sqlite3.connect(database)) as db:
+            db.execute('CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)')
+            db.execute('INSERT INTO meta VALUES (?,?)',('root',str(self.root.resolve())))
+            db.commit()
+        before=database.read_bytes()
+        self.assertFalse((legacy/'manifest.json').exists())
+        self.assertEqual(cache_paths(self.root,legacy.parent),(legacy,legacy.parent/'ffhq-index'))
+        prepared,index=cache_paths(self.base/'different',legacy.parent)
+        self.assertNotEqual(prepared,legacy)
+        self.assertFalse(prepared.exists());self.assertFalse(index.exists())
+        self.assertEqual(database.read_bytes(),before)
 
     def test_partial_run_after_config_change_does_not_accept_stale_decisions(self):
         self.image('00000/a.png','red');self.image('00000/b.png','blue')

@@ -141,15 +141,21 @@ def build_notebook():
         "from src.landmarks.model import download_model\ndownload_model()  # kleines fest geprüftes Landmarkenmodell\n")
     add('markdown', '## Bilder und Suchindex\n\n'
         'Unveränderte Bilder und Vektoren werden wiederverwendet. Der Cache ist an den Datenroot gebunden. '
+        'Passende bestehende Caches bleiben erhalten; für andere Bildpfade werden automatisch getrennte '
+        'Filter- und Indexordner gewählt und unten angezeigt. Auch der Wechsel zwischen Drive und '
+        'lokaler Arbeitskopie verwendet getrennte Caches; beim ersten Wechsel wird neu verarbeitet. '
         '**IMPORT_LIMIT=None verarbeitet den vollständigen Bestand.** Die Batchgröße begrenzt nur '
         'den gleichzeitigen GPU-Speicher. Neue Teilordner hinzufügen und ab der Quellcode-/Datenzelle '
         'erneut ausführen. Qualitätspräferenzen führen zu review; solche Bilder können über overrides.csv '
         'manuell freigegeben werden. Für Sonnenbrillen/Masken bleibt eine Sichtkontrolle erforderlich.')
-    add('code', 'from src.data_pipeline.prepare import prepare,load_manifest\n'
-        "PREPARED=CACHE/'ffhq';INDEX=CACHE/'ffhq-index'\n"
+    add('code', 'from src.data_pipeline.prepare import prepare,load_manifest,cache_paths\n'
+        'PREPARED,INDEX=cache_paths(DATA_ROOT,CACHE)\n'
+        "print('Bildordner:',DATA_ROOT,'\\nFiltercache:',PREPARED,'\\nSuchindex:',INDEX)\n"
         'if PREPARE_IMAGES: prepare(DATA_ROOT,PREPARED,limit=IMPORT_LIMIT,workers=FILTER_WORKERS,\n'
         '    batch_size=FILTER_BATCH_SIZE,checkpoint_every=FILTER_CHECKPOINT_EVERY)\n'
-        "manifest=load_manifest(PREPARED)\nprint(manifest['statistics'])\n"
+        "manifest=load_manifest(PREPARED)\n"
+        "if Path(manifest['root']).resolve()!=Path(DATA_ROOT).resolve():raise RuntimeError('Filtercache gehört zu einem anderen Bildordner; PREPARE_IMAGES=True setzen und diese Zelle erneut ausführen.')\n"
+        "print(manifest['statistics'])\n"
         "accepted=sum(row['status']=='accepted' for row in manifest['images'])\n"
         "print('Importiert:',len(manifest['images']),'| für Embeddings freigegeben:',accepted,'| Teilimport:',manifest['partial'])\n"
         "if not accepted:raise RuntimeError(f'Keine freigegebenen Bilder. Kontaktbögen und review.csv unter {PREPARED} prüfen; sichere Fälle in overrides.csv freigeben, danach diese Zelle erneut ausführen.')\n")
@@ -167,7 +173,7 @@ def build_notebook():
         'else:\n'
         '    from src.data_pipeline.embeddings import SearchIndex\n'
         '    existing=SearchIndex(INDEX)\n'
-        "    if existing.index['dataset_fingerprint']!=manifest['fingerprint']:raise RuntimeError('Index veraltet: BUILD_EMBEDDINGS=True setzen und diese Zelle erneut ausführen.')\n"
+        "    if existing.index['dataset_fingerprint']!=manifest['fingerprint'] or Path(existing.index['root']).resolve()!=Path(manifest['root']).resolve():raise RuntimeError('Index veraltet: BUILD_EMBEDDINGS=True setzen und diese Zelle erneut ausführen.')\n"
         "    print('Vorhandener Suchindex:',len(existing.ids),'Bilder')\n"
         '    del existing\n')
     add('markdown', '## Echtes Studio öffnen\n\n'
