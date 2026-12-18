@@ -1,0 +1,4 @@
+﻿model,Abweichende Werkzeugparameter,Unnötige Rückfrage,Änderung unterlassen,Hilfe statt Änderung,Bearbeitung statt Nichtbearbeitung,Abweichender Rückfragegrund,Andere Nichtbearbeitungsentscheidung
+qwen2.5-1.5b,15,19,50,5,10,3,8
+qwen3-4b,27,1,4,0,7,4,2
+qwen3-14b,6,25,0,0,2,3,1

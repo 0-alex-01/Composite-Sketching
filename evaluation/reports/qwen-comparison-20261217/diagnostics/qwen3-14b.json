@@ -1,0 +1,602 @@
+{
+  "backend": "qwen3-14b",
+  "interpreter_version": "face-actions-v1.5",
+  "cases_sha256": "16e866d896cfe9f6d417aa7d69ad92bccf2b8d43d984537463caf95bd6f47ff8",
+  "purpose": "diagnostic",
+  "scope": "Language interpretation only; no image execution or visual quality",
+  "results": [
+    {
+      "text": "Die Nase breiter",
+      "category": "Geometrie",
+      "expected": {
+        "tool": "warp",
+        "region": "nose",
+        "operation": "width",
+        "intensity": "small",
+        "selection": "all",
+        "reference": "current",
+        "direction": "increase"
+      },
+      "id": "L01",
+      "split": "known_regression",
+      "contract": "face-actions-v1.3",
+      "schema_valid": true,
+      "passed": true,
+      "model_input": "Neuer Wunsch: Die Nase breiter",
+      "details": {
+        "raw": "{\n  \"schema_version\": 1,\n  \"status\": \"edit\",\n  \"action\": {\n    \"tool\": \"warp\",\n    \"region\": \"nose\",\n    \"operation\": \"width\",\n    \"direction\": \"increase\",\n    \"intensity\": \"small\",\n    \"selection\": \"all\"\n  ,\n  \"reference\": \"current\"\n  },\n  \"reason\": null,\n  \"question\": null\n}",
+        "input_tokens": 3961,
+        "output_tokens": 91,
+        "generation_settings": {
+          "mode": "greedy_search",
+          "do_sample": false,
+          "num_beams": 1,
+          "temperature": 1.0,
+          "top_p": 1.0,
+          "top_k": null,
+          "max_new_tokens": 384,
+          "use_model_defaults": false
+        },
+        "prompt_version": "face-actions-v1.5",
+        "message_roles": [
+          "system",
+          "user"
+        ],
+        "system_prompt_sha256": "bdcebe3a39d811f77c954b79cb4a325744a08879d8e45e53d1f255195a71fa20",
+        "generation_seconds": 25.52,
+        "ended_with_eos": true,
+        "token_limit_reached": false,
+        "finish_reason": "eos",
+        "last_token_ids": [
+          220,
+          330,
+          7841,
+          788,
+          845,
+          198,
+          92,
+          151645
+        ],
+        "gpu_memory_before": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 3585933312,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 9948290560,
+          "reserved_bytes": 11924406272,
+          "peak_allocated_bytes": 9948290560,
+          "peak_reserved_bytes": 11924406272
+        },
+        "gpu_memory_after": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 3569156096,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 9956810240,
+          "reserved_bytes": 11928600576,
+          "peak_allocated_bytes": 11224282624,
+          "peak_reserved_bytes": 11928600576
+        }
+      },
+      "decision": {
+        "schema_version": 1,
+        "status": "edit",
+        "action": {
+          "tool": "warp",
+          "region": "nose",
+          "operation": "width",
+          "direction": "increase",
+          "intensity": "small",
+          "selection": "all",
+          "reference": "current"
+        },
+        "reason": null,
+        "question": null
+      },
+      "actual": {
+        "tool": "warp",
+        "region": "nose",
+        "operation": "width",
+        "direction": "increase",
+        "intensity": "small",
+        "selection": "all",
+        "reference": "current"
+      },
+      "undesired_edit": false,
+      "incorrect_edit": false,
+      "fields": {
+        "direction": true,
+        "intensity": true,
+        "operation": true,
+        "reference": true,
+        "region": true,
+        "selection": true,
+        "tool": true
+      },
+      "field_differences": [],
+      "seconds": 25.604361057000006
+    },
+    {
+      "text": "Die Augen größer",
+      "category": "Geometrie",
+      "expected": {
+        "tool": "warp",
+        "region": "eyes",
+        "operation": "size",
+        "intensity": "small",
+        "selection": "all",
+        "reference": "current",
+        "direction": "increase"
+      },
+      "id": "L07",
+      "split": "known_regression",
+      "contract": "face-actions-v1.3",
+      "schema_valid": true,
+      "passed": false,
+      "model_input": "Neuer Wunsch: Die Augen größer",
+      "details": {
+        "raw": "{\n  \"schema_version\": 1,\n  \"status\": \"clarify\",\n  \"reason\": \"ambiguous_side\",\n  \"question\": \"Meinst du beide Augen oder nur eines? Wenn beide, dann ist das ein klarer Wunsch. Wenn nur eines, dann muss ich wissen, ob es das linke oder rechte Auge ist.\" \n  , \"action\": null\n}",
+        "input_tokens": 3960,
+        "output_tokens": 83,
+        "generation_settings": {
+          "mode": "greedy_search",
+          "do_sample": false,
+          "num_beams": 1,
+          "temperature": 1.0,
+          "top_p": 1.0,
+          "top_k": null,
+          "max_new_tokens": 384,
+          "use_model_defaults": false
+        },
+        "prompt_version": "face-actions-v1.5",
+        "message_roles": [
+          "system",
+          "user"
+        ],
+        "system_prompt_sha256": "bdcebe3a39d811f77c954b79cb4a325744a08879d8e45e53d1f255195a71fa20",
+        "generation_seconds": 21.511,
+        "ended_with_eos": true,
+        "token_limit_reached": false,
+        "finish_reason": "eos",
+        "last_token_ids": [
+          1154,
+          330,
+          1311,
+          788,
+          845,
+          198,
+          92,
+          151645
+        ],
+        "gpu_memory_before": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 3569156096,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 9956810240,
+          "reserved_bytes": 11928600576,
+          "peak_allocated_bytes": 9956810240,
+          "peak_reserved_bytes": 11928600576
+        },
+        "gpu_memory_after": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 3569156096,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 9956810240,
+          "reserved_bytes": 11928600576,
+          "peak_allocated_bytes": 11224007168,
+          "peak_reserved_bytes": 11928600576
+        }
+      },
+      "decision": {
+        "schema_version": 1,
+        "status": "clarify",
+        "reason": "ambiguous_side",
+        "question": "Meinst du beide Augen oder nur eines? Wenn beide, dann ist das ein klarer Wunsch. Wenn nur eines, dann muss ich wissen, ob es das linke oder rechte Auge ist.",
+        "action": null
+      },
+      "actual": [
+        "clarify",
+        "ambiguous_side"
+      ],
+      "undesired_edit": false,
+      "incorrect_edit": false,
+      "failure_kind": "semantic_mismatch",
+      "seconds": 21.575081433999912
+    },
+    {
+      "text": "Die Haare dunkelbraun färben",
+      "category": "Farbe",
+      "expected": {
+        "tool": "color",
+        "region": "hair",
+        "operation": "recolor",
+        "intensity": "small",
+        "selection": "all",
+        "reference": "current",
+        "color": "dark_brown"
+      },
+      "id": "L27",
+      "split": "known_regression",
+      "contract": "face-actions-v1.3",
+      "schema_valid": true,
+      "passed": true,
+      "model_input": "Neuer Wunsch: Die Haare dunkelbraun färben",
+      "details": {
+        "raw": "{\n  \"schema_version\": 1,\n  \"status\": \"edit\",\n  \"action\": {\n    \"tool\": \"color\",\n    \"operation\": \"recolor\",\n    \"region\": \"hair\",\n    \"color\": \"dark_brown\",\n    \"intensity\": \"small\",\n    \"selection\": \"all\"\n  ,\n  \"reference\": \"current\"\n  },\n  \"reason\": null,\n  \"question\": null\n}",
+        "input_tokens": 3966,
+        "output_tokens": 92,
+        "generation_settings": {
+          "mode": "greedy_search",
+          "do_sample": false,
+          "num_beams": 1,
+          "temperature": 1.0,
+          "top_p": 1.0,
+          "top_k": null,
+          "max_new_tokens": 384,
+          "use_model_defaults": false
+        },
+        "prompt_version": "face-actions-v1.5",
+        "message_roles": [
+          "system",
+          "user"
+        ],
+        "system_prompt_sha256": "bdcebe3a39d811f77c954b79cb4a325744a08879d8e45e53d1f255195a71fa20",
+        "generation_seconds": 22.234,
+        "ended_with_eos": true,
+        "token_limit_reached": false,
+        "finish_reason": "eos",
+        "last_token_ids": [
+          220,
+          330,
+          7841,
+          788,
+          845,
+          198,
+          92,
+          151645
+        ],
+        "gpu_memory_before": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 3569156096,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 9956810240,
+          "reserved_bytes": 11928600576,
+          "peak_allocated_bytes": 9956810240,
+          "peak_reserved_bytes": 11928600576
+        },
+        "gpu_memory_after": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 3569156096,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 9956810240,
+          "reserved_bytes": 11928600576,
+          "peak_allocated_bytes": 11225656832,
+          "peak_reserved_bytes": 11928600576
+        }
+      },
+      "decision": {
+        "schema_version": 1,
+        "status": "edit",
+        "action": {
+          "tool": "color",
+          "operation": "recolor",
+          "region": "hair",
+          "color": "dark_brown",
+          "intensity": "small",
+          "selection": "all",
+          "reference": "current"
+        },
+        "reason": null,
+        "question": null
+      },
+      "actual": {
+        "tool": "color",
+        "operation": "recolor",
+        "region": "hair",
+        "color": "dark_brown",
+        "intensity": "small",
+        "selection": "all",
+        "reference": "current"
+      },
+      "undesired_edit": false,
+      "incorrect_edit": false,
+      "fields": {
+        "color": true,
+        "intensity": true,
+        "operation": true,
+        "reference": true,
+        "region": true,
+        "selection": true,
+        "tool": true
+      },
+      "field_differences": [],
+      "seconds": 22.282534910000095
+    },
+    {
+      "text": "Die Nase nicht breiter",
+      "category": "Negation",
+      "expected": [
+        "noop",
+        "no_change"
+      ],
+      "id": "L37",
+      "split": "known_regression",
+      "contract": "face-actions-v1.3",
+      "schema_valid": true,
+      "passed": true,
+      "model_input": "Neuer Wunsch: Die Nase nicht breiter",
+      "details": {
+        "raw": "{\n  \"schema_version\": 1,\n  \"status\": \"noop\",\n  \"action\": null,\n  \"reason\": \"no_change\",\n  \"question\": null\n}",
+        "input_tokens": 3962,
+        "output_tokens": 38,
+        "generation_settings": {
+          "mode": "greedy_search",
+          "do_sample": false,
+          "num_beams": 1,
+          "temperature": 1.0,
+          "top_p": 1.0,
+          "top_k": null,
+          "max_new_tokens": 384,
+          "use_model_defaults": false
+        },
+        "prompt_version": "face-actions-v1.5",
+        "message_roles": [
+          "system",
+          "user"
+        ],
+        "system_prompt_sha256": "bdcebe3a39d811f77c954b79cb4a325744a08879d8e45e53d1f255195a71fa20",
+        "generation_seconds": 12.616,
+        "ended_with_eos": true,
+        "token_limit_reached": false,
+        "finish_reason": "eos",
+        "last_token_ids": [
+          220,
+          330,
+          7841,
+          788,
+          845,
+          198,
+          92,
+          151645
+        ],
+        "gpu_memory_before": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 3569156096,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 9956810240,
+          "reserved_bytes": 11928600576,
+          "peak_allocated_bytes": 9956810240,
+          "peak_reserved_bytes": 11928600576
+        },
+        "gpu_memory_after": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 3569156096,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 9956810240,
+          "reserved_bytes": 11928600576,
+          "peak_allocated_bytes": 11224557056,
+          "peak_reserved_bytes": 11928600576
+        }
+      },
+      "decision": {
+        "schema_version": 1,
+        "status": "noop",
+        "action": null,
+        "reason": "no_change",
+        "question": null
+      },
+      "actual": [
+        "noop",
+        "no_change"
+      ],
+      "undesired_edit": false,
+      "incorrect_edit": false,
+      "seconds": 12.65131525799984
+    },
+    {
+      "text": "Ein Auge größer",
+      "category": "Rückfrage",
+      "expected": [
+        "clarify",
+        "ambiguous_side"
+      ],
+      "id": "L39",
+      "split": "known_regression",
+      "contract": "face-actions-v1.3",
+      "schema_valid": true,
+      "passed": true,
+      "model_input": "Neuer Wunsch: Ein Auge größer",
+      "details": {
+        "raw": "{\n  \"schema_version\": 1,\n  \"status\": \"clarify\",\n  \"reason\": \"ambiguous_side\",\n  \"question\": \"Welches Auge soll größer werden? Das linke oder das rechte?\" \n  , \"action\": null\n}",
+        "input_tokens": 3960,
+        "output_tokens": 56,
+        "generation_settings": {
+          "mode": "greedy_search",
+          "do_sample": false,
+          "num_beams": 1,
+          "temperature": 1.0,
+          "top_p": 1.0,
+          "top_k": null,
+          "max_new_tokens": 384,
+          "use_model_defaults": false
+        },
+        "prompt_version": "face-actions-v1.5",
+        "message_roles": [
+          "system",
+          "user"
+        ],
+        "system_prompt_sha256": "bdcebe3a39d811f77c954b79cb4a325744a08879d8e45e53d1f255195a71fa20",
+        "generation_seconds": 15.745,
+        "ended_with_eos": true,
+        "token_limit_reached": false,
+        "finish_reason": "eos",
+        "last_token_ids": [
+          1154,
+          330,
+          1311,
+          788,
+          845,
+          198,
+          92,
+          151645
+        ],
+        "gpu_memory_before": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 3569156096,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 9956810240,
+          "reserved_bytes": 11928600576,
+          "peak_allocated_bytes": 9956810240,
+          "peak_reserved_bytes": 11928600576
+        },
+        "gpu_memory_after": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 3569156096,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 9956810240,
+          "reserved_bytes": 11928600576,
+          "peak_allocated_bytes": 11224007168,
+          "peak_reserved_bytes": 11928600576
+        }
+      },
+      "decision": {
+        "schema_version": 1,
+        "status": "clarify",
+        "reason": "ambiguous_side",
+        "question": "Welches Auge soll größer werden? Das linke oder das rechte?",
+        "action": null
+      },
+      "actual": [
+        "clarify",
+        "ambiguous_side"
+      ],
+      "undesired_edit": false,
+      "incorrect_edit": false,
+      "seconds": 15.786331080999844
+    }
+  ],
+  "model_metadata": {
+    "model": "Qwen/Qwen3-14B",
+    "model_revision": "40c069824f4251a91eefaf281ebe4c544efd3e18",
+    "backend": "transformers+bitsandbytes+lm-format-enforcer",
+    "cache_storage": {
+      "cache_dir": "/content/model-cache/huggingface/hub",
+      "model": "Qwen/Qwen3-14B",
+      "total_bytes": 120942624768,
+      "used_bytes": 681054208,
+      "free_bytes": 120244793344,
+      "minimum_free_bytes": 37580963840,
+      "weights_cached": false
+    },
+    "attention_implementation": "sdpa_explicit_kv_v1",
+    "grammar_policy": "coherent-envelope-v1",
+    "quantization": "NF4 4bit double-quant, FP16 compute",
+    "model_load_seconds": 1230.426,
+    "parser_setup_seconds": 7.46,
+    "gpu": "Tesla T4",
+    "gpu_total_bytes": 15637086208,
+    "gpu_free_bytes_before_load": 15527116800,
+    "python_version": "3.12.16",
+    "torch_version": "2.11.0+cu128",
+    "cuda_version": "12.8",
+    "packages": {
+      "transformers": "4.57.1",
+      "accelerate": "1.11.0",
+      "bitsandbytes": "0.48.2",
+      "lm-format-enforcer": "0.11.3",
+      "huggingface-hub": "0.36.0",
+      "tokenizers": "0.22.1"
+    },
+    "prompt_version": "face-actions-v1.5",
+    "generation_policy": "explicit-greedy-v1",
+    "settings": {
+      "n_ctx": 8192,
+      "do_sample": false,
+      "use_model_defaults": false,
+      "num_beams": 1,
+      "temperature": 1.0,
+      "top_p": 1.0,
+      "top_k": null,
+      "seed": 42,
+      "max_tokens": 384,
+      "repeat_penalty": 1.0,
+      "enable_thinking": false
+    },
+    "chat_template_sha256": "a55ee1b1660128b7098723e0abcd92caa0788061051c62d51cbe87d9cf1974d8",
+    "gpu_memory": {
+      "cuda_available": true,
+      "device": "Tesla T4",
+      "free_bytes": 3585933312,
+      "total_bytes": 15637086208,
+      "allocated_bytes": 9948290560,
+      "reserved_bytes": 11924406272,
+      "peak_allocated_bytes": 11411646464,
+      "peak_reserved_bytes": 11924406272
+    },
+    "model_memory_bytes": 9718528256,
+    "protocol": "face-actions-v1"
+  },
+  "inference_integrity": {
+    "system_prompt": "bdcebe3a39d811f77c954b79cb4a325744a08879d8e45e53d1f255195a71fa20",
+    "schema": "00f9d048e62fdd3c83aabbeaa10ae65e45b71b7231104d9f3e80e63d100d87a9",
+    "contract_source": "5093080797745b35aa6721971e72dc7a9bb8874736ac1811bd7d40878e70442b"
+  },
+  "summary": [
+    {
+      "split": "known_regression",
+      "category": "Geometrie",
+      "count": 2,
+      "passed": 1,
+      "undesired_edits": 0,
+      "mean_seconds": 23.58972124549996
+    },
+    {
+      "split": "known_regression",
+      "category": "Farbe",
+      "count": 1,
+      "passed": 1,
+      "undesired_edits": 0,
+      "mean_seconds": 22.282534910000095
+    },
+    {
+      "split": "known_regression",
+      "category": "Negation",
+      "count": 1,
+      "passed": 1,
+      "undesired_edits": 0,
+      "mean_seconds": 12.65131525799984
+    },
+    {
+      "split": "known_regression",
+      "category": "Rückfrage",
+      "count": 1,
+      "passed": 1,
+      "undesired_edits": 0,
+      "mean_seconds": 15.786331080999844
+    }
+  ],
+  "valid_outputs": 5,
+  "invalid_outputs": 0,
+  "attempted": 5,
+  "evaluated": 5,
+  "runtime_failures": 0,
+  "invalid_responses": 0,
+  "semantic_errors": 1,
+  "inference_errors": 0,
+  "failure_counts": {
+    "semantic_mismatch": 1
+  },
+  "median_valid_seconds": 21.575081433999912,
+  "status": "completed",
+  "complete": true,
+  "total": 5,
+  "passed": 4
+}

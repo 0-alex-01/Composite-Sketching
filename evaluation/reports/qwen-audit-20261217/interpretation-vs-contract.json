@@ -1,0 +1,51 @@
+{
+  "source_zip": "evaluation\\qwen_stuff\\qwen-20261217T094829457791Z.zip",
+  "source_sha256": "365cd23775ba5046e046037e07900fb6dfa4ed0e5c04aa98c7a6654009d12289",
+  "new_gpu_inference": false,
+  "strict_scores_changed": false,
+  "method": "Exact status and action equality for edits; exact status/reason and null action for non-edits. Envelope fields and question wording assessed separately.",
+  "rows": [
+    {
+      "Modell": "Qwen2.5-1.5B-Instruct",
+      "Fallinstanzen": 116,
+      "Antworten": 116,
+      "Passende_Zielentscheidung": 4,
+      "Zielentscheidung_Prozent": 3.45,
+      "Bearbeitungswuensche": 92,
+      "Passender_Werkzeugauftrag": 1,
+      "Nichtbearbeitungsfaelle": 24,
+      "Passende_Nichtbearbeitung": 3,
+      "Streng_korrekt": 1,
+      "Streng_Prozent": 0.86,
+      "Passende_Zielentscheidung_aber_ungueltiger_Rahmen": 3
+    },
+    {
+      "Modell": "Qwen3-4B-Instruct-2507",
+      "Fallinstanzen": 116,
+      "Antworten": 116,
+      "Passende_Zielentscheidung": 71,
+      "Zielentscheidung_Prozent": 61.21,
+      "Bearbeitungswuensche": 92,
+      "Passender_Werkzeugauftrag": 60,
+      "Nichtbearbeitungsfaelle": 24,
+      "Passende_Nichtbearbeitung": 11,
+      "Streng_korrekt": 11,
+      "Streng_Prozent": 9.48,
+      "Passende_Zielentscheidung_aber_ungueltiger_Rahmen": 60
+    },
+    {
+      "Modell": "Qwen3-14B",
+      "Fallinstanzen": 116,
+      "Antworten": 0,
+      "Passende_Zielentscheidung": null,
+      "Zielentscheidung_Prozent": null,
+      "Bearbeitungswuensche": 92,
+      "Passender_Werkzeugauftrag": null,
+      "Nichtbearbeitungsfaelle": 24,
+      "Passende_Nichtbearbeitung": null,
+      "Streng_korrekt": null,
+      "Streng_Prozent": null,
+      "Passende_Zielentscheidung_aber_ungueltiger_Rahmen": null
+    }
+  ]
+}

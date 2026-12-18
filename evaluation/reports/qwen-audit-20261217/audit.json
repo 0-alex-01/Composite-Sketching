@@ -1,0 +1,1953 @@
+{
+  "source_zip": "evaluation\\qwen_stuff\\qwen-20261217T094829457791Z.zip",
+  "source_zip_sha256": "365cd23775ba5046e046037e07900fb6dfa4ed0e5c04aa98c7a6654009d12289",
+  "new_gpu_inference": false,
+  "summary": [
+    {
+      "model": "qwen2.5-1.5b",
+      "attempted": 116,
+      "strict_correct": 1,
+      "raw_responses": 116,
+      "cuda_oom": 0,
+      "exact_action_but_invalid_envelope": 1,
+      "case_ids": [
+        "L41"
+      ]
+    },
+    {
+      "model": "qwen3-4b",
+      "attempted": 116,
+      "strict_correct": 11,
+      "raw_responses": 116,
+      "cuda_oom": 0,
+      "exact_action_but_invalid_envelope": 60,
+      "case_ids": [
+        "L01",
+        "L02",
+        "L06",
+        "L07",
+        "L09",
+        "L10",
+        "L11",
+        "L12",
+        "L13",
+        "L14",
+        "L15",
+        "L19",
+        "L23",
+        "L27",
+        "L28",
+        "L29",
+        "L30",
+        "L31",
+        "L32",
+        "L33",
+        "L34",
+        "L41",
+        "L46",
+        "L47",
+        "L48",
+        "L49",
+        "L50",
+        "L52",
+        "L54",
+        "L63",
+        "L64",
+        "L65",
+        "L68",
+        "L69",
+        "L70",
+        "L71",
+        "L72",
+        "L73",
+        "L74",
+        "D02",
+        "D04",
+        "D05",
+        "D06",
+        "D07",
+        "D09",
+        "D13",
+        "F01",
+        "F08",
+        "F09",
+        "F10",
+        "F11",
+        "F12",
+        "F13",
+        "F14",
+        "F15",
+        "F16",
+        "F18",
+        "F19",
+        "F20",
+        "F21"
+      ]
+    },
+    {
+      "model": "qwen3-14b",
+      "attempted": 116,
+      "strict_correct": 0,
+      "raw_responses": 0,
+      "cuda_oom": 116,
+      "exact_action_but_invalid_envelope": 0,
+      "case_ids": []
+    }
+  ],
+  "examples": [
+    {
+      "model": "qwen2.5-1.5b",
+      "id": "L41",
+      "text": "Seine Nase war noch etwas breiter",
+      "expected": {
+        "tool": "warp",
+        "region": "nose",
+        "operation": "width",
+        "intensity": "small",
+        "selection": "all",
+        "reference": "current",
+        "direction": "increase"
+      },
+      "raw": {
+        "status": "edit",
+        "action": {
+          "operation": "width",
+          "region": "nose",
+          "intensity": "small",
+          "selection": "all",
+          "direction": "increase",
+          "reference": "current",
+          "tool": "warp"
+        },
+        "reason": null,
+        "question": "Wie breiter soll die Nase sein? Ich möchte die Gesamtheit der Nase etwas breiter machen, ohne neue Haare oder Bart hinzuzufügen.",
+        "schema_version": 1
+      },
+      "error": "Eine Bearbeitung darf keine Rückfrage enthalten."
+    },
+    {
+      "model": "qwen3-4b",
+      "id": "L01",
+      "text": "Die Nase breiter",
+      "expected": {
+        "tool": "warp",
+        "region": "nose",
+        "operation": "width",
+        "intensity": "small",
+        "selection": "all",
+        "reference": "current",
+        "direction": "increase"
+      },
+      "raw": {
+        "status": "edit",
+        "action": {
+          "tool": "warp",
+          "region": "nose",
+          "operation": "width",
+          "direction": "increase",
+          "intensity": "small",
+          "selection": "all",
+          "reference": "current"
+        },
+        "reason": "no_change",
+        "question": null,
+        "schema_version": 1
+      },
+      "error": "Eine Bearbeitung darf keine Rückfrage enthalten."
+    },
+    {
+      "model": "qwen3-4b",
+      "id": "L02",
+      "text": "Die gesamte Nase ein wenig schmaler",
+      "expected": {
+        "tool": "warp",
+        "region": "nose",
+        "operation": "width",
+        "intensity": "small",
+        "selection": "all",
+        "reference": "current",
+        "direction": "decrease"
+      },
+      "raw": {
+        "status": "edit",
+        "action": {
+          "tool": "warp",
+          "region": "nose",
+          "operation": "width",
+          "direction": "decrease",
+          "intensity": "small",
+          "selection": "all",
+          "reference": "current"
+        },
+        "reason": "no_change",
+        "question": null,
+        "schema_version": 1
+      },
+      "error": "Eine Bearbeitung darf keine Rückfrage enthalten."
+    },
+    {
+      "model": "qwen3-4b",
+      "id": "L06",
+      "text": "Die Nase länger",
+      "expected": {
+        "tool": "warp",
+        "region": "nose",
+        "operation": "height",
+        "intensity": "small",
+        "selection": "all",
+        "reference": "current",
+        "direction": "increase"
+      },
+      "raw": {
+        "status": "edit",
+        "action": {
+          "tool": "warp",
+          "region": "nose",
+          "operation": "height",
+          "direction": "increase",
+          "intensity": "small",
+          "selection": "all",
+          "reference": "current"
+        },
+        "reason": "no_change",
+        "question": null,
+        "schema_version": 1
+      },
+      "error": "Eine Bearbeitung darf keine Rückfrage enthalten."
+    },
+    {
+      "model": "qwen3-4b",
+      "id": "L07",
+      "text": "Die Augen größer",
+      "expected": {
+        "tool": "warp",
+        "region": "eyes",
+        "operation": "size",
+        "intensity": "small",
+        "selection": "all",
+        "reference": "current",
+        "direction": "increase"
+      },
+      "raw": {
+        "status": "edit",
+        "action": {
+          "tool": "warp",
+          "region": "eyes",
+          "operation": "size",
+          "direction": "increase",
+          "intensity": "small",
+          "selection": "all",
+          "reference": "current"
+        },
+        "reason": "no_change",
+        "question": null,
+        "schema_version": 1
+      },
+      "error": "Eine Bearbeitung darf keine Rückfrage enthalten."
+    },
+    {
+      "model": "qwen3-4b",
+      "id": "L09",
+      "text": "Die Augen weiter auseinander",
+      "expected": {
+        "tool": "warp",
+        "region": "eyes",
+        "operation": "spacing",
+        "intensity": "small",
+        "selection": "all",
+        "reference": "current",
+        "direction": "increase"
+      },
+      "raw": {
+        "status": "edit",
+        "action": {
+          "tool": "warp",
+          "region": "eyes",
+          "operation": "spacing",
+          "direction": "increase",
+          "intensity": "small",
+          "selection": "all",
+          "reference": "current"
+        },
+        "reason": "no_change",
+        "question": null,
+        "schema_version": 1
+      },
+      "error": "Eine Bearbeitung darf keine Rückfrage enthalten."
+    },
+    {
+      "model": "qwen3-4b",
+      "id": "L10",
+      "text": "Die Augen näher zusammen",
+      "expected": {
+        "tool": "warp",
+        "region": "eyes",
+        "operation": "spacing",
+        "intensity": "small",
+        "selection": "all",
+        "reference": "current",
+        "direction": "decrease"
+      },
+      "raw": {
+        "status": "edit",
+        "action": {
+          "tool": "warp",
+          "region": "eyes",
+          "operation": "spacing",
+          "direction": "decrease",
+          "intensity": "small",
+          "selection": "all",
+          "reference": "current"
+        },
+        "reason": "no_change",
+        "question": null,
+        "schema_version": 1
+      },
+      "error": "Eine Bearbeitung darf keine Rückfrage enthalten."
+    },
+    {
+      "model": "qwen3-4b",
+      "id": "L11",
+      "text": "Die Oberlippe voller",
+      "expected": {
+        "tool": "warp",
+        "region": "upper_lip",
+        "operation": "upper_thickness",
+        "intensity": "small",
+        "selection": "all",
+        "reference": "current",
+        "direction": "increase"
+      },
+      "raw": {
+        "status": "edit",
+        "action": {
+          "region": "upper_lip",
+          "operation": "upper_thickness",
+          "intensity": "small",
+          "selection": "all",
+          "direction": "increase",
+          "tool": "warp",
+          "reference": "current"
+        },
+        "reason": "no_change",
+        "question": null,
+        "schema_version": 1
+      },
+      "error": "Eine Bearbeitung darf keine Rückfrage enthalten."
+    },
+    {
+      "model": "qwen3-4b",
+      "id": "L12",
+      "text": "Die Unterlippe dünner",
+      "expected": {
+        "tool": "warp",
+        "region": "lower_lip",
+        "operation": "lower_thickness",
+        "intensity": "small",
+        "selection": "all",
+        "reference": "current",
+        "direction": "decrease"
+      },
+      "raw": {
+        "status": "edit",
+        "action": {
+          "region": "lower_lip",
+          "operation": "lower_thickness",
+          "intensity": "small",
+          "selection": "all",
+          "direction": "decrease",
+          "tool": "warp",
+          "reference": "current"
+        },
+        "reason": "no_change",
+        "question": null,
+        "schema_version": 1
+      },
+      "error": "Eine Bearbeitung darf keine Rückfrage enthalten."
+    },
+    {
+      "model": "qwen3-4b",
+      "id": "L13",
+      "text": "Die Lippen voller",
+      "expected": {
+        "tool": "warp",
+        "region": "lips",
+        "operation": "thickness",
+        "intensity": "small",
+        "selection": "all",
+        "reference": "current",
+        "direction": "increase"
+      },
+      "raw": {
+        "status": "edit",
+        "action": {
+          "region": "lips",
+          "operation": "thickness",
+          "intensity": "small",
+          "selection": "all",
+          "direction": "increase",
+          "tool": "warp",
+          "reference": "current"
+        },
+        "reason": "no_change",
+        "question": null,
+        "schema_version": 1
+      },
+      "error": "Eine Bearbeitung darf keine Rückfrage enthalten."
+    },
+    {
+      "model": "qwen3-4b",
+      "id": "L14",
+      "text": "Die Lippen dünner",
+      "expected": {
+        "tool": "warp",
+        "region": "lips",
+        "operation": "thickness",
+        "intensity": "small",
+        "selection": "all",
+        "reference": "current",
+        "direction": "decrease"
+      },
+      "raw": {
+        "status": "edit",
+        "action": {
+          "region": "lips",
+          "operation": "thickness",
+          "intensity": "small",
+          "selection": "all",
+          "direction": "decrease",
+          "tool": "warp",
+          "reference": "current"
+        },
+        "reason": "no_change",
+        "question": null,
+        "schema_version": 1
+      },
+      "error": "Eine Bearbeitung darf keine Rückfrage enthalten."
+    },
+    {
+      "model": "qwen3-4b",
+      "id": "L15",
+      "text": "Den Mund breiter",
+      "expected": {
+        "tool": "warp",
+        "region": "mouth",
+        "operation": "width",
+        "intensity": "small",
+        "selection": "all",
+        "reference": "current",
+        "direction": "increase"
+      },
+      "raw": {
+        "status": "edit",
+        "action": {
+          "region": "mouth",
+          "operation": "width",
+          "intensity": "small",
+          "selection": "all",
+          "direction": "increase",
+          "tool": "warp",
+          "reference": "current"
+        },
+        "reason": "no_change",
+        "question": null,
+        "schema_version": 1
+      },
+      "error": "Eine Bearbeitung darf keine Rückfrage enthalten."
+    },
+    {
+      "model": "qwen3-4b",
+      "id": "L19",
+      "text": "Der Kiefer breiter",
+      "expected": {
+        "tool": "warp",
+        "region": "face",
+        "operation": "jaw_width",
+        "intensity": "small",
+        "selection": "all",
+        "reference": "current",
+        "direction": "increase"
+      },
+      "raw": {
+        "status": "edit",
+        "action": {
+          "tool": "warp",
+          "region": "face",
+          "operation": "jaw_width",
+          "direction": "increase",
+          "intensity": "small",
+          "selection": "all",
+          "reference": "current"
+        },
+        "reason": "no_change",
+        "question": null,
+        "schema_version": 1
+      },
+      "error": "Eine Bearbeitung darf keine Rückfrage enthalten."
+    },
+    {
+      "model": "qwen3-4b",
+      "id": "L23",
+      "text": "Die Nase mittel breiter",
+      "expected": {
+        "tool": "warp",
+        "region": "nose",
+        "operation": "width",
+        "intensity": "medium",
+        "selection": "all",
+        "reference": "current",
+        "direction": "increase"
+      },
+      "raw": {
+        "status": "edit",
+        "action": {
+          "tool": "warp",
+          "region": "nose",
+          "operation": "width",
+          "direction": "increase",
+          "intensity": "medium",
+          "selection": "all",
+          "reference": "current"
+        },
+        "reason": "no_change",
+        "question": null,
+        "schema_version": 1
+      },
+      "error": "Eine Bearbeitung darf keine Rückfrage enthalten."
+    },
+    {
+      "model": "qwen3-4b",
+      "id": "L27",
+      "text": "Die Haare dunkelbraun färben",
+      "expected": {
+        "tool": "color",
+        "region": "hair",
+        "operation": "recolor",
+        "intensity": "small",
+        "selection": "all",
+        "reference": "current",
+        "color": "dark_brown"
+      },
+      "raw": {
+        "schema_version": 1,
+        "status": "edit",
+        "action": {
+          "region": "hair",
+          "operation": "recolor",
+          "color": "dark_brown",
+          "intensity": "small",
+          "selection": "all",
+          "reference": "current",
+          "tool": "color"
+        },
+        "reason": "no_change",
+        "question": null
+      },
+      "error": "Eine Bearbeitung darf keine Rückfrage enthalten."
+    },
+    {
+      "model": "qwen3-4b",
+      "id": "L28",
+      "text": "Die Haare blond färben",
+      "expected": {
+        "tool": "color",
+        "region": "hair",
+        "operation": "recolor",
+        "intensity": "small",
+        "selection": "all",
+        "reference": "current",
+        "color": "blond"
+      },
+      "raw": {
+        "status": "edit",
+        "action": {
+          "region": "hair",
+          "operation": "recolor",
+          "color": "blond",
+          "intensity": "small",
+          "selection": "all",
+          "tool": "color",
+          "reference": "current"
+        },
+        "reason": "no_change",
+        "question": null,
+        "schema_version": 1
+      },
+      "error": "Eine Bearbeitung darf keine Rückfrage enthalten."
+    },
+    {
+      "model": "qwen3-4b",
+      "id": "L29",
+      "text": "Die Haare etwas heller",
+      "expected": {
+        "tool": "color",
+        "region": "hair",
+        "operation": "brightness",
+        "intensity": "small",
+        "selection": "all",
+        "reference": "current",
+        "direction": "increase"
+      },
+      "raw": {
+        "status": "edit",
+        "action": {
+          "region": "hair",
+          "operation": "brightness",
+          "direction": "increase",
+          "intensity": "small",
+          "selection": "all",
+          "tool": "color",
+          "reference": "current"
+        },
+        "reason": "no_change",
+        "question": null,
+        "schema_version": 1
+      },
+      "error": "Eine Bearbeitung darf keine Rückfrage enthalten."
+    },
+    {
+      "model": "qwen3-4b",
+      "id": "L30",
+      "text": "Den Bart dunkler",
+      "expected": {
+        "tool": "color",
+        "region": "beard",
+        "operation": "brightness",
+        "intensity": "small",
+        "selection": "all",
+        "reference": "current",
+        "direction": "decrease"
+      },
+      "raw": {
+        "status": "edit",
+        "action": {
+          "intensity": "small",
+          "operation": "brightness",
+          "region": "beard",
+          "direction": "decrease",
+          "selection": "all",
+          "tool": "color",
+          "reference": "current"
+        },
+        "reason": "no_change",
+        "question": null,
+        "schema_version": 1
+      },
+      "error": "Eine Bearbeitung darf keine Rückfrage enthalten."
+    },
+    {
+      "model": "qwen3-4b",
+      "id": "L31",
+      "text": "Die Augen blau färben",
+      "expected": {
+        "tool": "color",
+        "region": "iris",
+        "operation": "recolor",
+        "intensity": "small",
+        "selection": "all",
+        "reference": "current",
+        "color": "blue"
+      },
+      "raw": {
+        "status": "edit",
+        "action": {
+          "region": "iris",
+          "operation": "recolor",
+          "color": "blue",
+          "intensity": "small",
+          "selection": "all",
+          "tool": "color",
+          "reference": "current"
+        },
+        "reason": "no_change",
+        "question": null,
+        "schema_version": 1
+      },
+      "error": "Eine Bearbeitung darf keine Rückfrage enthalten."
+    },
+    {
+      "model": "qwen3-4b",
+      "id": "L32",
+      "text": "Die Haare grau machen",
+      "expected": {
+        "tool": "color",
+        "region": "hair",
+        "operation": "recolor",
+        "intensity": "small",
+        "selection": "all",
+        "reference": "current",
+        "color": "gray"
+      },
+      "raw": {
+        "status": "edit",
+        "action": {
+          "region": "hair",
+          "operation": "recolor",
+          "color": "gray",
+          "intensity": "small",
+          "selection": "all",
+          "tool": "color",
+          "reference": "current"
+        },
+        "reason": "no_change",
+        "question": null,
+        "schema_version": 1
+      },
+      "error": "Eine Bearbeitung darf keine Rückfrage enthalten."
+    },
+    {
+      "model": "qwen3-4b",
+      "id": "L33",
+      "text": "Einen Schnurrbart hinzufügen",
+      "expected": {
+        "tool": "inpaint",
+        "region": "beard",
+        "operation": "add",
+        "intensity": "small",
+        "selection": "all",
+        "reference": "current",
+        "style": "moustache",
+        "color": "current"
+      },
+      "raw": {
+        "status": "edit",
+        "action": {
+          "intensity": "small",
+          "operation": "add",
+          "region": "beard",
+          "style": "moustache",
+          "color": "current",
+          "selection": "all",
+          "tool": "inpaint",
+          "reference": "current"
+        },
+        "reason": "no_change",
+        "question": null,
+        "schema_version": 1
+      },
+      "error": "Eine Bearbeitung darf keine Rückfrage enthalten."
+    },
+    {
+      "model": "qwen3-4b",
+      "id": "L34",
+      "text": "Er hatte einen leichten Dreitagebart",
+      "expected": {
+        "tool": "inpaint",
+        "region": "beard",
+        "operation": "add",
+        "intensity": "small",
+        "selection": "all",
+        "reference": "current",
+        "style": "stubble",
+        "color": "current"
+      },
+      "raw": {
+        "status": "edit",
+        "action": {
+          "intensity": "small",
+          "operation": "add",
+          "region": "beard",
+          "style": "stubble",
+          "selection": "all",
+          "color": "current",
+          "reference": "current",
+          "tool": "inpaint"
+        },
+        "reason": "no_change",
+        "question": null,
+        "schema_version": 1
+      },
+      "error": "Eine Bearbeitung darf keine Rückfrage enthalten."
+    },
+    {
+      "model": "qwen3-4b",
+      "id": "L41",
+      "text": "Seine Nase war noch etwas breiter",
+      "expected": {
+        "tool": "warp",
+        "region": "nose",
+        "operation": "width",
+        "intensity": "small",
+        "selection": "all",
+        "reference": "current",
+        "direction": "increase"
+      },
+      "raw": {
+        "status": "edit",
+        "action": {
+          "tool": "warp",
+          "region": "nose",
+          "operation": "width",
+          "direction": "increase",
+          "intensity": "small",
+          "selection": "all",
+          "reference": "current"
+        },
+        "reason": "no_change",
+        "question": null,
+        "schema_version": 1
+      },
+      "error": "Eine Bearbeitung darf keine Rückfrage enthalten."
+    },
+    {
+      "model": "qwen3-4b",
+      "id": "L46",
+      "text": "Den Abstand zwischen den Augen vergrößern",
+      "expected": {
+        "tool": "warp",
+        "region": "eyes",
+        "operation": "spacing",
+        "intensity": "small",
+        "selection": "all",
+        "reference": "current",
+        "direction": "increase"
+      },
+      "raw": {
+        "status": "edit",
+        "action": {
+          "tool": "warp",
+          "region": "eyes",
+          "operation": "spacing",
+          "direction": "increase",
+          "intensity": "small",
+          "selection": "all",
+          "reference": "current"
+        },
+        "reason": "no_change",
+        "question": null,
+        "schema_version": 1
+      },
+      "error": "Eine Bearbeitung darf keine Rückfrage enthalten."
+    },
+    {
+      "model": "qwen3-4b",
+      "id": "L47",
+      "text": "Die Augenbrauen waren dicker",
+      "expected": {
+        "tool": "warp",
+        "region": "eyebrows",
+        "operation": "height",
+        "intensity": "small",
+        "selection": "all",
+        "reference": "current",
+        "direction": "increase"
+      },
+      "raw": {
+        "status": "edit",
+        "action": {
+          "region": "eyebrows",
+          "operation": "height",
+          "intensity": "small",
+          "selection": "all",
+          "direction": "increase",
+          "tool": "warp",
+          "reference": "current"
+        },
+        "reason": "no_change",
+        "question": null,
+        "schema_version": 1
+      },
+      "error": "Eine Bearbeitung darf keine Rückfrage enthalten."
+    },
+    {
+      "model": "qwen3-4b",
+      "id": "L48",
+      "text": "Die Oberlippe war ein bisschen voller",
+      "expected": {
+        "tool": "warp",
+        "region": "upper_lip",
+        "operation": "upper_thickness",
+        "intensity": "small",
+        "selection": "all",
+        "reference": "current",
+        "direction": "increase"
+      },
+      "raw": {
+        "status": "edit",
+        "action": {
+          "region": "upper_lip",
+          "operation": "upper_thickness",
+          "intensity": "small",
+          "selection": "all",
+          "direction": "increase",
+          "tool": "warp",
+          "reference": "current"
+        },
+        "reason": "no_change",
+        "question": null,
+        "schema_version": 1
+      },
+      "error": "Eine Bearbeitung darf keine Rückfrage enthalten."
+    },
+    {
+      "model": "qwen3-4b",
+      "id": "L49",
+      "text": "Die Haare waren eigentlich dunkler",
+      "expected": {
+        "tool": "color",
+        "region": "hair",
+        "operation": "brightness",
+        "intensity": "small",
+        "selection": "all",
+        "reference": "current",
+        "direction": "decrease"
+      },
+      "raw": {
+        "status": "edit",
+        "action": {
+          "region": "hair",
+          "operation": "brightness",
+          "direction": "decrease",
+          "intensity": "small",
+          "selection": "all",
+          "tool": "color",
+          "reference": "current"
+        },
+        "reason": "no_change",
+        "question": null,
+        "schema_version": 1
+      },
+      "error": "Eine Bearbeitung darf keine Rückfrage enthalten."
+    },
+    {
+      "model": "qwen3-4b",
+      "id": "L50",
+      "text": "Einen dezenten Ziegenbart ergänzen",
+      "expected": {
+        "tool": "inpaint",
+        "region": "beard",
+        "operation": "add",
+        "intensity": "small",
+        "selection": "all",
+        "reference": "current",
+        "style": "goatee",
+        "color": "current"
+      },
+      "raw": {
+        "status": "edit",
+        "action": {
+          "intensity": "small",
+          "operation": "add",
+          "region": "beard",
+          "style": "goatee",
+          "selection": "all",
+          "color": "current",
+          "tool": "inpaint",
+          "reference": "current"
+        },
+        "reason": "no_change",
+        "question": null,
+        "schema_version": 1
+      },
+      "error": "Eine Bearbeitung darf keine Rückfrage enthalten."
+    },
+    {
+      "model": "qwen3-4b",
+      "id": "L52",
+      "text": "Die Augen grün färben",
+      "expected": {
+        "tool": "color",
+        "region": "iris",
+        "operation": "recolor",
+        "intensity": "small",
+        "selection": "all",
+        "reference": "current",
+        "color": "green"
+      },
+      "raw": {
+        "status": "edit",
+        "action": {
+          "region": "iris",
+          "operation": "recolor",
+          "color": "green",
+          "intensity": "small",
+          "selection": "all",
+          "tool": "color",
+          "reference": "current"
+        },
+        "reason": "no_change",
+        "question": null,
+        "schema_version": 1
+      },
+      "error": "Eine Bearbeitung darf keine Rückfrage enthalten."
+    },
+    {
+      "model": "qwen3-4b",
+      "id": "L54",
+      "text": "Die Haare kürzer",
+      "expected": {
+        "tool": "inpaint",
+        "region": "hair",
+        "operation": "restyle",
+        "style": "short",
+        "color": "current",
+        "intensity": "small",
+        "selection": "all",
+        "reference": "current"
+      },
+      "raw": {
+        "status": "edit",
+        "action": {
+          "region": "hair",
+          "operation": "restyle",
+          "style": "short",
+          "intensity": "small",
+          "selection": "all",
+          "color": "current",
+          "tool": "inpaint",
+          "reference": "current"
+        },
+        "reason": "no_change",
+        "question": null,
+        "schema_version": 1
+      },
+      "error": "Eine Bearbeitung darf keine Rückfrage enthalten."
+    },
+    {
+      "model": "qwen3-4b",
+      "id": "L63",
+      "text": "Der Kiefer kantiger",
+      "expected": {
+        "tool": "warp",
+        "region": "face",
+        "operation": "jaw_angularity",
+        "direction": "increase",
+        "intensity": "small",
+        "selection": "all",
+        "reference": "current"
+      },
+      "raw": {
+        "status": "edit",
+        "action": {
+          "tool": "warp",
+          "region": "face",
+          "operation": "jaw_angularity",
+          "intensity": "small",
+          "selection": "all",
+          "direction": "increase",
+          "reference": "current"
+        },
+        "reason": "no_change",
+        "question": null,
+        "schema_version": 1
+      },
+      "error": "Eine Bearbeitung darf keine Rückfrage enthalten."
+    },
+    {
+      "model": "qwen3-4b",
+      "id": "L64",
+      "text": "Die Kieferkontur weicher",
+      "expected": {
+        "tool": "warp",
+        "region": "face",
+        "operation": "jaw_angularity",
+        "direction": "decrease",
+        "intensity": "small",
+        "selection": "all",
+        "reference": "current"
+      },
+      "raw": {
+        "status": "edit",
+        "action": {
+          "tool": "warp",
+          "region": "face",
+          "operation": "jaw_angularity",
+          "direction": "decrease",
+          "intensity": "small",
+          "selection": "all",
+          "reference": "current"
+        },
+        "reason": "no_change",
+        "question": null,
+        "schema_version": 1
+      },
+      "error": "Eine Bearbeitung darf keine Rückfrage enthalten."
+    },
+    {
+      "model": "qwen3-4b",
+      "id": "L65",
+      "text": "Das Kinn runder",
+      "expected": {
+        "tool": "warp",
+        "region": "face",
+        "operation": "chin_roundness",
+        "direction": "increase",
+        "intensity": "small",
+        "selection": "all",
+        "reference": "current"
+      },
+      "raw": {
+        "status": "edit",
+        "action": {
+          "region": "face",
+          "operation": "chin_roundness",
+          "intensity": "small",
+          "selection": "all",
+          "direction": "increase",
+          "tool": "warp",
+          "reference": "current"
+        },
+        "reason": "no_change",
+        "question": null,
+        "schema_version": 1
+      },
+      "error": "Eine Bearbeitung darf keine Rückfrage enthalten."
+    },
+    {
+      "model": "qwen3-4b",
+      "id": "L68",
+      "text": "Die Wangenkonturen weicher",
+      "expected": {
+        "tool": "warp",
+        "region": "face",
+        "operation": "cheekbone_definition",
+        "direction": "decrease",
+        "intensity": "small",
+        "selection": "all",
+        "reference": "current"
+      },
+      "raw": {
+        "status": "edit",
+        "action": {
+          "tool": "warp",
+          "region": "face",
+          "selection": "all",
+          "operation": "cheekbone_definition",
+          "direction": "decrease",
+          "intensity": "small",
+          "reference": "current"
+        },
+        "reason": "no_change",
+        "question": null,
+        "schema_version": 1
+      },
+      "error": "Eine Bearbeitung darf keine Rückfrage enthalten."
+    },
+    {
+      "model": "qwen3-4b",
+      "id": "L69",
+      "text": "Die Stirn höher",
+      "expected": {
+        "tool": "warp",
+        "region": "face",
+        "operation": "forehead_height",
+        "direction": "increase",
+        "intensity": "small",
+        "selection": "all",
+        "reference": "current"
+      },
+      "raw": {
+        "status": "edit",
+        "action": {
+          "region": "face",
+          "operation": "forehead_height",
+          "direction": "increase",
+          "intensity": "small",
+          "selection": "all",
+          "tool": "warp",
+          "reference": "current"
+        },
+        "reason": "no_change",
+        "question": null,
+        "schema_version": 1
+      },
+      "error": "Eine Bearbeitung darf keine Rückfrage enthalten."
+    },
+    {
+      "model": "qwen3-4b",
+      "id": "L70",
+      "text": "Die Stirn niedriger",
+      "expected": {
+        "tool": "warp",
+        "region": "face",
+        "operation": "forehead_height",
+        "direction": "decrease",
+        "intensity": "small",
+        "selection": "all",
+        "reference": "current"
+      },
+      "raw": {
+        "status": "edit",
+        "action": {
+          "region": "face",
+          "operation": "forehead_height",
+          "direction": "decrease",
+          "intensity": "small",
+          "selection": "all",
+          "tool": "warp",
+          "reference": "current"
+        },
+        "reason": "no_change",
+        "question": null,
+        "schema_version": 1
+      },
+      "error": "Eine Bearbeitung darf keine Rückfrage enthalten."
+    },
+    {
+      "model": "qwen3-4b",
+      "id": "L71",
+      "text": "Die Haare lockiger",
+      "expected": {
+        "tool": "inpaint",
+        "region": "hair",
+        "operation": "restyle",
+        "style": "curly",
+        "color": "current",
+        "intensity": "small",
+        "selection": "all",
+        "reference": "current"
+      },
+      "raw": {
+        "status": "edit",
+        "action": {
+          "region": "hair",
+          "operation": "restyle",
+          "style": "curly",
+          "intensity": "small",
+          "selection": "all",
+          "color": "current",
+          "reference": "current",
+          "tool": "inpaint"
+        },
+        "reason": "no_change",
+        "question": null,
+        "schema_version": 1
+      },
+      "error": "Eine Bearbeitung darf keine Rückfrage enthalten."
+    },
+    {
+      "model": "qwen3-4b",
+      "id": "L72",
+      "text": "Lange blonde Haare",
+      "expected": {
+        "tool": "inpaint",
+        "region": "hair",
+        "operation": "restyle",
+        "style": "long",
+        "color": "blond",
+        "intensity": "small",
+        "selection": "all",
+        "reference": "current"
+      },
+      "raw": {
+        "status": "edit",
+        "action": {
+          "region": "hair",
+          "operation": "restyle",
+          "style": "long",
+          "color": "blond",
+          "intensity": "small",
+          "selection": "all",
+          "tool": "inpaint",
+          "reference": "current"
+        },
+        "reason": "no_change",
+        "question": null,
+        "schema_version": 1
+      },
+      "error": "Eine Bearbeitung darf keine Rückfrage enthalten."
+    },
+    {
+      "model": "qwen3-4b",
+      "id": "L73",
+      "text": "Die Haare glatter",
+      "expected": {
+        "tool": "inpaint",
+        "region": "hair",
+        "operation": "restyle",
+        "style": "straight",
+        "color": "current",
+        "intensity": "small",
+        "selection": "all",
+        "reference": "current"
+      },
+      "raw": {
+        "status": "edit",
+        "action": {
+          "region": "hair",
+          "operation": "restyle",
+          "style": "straight",
+          "intensity": "small",
+          "selection": "all",
+          "color": "current",
+          "tool": "inpaint",
+          "reference": "current"
+        },
+        "reason": "no_change",
+        "question": null,
+        "schema_version": 1
+      },
+      "error": "Eine Bearbeitung darf keine Rückfrage enthalten."
+    },
+    {
+      "model": "qwen3-4b",
+      "id": "L74",
+      "text": "Die Haare welliger",
+      "expected": {
+        "tool": "inpaint",
+        "region": "hair",
+        "operation": "restyle",
+        "style": "wavy",
+        "color": "current",
+        "intensity": "small",
+        "selection": "all",
+        "reference": "current"
+      },
+      "raw": {
+        "status": "edit",
+        "action": {
+          "region": "hair",
+          "operation": "restyle",
+          "style": "wavy",
+          "intensity": "small",
+          "selection": "all",
+          "color": "current",
+          "tool": "inpaint",
+          "reference": "current"
+        },
+        "reason": "no_change",
+        "question": null,
+        "schema_version": 1
+      },
+      "error": "Eine Bearbeitung darf keine Rückfrage enthalten."
+    },
+    {
+      "model": "qwen3-4b",
+      "id": "D02",
+      "text": "Ihr Kiefer war deutlich schmaler",
+      "expected": {
+        "tool": "warp",
+        "region": "face",
+        "operation": "jaw_width",
+        "direction": "decrease",
+        "intensity": "strong",
+        "selection": "all",
+        "reference": "current"
+      },
+      "raw": {
+        "status": "edit",
+        "action": {
+          "tool": "warp",
+          "region": "face",
+          "operation": "jaw_width",
+          "direction": "decrease",
+          "intensity": "strong",
+          "selection": "all",
+          "reference": "current"
+        },
+        "reason": "no_change",
+        "question": null,
+        "schema_version": 1
+      },
+      "error": "Eine Bearbeitung darf keine Rückfrage enthalten."
+    },
+    {
+      "model": "qwen3-4b",
+      "id": "D04",
+      "text": "Die Augen waren größer",
+      "expected": {
+        "tool": "warp",
+        "region": "eyes",
+        "operation": "size",
+        "direction": "increase",
+        "intensity": "small",
+        "selection": "all",
+        "reference": "current"
+      },
+      "raw": {
+        "status": "edit",
+        "action": {
+          "tool": "warp",
+          "region": "eyes",
+          "operation": "size",
+          "direction": "increase",
+          "intensity": "small",
+          "selection": "all",
+          "reference": "current"
+        },
+        "reason": "no_change",
+        "question": null,
+        "schema_version": 1
+      },
+      "error": "Eine Bearbeitung darf keine Rückfrage enthalten."
+    },
+    {
+      "model": "qwen3-4b",
+      "id": "D05",
+      "text": "Die Augenbrauen waren dünner",
+      "expected": {
+        "tool": "warp",
+        "region": "eyebrows",
+        "operation": "height",
+        "direction": "decrease",
+        "intensity": "small",
+        "selection": "all",
+        "reference": "current"
+      },
+      "raw": {
+        "status": "edit",
+        "action": {
+          "region": "eyebrows",
+          "operation": "height",
+          "direction": "decrease",
+          "intensity": "small",
+          "selection": "all",
+          "tool": "warp",
+          "reference": "current"
+        },
+        "reason": "no_change",
+        "question": null,
+        "schema_version": 1
+      },
+      "error": "Eine Bearbeitung darf keine Rückfrage enthalten."
+    },
+    {
+      "model": "qwen3-4b",
+      "id": "D06",
+      "text": "Die Oberlippe war vertikal gesehen schmaler",
+      "expected": {
+        "tool": "warp",
+        "region": "upper_lip",
+        "operation": "upper_thickness",
+        "direction": "decrease",
+        "intensity": "small",
+        "selection": "all",
+        "reference": "current"
+      },
+      "raw": {
+        "status": "edit",
+        "action": {
+          "region": "upper_lip",
+          "operation": "upper_thickness",
+          "direction": "decrease",
+          "intensity": "small",
+          "selection": "all",
+          "tool": "warp",
+          "reference": "current"
+        },
+        "reason": "no_change",
+        "question": null,
+        "schema_version": 1
+      },
+      "error": "Eine Bearbeitung darf keine Rückfrage enthalten."
+    },
+    {
+      "model": "qwen3-4b",
+      "id": "D07",
+      "text": "Beide Lippen dünner",
+      "expected": {
+        "tool": "warp",
+        "region": "lips",
+        "operation": "thickness",
+        "direction": "decrease",
+        "intensity": "small",
+        "selection": "all",
+        "reference": "current"
+      },
+      "raw": {
+        "status": "edit",
+        "action": {
+          "region": "lips",
+          "operation": "thickness",
+          "intensity": "small",
+          "selection": "all",
+          "direction": "decrease",
+          "tool": "warp",
+          "reference": "current"
+        },
+        "reason": "no_change",
+        "question": null,
+        "schema_version": 1
+      },
+      "error": "Eine Bearbeitung darf keine Rückfrage enthalten."
+    },
+    {
+      "model": "qwen3-4b",
+      "id": "D09",
+      "text": "Beide Augenbrauen deutlich kürzer",
+      "expected": {
+        "tool": "warp",
+        "region": "eyebrows",
+        "operation": "width",
+        "direction": "decrease",
+        "intensity": "strong",
+        "selection": "all",
+        "reference": "current"
+      },
+      "raw": {
+        "status": "edit",
+        "action": {
+          "region": "eyebrows",
+          "operation": "width",
+          "direction": "decrease",
+          "intensity": "strong",
+          "selection": "all",
+          "tool": "warp",
+          "reference": "current"
+        },
+        "reason": "no_change",
+        "question": null,
+        "schema_version": 1
+      },
+      "error": "Eine Bearbeitung darf keine Rückfrage enthalten."
+    },
+    {
+      "model": "qwen3-4b",
+      "id": "D13",
+      "text": "Ursprünglicher Wunsch: Die Oberlippe war vertikal gesehen schmaler\nRückfrage: Dicke oder Breite?\nAntwort: Ich meinte die Dicke.",
+      "expected": {
+        "tool": "warp",
+        "region": "upper_lip",
+        "operation": "upper_thickness",
+        "direction": "decrease",
+        "intensity": "small",
+        "selection": "all",
+        "reference": "current"
+      },
+      "raw": {
+        "schema_version": 1,
+        "status": "edit",
+        "action": {
+          "region": "upper_lip",
+          "operation": "upper_thickness",
+          "direction": "decrease",
+          "intensity": "small",
+          "selection": "all",
+          "reference": "current",
+          "tool": "warp"
+        },
+        "reason": "no_change",
+        "question": null
+      },
+      "error": "Eine Bearbeitung darf keine Rückfrage enthalten."
+    },
+    {
+      "model": "qwen3-4b",
+      "id": "F01",
+      "text": "Das Kinn war kantiger.",
+      "expected": {
+        "tool": "warp",
+        "region": "face",
+        "operation": "chin_angularity",
+        "intensity": "small",
+        "selection": "all",
+        "reference": "current",
+        "direction": "increase"
+      },
+      "raw": {
+        "status": "edit",
+        "action": {
+          "tool": "warp",
+          "region": "face",
+          "operation": "chin_angularity",
+          "intensity": "small",
+          "selection": "all",
+          "direction": "increase",
+          "reference": "current"
+        },
+        "reason": "no_change",
+        "question": null,
+        "schema_version": 1
+      },
+      "error": "Eine Bearbeitung darf keine Rückfrage enthalten."
+    },
+    {
+      "model": "qwen3-4b",
+      "id": "F08",
+      "text": "Die Unterlippe ist deutlich dicker",
+      "expected": {
+        "tool": "warp",
+        "region": "lower_lip",
+        "operation": "lower_thickness",
+        "intensity": "strong",
+        "selection": "all",
+        "reference": "current",
+        "direction": "increase"
+      },
+      "raw": {
+        "status": "edit",
+        "action": {
+          "region": "lower_lip",
+          "operation": "lower_thickness",
+          "intensity": "strong",
+          "selection": "all",
+          "direction": "increase",
+          "tool": "warp",
+          "reference": "current"
+        },
+        "reason": "no_change",
+        "question": null,
+        "schema_version": 1
+      },
+      "error": "Eine Bearbeitung darf keine Rückfrage enthalten."
+    },
+    {
+      "model": "qwen3-4b",
+      "id": "F09",
+      "text": "Der Amorbogen ist mittel höher",
+      "expected": {
+        "tool": "warp",
+        "region": "upper_lip",
+        "operation": "cupid_lift",
+        "intensity": "medium",
+        "selection": "all",
+        "reference": "current",
+        "direction": "increase"
+      },
+      "raw": {
+        "status": "edit",
+        "action": {
+          "tool": "warp",
+          "region": "upper_lip",
+          "operation": "cupid_lift",
+          "intensity": "medium",
+          "selection": "all",
+          "direction": "increase",
+          "reference": "current"
+        },
+        "reason": "no_change",
+        "question": null,
+        "schema_version": 1
+      },
+      "error": "Eine Bearbeitung darf keine Rückfrage enthalten."
+    },
+    {
+      "model": "qwen3-4b",
+      "id": "F10",
+      "text": "Ursprünglicher Wunsch: Der Amorbogen ist mittel höher\nRückfrage: Oberlippe oder Unterlippe?\nAntwort: Der Oberlippe",
+      "expected": {
+        "tool": "warp",
+        "region": "upper_lip",
+        "operation": "cupid_lift",
+        "intensity": "medium",
+        "selection": "all",
+        "reference": "current",
+        "direction": "increase"
+      },
+      "raw": {
+        "status": "edit",
+        "action": {
+          "region": "upper_lip",
+          "operation": "cupid_lift",
+          "intensity": "medium",
+          "selection": "all",
+          "direction": "increase",
+          "tool": "warp",
+          "reference": "current"
+        },
+        "reason": "no_change",
+        "question": null,
+        "schema_version": 1
+      },
+      "error": "Eine Bearbeitung darf keine Rückfrage enthalten."
+    },
+    {
+      "model": "qwen3-4b",
+      "id": "F11",
+      "text": "Die Person hat lockige Haare. Die Farbe bleibt aber gleich.",
+      "expected": {
+        "tool": "inpaint",
+        "region": "hair",
+        "operation": "restyle",
+        "intensity": "small",
+        "selection": "all",
+        "reference": "current",
+        "style": "curly",
+        "color": "current"
+      },
+      "raw": {
+        "status": "edit",
+        "action": {
+          "region": "hair",
+          "operation": "restyle",
+          "style": "curly",
+          "color": "current",
+          "intensity": "small",
+          "selection": "all",
+          "tool": "inpaint",
+          "reference": "current"
+        },
+        "reason": "no_change",
+        "question": null,
+        "schema_version": 1
+      },
+      "error": "Eine Bearbeitung darf keine Rückfrage enthalten."
+    },
+    {
+      "model": "qwen3-4b",
+      "id": "F12",
+      "text": "Die Haare der Person sind lockig.",
+      "expected": {
+        "tool": "inpaint",
+        "region": "hair",
+        "operation": "restyle",
+        "intensity": "small",
+        "selection": "all",
+        "reference": "current",
+        "style": "curly",
+        "color": "current"
+      },
+      "raw": {
+        "status": "edit",
+        "action": {
+          "region": "hair",
+          "operation": "restyle",
+          "style": "curly",
+          "intensity": "small",
+          "selection": "all",
+          "color": "current",
+          "tool": "inpaint",
+          "reference": "current"
+        },
+        "reason": "no_change",
+        "question": null,
+        "schema_version": 1
+      },
+      "error": "Eine Bearbeitung darf keine Rückfrage enthalten."
+    },
+    {
+      "model": "qwen3-4b",
+      "id": "F13",
+      "text": "Die Haare der Person sind curly",
+      "expected": {
+        "tool": "inpaint",
+        "region": "hair",
+        "operation": "restyle",
+        "intensity": "small",
+        "selection": "all",
+        "reference": "current",
+        "style": "curly",
+        "color": "current"
+      },
+      "raw": {
+        "status": "edit",
+        "action": {
+          "region": "hair",
+          "operation": "restyle",
+          "style": "curly",
+          "intensity": "small",
+          "selection": "all",
+          "color": "current",
+          "tool": "inpaint",
+          "reference": "current"
+        },
+        "reason": "no_change",
+        "question": null,
+        "schema_version": 1
+      },
+      "error": "Eine Bearbeitung darf keine Rückfrage enthalten."
+    },
+    {
+      "model": "qwen3-4b",
+      "id": "F14",
+      "text": "Die Haare lockig und die Farbe bleibt gleich.",
+      "expected": {
+        "tool": "inpaint",
+        "region": "hair",
+        "operation": "restyle",
+        "intensity": "small",
+        "selection": "all",
+        "reference": "current",
+        "style": "curly",
+        "color": "current"
+      },
+      "raw": {
+        "status": "edit",
+        "action": {
+          "region": "hair",
+          "operation": "restyle",
+          "style": "curly",
+          "color": "current",
+          "intensity": "small",
+          "selection": "all",
+          "reference": "current",
+          "tool": "inpaint"
+        },
+        "reason": "no_change",
+        "question": null,
+        "schema_version": 1
+      },
+      "error": "Eine Bearbeitung darf keine Rückfrage enthalten."
+    },
+    {
+      "model": "qwen3-4b",
+      "id": "F15",
+      "text": "Die Haare sind deutlich dunkler",
+      "expected": {
+        "tool": "color",
+        "region": "hair",
+        "operation": "brightness",
+        "intensity": "strong",
+        "selection": "all",
+        "reference": "current",
+        "direction": "decrease"
+      },
+      "raw": {
+        "status": "edit",
+        "action": {
+          "region": "hair",
+          "operation": "brightness",
+          "direction": "decrease",
+          "intensity": "strong",
+          "selection": "all",
+          "tool": "color",
+          "reference": "current"
+        },
+        "reason": "no_change",
+        "question": null,
+        "schema_version": 1
+      },
+      "error": "Eine Bearbeitung darf keine Rückfrage enthalten."
+    },
+    {
+      "model": "qwen3-4b",
+      "id": "F16",
+      "text": "Beide Augenbrauen sind deutlich dicker.",
+      "expected": {
+        "tool": "warp",
+        "region": "eyebrows",
+        "operation": "height",
+        "intensity": "strong",
+        "selection": "all",
+        "reference": "current",
+        "direction": "increase"
+      },
+      "raw": {
+        "status": "edit",
+        "action": {
+          "region": "eyebrows",
+          "operation": "height",
+          "intensity": "strong",
+          "selection": "all",
+          "direction": "increase",
+          "tool": "warp",
+          "reference": "current"
+        },
+        "reason": "no_change",
+        "question": null,
+        "schema_version": 1
+      },
+      "error": "Eine Bearbeitung darf keine Rückfrage enthalten."
+    },
+    {
+      "model": "qwen3-4b",
+      "id": "F18",
+      "text": "Die Augen sind mittel offener",
+      "expected": {
+        "tool": "warp",
+        "region": "eyes",
+        "operation": "opening",
+        "intensity": "medium",
+        "selection": "all",
+        "reference": "current",
+        "direction": "increase"
+      },
+      "raw": {
+        "status": "edit",
+        "action": {
+          "tool": "warp",
+          "region": "eyes",
+          "operation": "opening",
+          "intensity": "medium",
+          "selection": "all",
+          "direction": "increase",
+          "reference": "current"
+        },
+        "reason": "no_change",
+        "question": null,
+        "schema_version": 1
+      },
+      "error": "Eine Bearbeitung darf keine Rückfrage enthalten."
+    },
+    {
+      "model": "qwen3-4b",
+      "id": "F19",
+      "text": "Der Kiefer ist deutlich breiter",
+      "expected": {
+        "tool": "warp",
+        "region": "face",
+        "operation": "jaw_width",
+        "intensity": "strong",
+        "selection": "all",
+        "reference": "current",
+        "direction": "increase"
+      },
+      "raw": {
+        "schema_version": 1,
+        "status": "edit",
+        "action": {
+          "region": "face",
+          "operation": "jaw_width",
+          "direction": "increase",
+          "intensity": "strong",
+          "selection": "all",
+          "tool": "warp",
+          "reference": "current"
+        },
+        "reason": "no_change",
+        "question": null
+      },
+      "error": "Eine Bearbeitung darf keine Rückfrage enthalten."
+    },
+    {
+      "model": "qwen3-4b",
+      "id": "F20",
+      "text": "Das Kinn ist kürzer",
+      "expected": {
+        "tool": "warp",
+        "region": "face",
+        "operation": "chin_length",
+        "intensity": "small",
+        "selection": "all",
+        "reference": "current",
+        "direction": "decrease"
+      },
+      "raw": {
+        "status": "edit",
+        "action": {
+          "tool": "warp",
+          "region": "face",
+          "operation": "chin_length",
+          "direction": "decrease",
+          "intensity": "small",
+          "selection": "all",
+          "reference": "current"
+        },
+        "reason": "no_change",
+        "question": null,
+        "schema_version": 1
+      },
+      "error": "Eine Bearbeitung darf keine Rückfrage enthalten."
+    },
+    {
+      "model": "qwen3-4b",
+      "id": "F21",
+      "text": "Die Stirn ist ebenfalls mittel kürzer.",
+      "expected": {
+        "tool": "warp",
+        "region": "face",
+        "operation": "forehead_height",
+        "intensity": "medium",
+        "selection": "all",
+        "reference": "current",
+        "direction": "decrease"
+      },
+      "raw": {
+        "status": "edit",
+        "action": {
+          "region": "face",
+          "operation": "forehead_height",
+          "direction": "decrease",
+          "intensity": "medium",
+          "selection": "all",
+          "tool": "warp",
+          "reference": "current"
+        },
+        "reason": "no_change",
+        "question": null,
+        "schema_version": 1
+      },
+      "error": "Eine Bearbeitung darf keine Rückfrage enthalten."
+    }
+  ]
+}

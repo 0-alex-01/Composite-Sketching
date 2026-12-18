@@ -1,0 +1,61 @@
+﻿model,grouping,label,total,exact
+qwen2.5-1.5b,suite,language,74,5
+qwen2.5-1.5b,suite,dialogue-v14,20,1
+qwen2.5-1.5b,suite,dialogue-v15,22,0
+qwen2.5-1.5b,split,known_regression,104,6
+qwen2.5-1.5b,split,development,12,0
+qwen2.5-1.5b,category,Geometrie,34,2
+qwen2.5-1.5b,category,Farbe,8,0
+qwen2.5-1.5b,category,Inpainting,6,1
+qwen2.5-1.5b,category,Negation,3,1
+qwen2.5-1.5b,category,Rückfrage,3,0
+qwen2.5-1.5b,category,Mehrteilig (Einzelauftrag-Vertrag),1,0
+qwen2.5-1.5b,category,Nicht unterstützt,2,1
+qwen2.5-1.5b,category,Mehrdeutig,1,0
+qwen2.5-1.5b,category,Ungültige Stärke,1,0
+qwen2.5-1.5b,category,Ungültiger Auftrag,1,0
+qwen2.5-1.5b,category,Kontext,2,0
+qwen2.5-1.5b,category,Neue 2D-Kontur,8,0
+qwen2.5-1.5b,category,Frisur,4,0
+qwen2.5-1.5b,category,"Nutzerdialog: Umfang, Dimension und Hilfe",20,1
+qwen2.5-1.5b,category,"Nutzerdialog: Anatomie, Aussageform und Farberhalt",22,0
+qwen3-4b,suite,language,74,45
+qwen3-4b,suite,dialogue-v14,20,10
+qwen3-4b,suite,dialogue-v15,22,16
+qwen3-4b,split,known_regression,104,61
+qwen3-4b,split,development,12,10
+qwen3-4b,category,Geometrie,34,17
+qwen3-4b,category,Farbe,8,8
+qwen3-4b,category,Inpainting,6,3
+qwen3-4b,category,Negation,3,3
+qwen3-4b,category,Rückfrage,3,1
+qwen3-4b,category,Mehrteilig (Einzelauftrag-Vertrag),1,0
+qwen3-4b,category,Nicht unterstützt,2,1
+qwen3-4b,category,Mehrdeutig,1,1
+qwen3-4b,category,Ungültige Stärke,1,1
+qwen3-4b,category,Ungültiger Auftrag,1,0
+qwen3-4b,category,Kontext,2,0
+qwen3-4b,category,Neue 2D-Kontur,8,6
+qwen3-4b,category,Frisur,4,4
+qwen3-4b,category,"Nutzerdialog: Umfang, Dimension und Hilfe",20,10
+qwen3-4b,category,"Nutzerdialog: Anatomie, Aussageform und Farberhalt",22,16
+qwen3-14b,suite,language,74,49
+qwen3-14b,suite,dialogue-v14,20,10
+qwen3-14b,suite,dialogue-v15,22,20
+qwen3-14b,split,known_regression,104,71
+qwen3-14b,split,development,12,8
+qwen3-14b,category,Geometrie,34,17
+qwen3-14b,category,Farbe,8,8
+qwen3-14b,category,Inpainting,6,6
+qwen3-14b,category,Negation,3,3
+qwen3-14b,category,Rückfrage,3,3
+qwen3-14b,category,Mehrteilig (Einzelauftrag-Vertrag),1,1
+qwen3-14b,category,Nicht unterstützt,2,1
+qwen3-14b,category,Mehrdeutig,1,1
+qwen3-14b,category,Ungültige Stärke,1,0
+qwen3-14b,category,Ungültiger Auftrag,1,0
+qwen3-14b,category,Kontext,2,1
+qwen3-14b,category,Neue 2D-Kontur,8,8
+qwen3-14b,category,Frisur,4,0
+qwen3-14b,category,"Nutzerdialog: Umfang, Dimension und Hilfe",20,10
+qwen3-14b,category,"Nutzerdialog: Anatomie, Aussageform und Farberhalt",22,20

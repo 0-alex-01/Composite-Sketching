@@ -1,0 +1,338 @@
+[
+  {
+    "text": "Das Kinn war kantiger.",
+    "expected": {
+      "tool": "warp",
+      "region": "face",
+      "operation": "chin_angularity",
+      "intensity": "small",
+      "selection": "all",
+      "reference": "current",
+      "direction": "increase"
+    },
+    "id": "F01",
+    "split": "known_regression",
+    "category": "Nutzerdialog: Anatomie, Aussageform und Farberhalt",
+    "contract": "face-actions-v1.5"
+  },
+  {
+    "text": "Ich würde gerne die Kinnbreite vergößern.",
+    "expected": {
+      "tool": "warp",
+      "region": "face",
+      "operation": "chin_width",
+      "intensity": "small",
+      "selection": "all",
+      "reference": "current",
+      "direction": "increase"
+    },
+    "id": "F02",
+    "split": "known_regression",
+    "category": "Nutzerdialog: Anatomie, Aussageform und Farberhalt",
+    "contract": "face-actions-v1.5"
+  },
+  {
+    "text": "Der Nasnerücken ist deutlich breiter",
+    "expected": {
+      "tool": "warp",
+      "region": "nose",
+      "operation": "bridge_width",
+      "intensity": "strong",
+      "selection": "all",
+      "reference": "current",
+      "direction": "increase"
+    },
+    "id": "F03",
+    "split": "known_regression",
+    "category": "Nutzerdialog: Anatomie, Aussageform und Farberhalt",
+    "contract": "face-actions-v1.5"
+  },
+  {
+    "text": "Die Nasenspitze ist deutlich flacher.",
+    "expected": [
+      "clarify",
+      "unsupported"
+    ],
+    "id": "F04",
+    "split": "known_regression",
+    "category": "Nutzerdialog: Anatomie, Aussageform und Farberhalt",
+    "contract": "face-actions-v1.5"
+  },
+  {
+    "text": "Die Nasenspitze ist deutlich kürzer",
+    "expected": [
+      "clarify",
+      "unsupported"
+    ],
+    "id": "F05",
+    "split": "known_regression",
+    "category": "Nutzerdialog: Anatomie, Aussageform und Farberhalt",
+    "contract": "face-actions-v1.5"
+  },
+  {
+    "text": "Die Nasenflügel sind deutlich breiter",
+    "expected": {
+      "tool": "warp",
+      "region": "nose",
+      "operation": "alar_width",
+      "intensity": "strong",
+      "selection": "all",
+      "reference": "current",
+      "direction": "increase"
+    },
+    "id": "F06",
+    "split": "known_regression",
+    "category": "Nutzerdialog: Anatomie, Aussageform und Farberhalt",
+    "contract": "face-actions-v1.5"
+  },
+  {
+    "text": "Die Nasenflügel und Nasenspitze mittel breiter machen",
+    "expected": [
+      "clarify",
+      "multiple_changes"
+    ],
+    "id": "F07",
+    "split": "known_regression",
+    "category": "Nutzerdialog: Anatomie, Aussageform und Farberhalt",
+    "contract": "face-actions-v1.5"
+  },
+  {
+    "text": "Die Unterlippe ist deutlich dicker",
+    "expected": {
+      "tool": "warp",
+      "region": "lower_lip",
+      "operation": "lower_thickness",
+      "intensity": "strong",
+      "selection": "all",
+      "reference": "current",
+      "direction": "increase"
+    },
+    "id": "F08",
+    "split": "known_regression",
+    "category": "Nutzerdialog: Anatomie, Aussageform und Farberhalt",
+    "contract": "face-actions-v1.5"
+  },
+  {
+    "text": "Der Amorbogen ist mittel höher",
+    "expected": {
+      "tool": "warp",
+      "region": "upper_lip",
+      "operation": "cupid_lift",
+      "intensity": "medium",
+      "selection": "all",
+      "reference": "current",
+      "direction": "increase"
+    },
+    "id": "F09",
+    "split": "known_regression",
+    "category": "Nutzerdialog: Anatomie, Aussageform und Farberhalt",
+    "contract": "face-actions-v1.5"
+  },
+  {
+    "text": "Ursprünglicher Wunsch: Der Amorbogen ist mittel höher\nRückfrage: Oberlippe oder Unterlippe?\nAntwort: Der Oberlippe",
+    "expected": {
+      "tool": "warp",
+      "region": "upper_lip",
+      "operation": "cupid_lift",
+      "intensity": "medium",
+      "selection": "all",
+      "reference": "current",
+      "direction": "increase"
+    },
+    "id": "F10",
+    "split": "known_regression",
+    "category": "Nutzerdialog: Anatomie, Aussageform und Farberhalt",
+    "contract": "face-actions-v1.5"
+  },
+  {
+    "text": "Die Person hat lockige Haare. Die Farbe bleibt aber gleich.",
+    "expected": {
+      "tool": "inpaint",
+      "region": "hair",
+      "operation": "restyle",
+      "intensity": "small",
+      "selection": "all",
+      "reference": "current",
+      "style": "curly",
+      "color": "current"
+    },
+    "id": "F11",
+    "split": "known_regression",
+    "category": "Nutzerdialog: Anatomie, Aussageform und Farberhalt",
+    "contract": "face-actions-v1.5"
+  },
+  {
+    "text": "Die Haare der Person sind lockig.",
+    "expected": {
+      "tool": "inpaint",
+      "region": "hair",
+      "operation": "restyle",
+      "intensity": "small",
+      "selection": "all",
+      "reference": "current",
+      "style": "curly",
+      "color": "current"
+    },
+    "id": "F12",
+    "split": "known_regression",
+    "category": "Nutzerdialog: Anatomie, Aussageform und Farberhalt",
+    "contract": "face-actions-v1.5"
+  },
+  {
+    "text": "Die Haare der Person sind curly",
+    "expected": {
+      "tool": "inpaint",
+      "region": "hair",
+      "operation": "restyle",
+      "intensity": "small",
+      "selection": "all",
+      "reference": "current",
+      "style": "curly",
+      "color": "current"
+    },
+    "id": "F13",
+    "split": "known_regression",
+    "category": "Nutzerdialog: Anatomie, Aussageform und Farberhalt",
+    "contract": "face-actions-v1.5"
+  },
+  {
+    "text": "Die Haare lockig und die Farbe bleibt gleich.",
+    "expected": {
+      "tool": "inpaint",
+      "region": "hair",
+      "operation": "restyle",
+      "intensity": "small",
+      "selection": "all",
+      "reference": "current",
+      "style": "curly",
+      "color": "current"
+    },
+    "id": "F14",
+    "split": "known_regression",
+    "category": "Nutzerdialog: Anatomie, Aussageform und Farberhalt",
+    "contract": "face-actions-v1.5"
+  },
+  {
+    "text": "Die Haare sind deutlich dunkler",
+    "expected": {
+      "tool": "color",
+      "region": "hair",
+      "operation": "brightness",
+      "intensity": "strong",
+      "selection": "all",
+      "reference": "current",
+      "direction": "decrease"
+    },
+    "id": "F15",
+    "split": "known_regression",
+    "category": "Nutzerdialog: Anatomie, Aussageform und Farberhalt",
+    "contract": "face-actions-v1.5"
+  },
+  {
+    "text": "Beide Augenbrauen sind deutlich dicker.",
+    "expected": {
+      "tool": "warp",
+      "region": "eyebrows",
+      "operation": "height",
+      "intensity": "strong",
+      "selection": "all",
+      "reference": "current",
+      "direction": "increase"
+    },
+    "id": "F16",
+    "split": "known_regression",
+    "category": "Nutzerdialog: Anatomie, Aussageform und Farberhalt",
+    "contract": "face-actions-v1.5"
+  },
+  {
+    "text": "Beide Augenbrauen sitzen deutlich höher.",
+    "expected": {
+      "tool": "warp",
+      "region": "eyebrows",
+      "operation": "shift_y",
+      "intensity": "strong",
+      "selection": "all",
+      "reference": "current",
+      "direction": "decrease"
+    },
+    "id": "F17",
+    "split": "known_regression",
+    "category": "Nutzerdialog: Anatomie, Aussageform und Farberhalt",
+    "contract": "face-actions-v1.5"
+  },
+  {
+    "text": "Die Augen sind mittel offener",
+    "expected": {
+      "tool": "warp",
+      "region": "eyes",
+      "operation": "opening",
+      "intensity": "medium",
+      "selection": "all",
+      "reference": "current",
+      "direction": "increase"
+    },
+    "id": "F18",
+    "split": "known_regression",
+    "category": "Nutzerdialog: Anatomie, Aussageform und Farberhalt",
+    "contract": "face-actions-v1.5"
+  },
+  {
+    "text": "Der Kiefer ist deutlich breiter",
+    "expected": {
+      "tool": "warp",
+      "region": "face",
+      "operation": "jaw_width",
+      "intensity": "strong",
+      "selection": "all",
+      "reference": "current",
+      "direction": "increase"
+    },
+    "id": "F19",
+    "split": "known_regression",
+    "category": "Nutzerdialog: Anatomie, Aussageform und Farberhalt",
+    "contract": "face-actions-v1.5"
+  },
+  {
+    "text": "Das Kinn ist kürzer",
+    "expected": {
+      "tool": "warp",
+      "region": "face",
+      "operation": "chin_length",
+      "intensity": "small",
+      "selection": "all",
+      "reference": "current",
+      "direction": "decrease"
+    },
+    "id": "F20",
+    "split": "known_regression",
+    "category": "Nutzerdialog: Anatomie, Aussageform und Farberhalt",
+    "contract": "face-actions-v1.5"
+  },
+  {
+    "text": "Die Stirn ist ebenfalls mittel kürzer.",
+    "expected": {
+      "tool": "warp",
+      "region": "face",
+      "operation": "forehead_height",
+      "intensity": "medium",
+      "selection": "all",
+      "reference": "current",
+      "direction": "decrease"
+    },
+    "id": "F21",
+    "split": "known_regression",
+    "category": "Nutzerdialog: Anatomie, Aussageform und Farberhalt",
+    "contract": "face-actions-v1.5"
+  },
+  {
+    "text": "Die Haare bitte nicht lockig machen",
+    "expected": [
+      "noop",
+      "no_change"
+    ],
+    "id": "F22",
+    "split": "known_regression",
+    "category": "Nutzerdialog: Anatomie, Aussageform und Farberhalt",
+    "contract": "face-actions-v1.5"
+  }
+]

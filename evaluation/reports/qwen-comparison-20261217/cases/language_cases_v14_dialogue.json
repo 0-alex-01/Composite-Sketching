@@ -1,0 +1,295 @@
+[
+  {
+    "text": "Mache die Nase etwas länger.",
+    "expected": {
+      "tool": "warp",
+      "region": "nose",
+      "operation": "height",
+      "direction": "increase",
+      "intensity": "small",
+      "selection": "all",
+      "reference": "current"
+    },
+    "id": "D01",
+    "split": "known_regression",
+    "category": "Nutzerdialog: Umfang, Dimension und Hilfe",
+    "contract": "face-actions-v1.4"
+  },
+  {
+    "text": "Ihr Kiefer war deutlich schmaler",
+    "expected": {
+      "tool": "warp",
+      "region": "face",
+      "operation": "jaw_width",
+      "direction": "decrease",
+      "intensity": "strong",
+      "selection": "all",
+      "reference": "current"
+    },
+    "id": "D02",
+    "split": "known_regression",
+    "category": "Nutzerdialog: Umfang, Dimension und Hilfe",
+    "contract": "face-actions-v1.4"
+  },
+  {
+    "text": "Ihr Kinn war spitzer",
+    "expected": {
+      "tool": "warp",
+      "region": "face",
+      "operation": "chin_roundness",
+      "direction": "decrease",
+      "intensity": "small",
+      "selection": "all",
+      "reference": "current"
+    },
+    "last": {
+      "tool": "warp",
+      "region": "face",
+      "operation": "jaw_width",
+      "direction": "decrease",
+      "intensity": "strong",
+      "selection": "all",
+      "reference": "current"
+    },
+    "id": "D03",
+    "split": "known_regression",
+    "category": "Nutzerdialog: Umfang, Dimension und Hilfe",
+    "contract": "face-actions-v1.4"
+  },
+  {
+    "text": "Die Augen waren größer",
+    "expected": {
+      "tool": "warp",
+      "region": "eyes",
+      "operation": "size",
+      "direction": "increase",
+      "intensity": "small",
+      "selection": "all",
+      "reference": "current"
+    },
+    "id": "D04",
+    "split": "known_regression",
+    "category": "Nutzerdialog: Umfang, Dimension und Hilfe",
+    "contract": "face-actions-v1.4"
+  },
+  {
+    "text": "Die Augenbrauen waren dünner",
+    "expected": {
+      "tool": "warp",
+      "region": "eyebrows",
+      "operation": "height",
+      "direction": "decrease",
+      "intensity": "small",
+      "selection": "all",
+      "reference": "current"
+    },
+    "id": "D05",
+    "split": "known_regression",
+    "category": "Nutzerdialog: Umfang, Dimension und Hilfe",
+    "contract": "face-actions-v1.4"
+  },
+  {
+    "text": "Die Oberlippe war vertikal gesehen schmaler",
+    "expected": {
+      "tool": "warp",
+      "region": "upper_lip",
+      "operation": "upper_thickness",
+      "direction": "decrease",
+      "intensity": "small",
+      "selection": "all",
+      "reference": "current"
+    },
+    "id": "D06",
+    "split": "known_regression",
+    "category": "Nutzerdialog: Umfang, Dimension und Hilfe",
+    "contract": "face-actions-v1.4"
+  },
+  {
+    "text": "Beide Lippen dünner",
+    "expected": {
+      "tool": "warp",
+      "region": "lips",
+      "operation": "thickness",
+      "direction": "decrease",
+      "intensity": "small",
+      "selection": "all",
+      "reference": "current"
+    },
+    "id": "D07",
+    "split": "known_regression",
+    "category": "Nutzerdialog: Umfang, Dimension und Hilfe",
+    "contract": "face-actions-v1.4"
+  },
+  {
+    "text": "Den Mund schmaler",
+    "expected": {
+      "tool": "warp",
+      "region": "mouth",
+      "operation": "width",
+      "direction": "decrease",
+      "intensity": "small",
+      "selection": "all",
+      "reference": "current"
+    },
+    "id": "D08",
+    "split": "known_regression",
+    "category": "Nutzerdialog: Umfang, Dimension und Hilfe",
+    "contract": "face-actions-v1.4"
+  },
+  {
+    "text": "Beide Augenbrauen deutlich kürzer",
+    "expected": {
+      "tool": "warp",
+      "region": "eyebrows",
+      "operation": "width",
+      "direction": "decrease",
+      "intensity": "strong",
+      "selection": "all",
+      "reference": "current"
+    },
+    "id": "D09",
+    "split": "known_regression",
+    "category": "Nutzerdialog: Umfang, Dimension und Hilfe",
+    "contract": "face-actions-v1.4"
+  },
+  {
+    "text": "Beide Augenbrauen waren deutlich schmaler",
+    "expected": [
+      "clarify",
+      "ambiguous"
+    ],
+    "id": "D10",
+    "split": "known_regression",
+    "category": "Nutzerdialog: Umfang, Dimension und Hilfe",
+    "contract": "face-actions-v1.4"
+  },
+  {
+    "text": "Die Lippen sind schmaler",
+    "expected": [
+      "clarify",
+      "ambiguous"
+    ],
+    "id": "D11",
+    "split": "known_regression",
+    "category": "Nutzerdialog: Umfang, Dimension und Hilfe",
+    "contract": "face-actions-v1.4"
+  },
+  {
+    "text": "Ursprünglicher Wunsch: Die Lippen sind schmaler\nRückfrage: Beide oder eine Lippe?\nAntwort: beide Lippen",
+    "expected": [
+      "clarify",
+      "ambiguous"
+    ],
+    "id": "D12",
+    "split": "known_regression",
+    "category": "Nutzerdialog: Umfang, Dimension und Hilfe",
+    "contract": "face-actions-v1.4"
+  },
+  {
+    "text": "Ursprünglicher Wunsch: Die Oberlippe war vertikal gesehen schmaler\nRückfrage: Dicke oder Breite?\nAntwort: Ich meinte die Dicke.",
+    "expected": {
+      "tool": "warp",
+      "region": "upper_lip",
+      "operation": "upper_thickness",
+      "direction": "decrease",
+      "intensity": "small",
+      "selection": "all",
+      "reference": "current"
+    },
+    "id": "D13",
+    "split": "known_regression",
+    "category": "Nutzerdialog: Umfang, Dimension und Hilfe",
+    "contract": "face-actions-v1.4"
+  },
+  {
+    "text": "Ursprünglicher Wunsch: Ihr Kiefer war deutlich schmaler\nRückfrage: Links oder rechts?\nAntwort: rechts",
+    "expected": [
+      "clarify",
+      "unsupported"
+    ],
+    "id": "D14",
+    "split": "known_regression",
+    "category": "Nutzerdialog: Umfang, Dimension und Hilfe",
+    "contract": "face-actions-v1.4"
+  },
+  {
+    "text": "Ursprünglicher Wunsch: Ihr Kinn war spitzer\nRückfrage: Links oder rechts oder ganzes Kinn?\nAntwort: das ganze Kinn",
+    "expected": {
+      "tool": "warp",
+      "region": "face",
+      "operation": "chin_roundness",
+      "direction": "decrease",
+      "intensity": "small",
+      "selection": "all",
+      "reference": "current"
+    },
+    "last": {
+      "tool": "warp",
+      "region": "face",
+      "operation": "jaw_width",
+      "direction": "decrease",
+      "intensity": "strong",
+      "selection": "all",
+      "reference": "current"
+    },
+    "id": "D15",
+    "split": "known_regression",
+    "category": "Nutzerdialog: Umfang, Dimension und Hilfe",
+    "contract": "face-actions-v1.4"
+  },
+  {
+    "text": "Nur die rechte Kieferseite schmaler",
+    "expected": [
+      "clarify",
+      "unsupported"
+    ],
+    "id": "D16",
+    "split": "known_regression",
+    "category": "Nutzerdialog: Umfang, Dimension und Hilfe",
+    "contract": "face-actions-v1.4"
+  },
+  {
+    "text": "Nur das linke Kinn schmaler",
+    "expected": [
+      "clarify",
+      "unsupported"
+    ],
+    "id": "D17",
+    "split": "known_regression",
+    "category": "Nutzerdialog: Umfang, Dimension und Hilfe",
+    "contract": "face-actions-v1.4"
+  },
+  {
+    "text": "Was kann ich am Kiefer ändern?",
+    "expected": [
+      "help",
+      "capabilities"
+    ],
+    "id": "D18",
+    "split": "known_regression",
+    "category": "Nutzerdialog: Umfang, Dimension und Hilfe",
+    "contract": "face-actions-v1.4"
+  },
+  {
+    "text": "Was kann ich konkret am Gesicht verändern?",
+    "expected": [
+      "help",
+      "capabilities"
+    ],
+    "id": "D19",
+    "split": "known_regression",
+    "category": "Nutzerdialog: Umfang, Dimension und Hilfe",
+    "contract": "face-actions-v1.4"
+  },
+  {
+    "text": "Welche Änderungen sind am Kinn möglich?",
+    "expected": [
+      "help",
+      "capabilities"
+    ],
+    "id": "D20",
+    "split": "known_regression",
+    "category": "Nutzerdialog: Umfang, Dimension und Hilfe",
+    "contract": "face-actions-v1.4"
+  }
+]

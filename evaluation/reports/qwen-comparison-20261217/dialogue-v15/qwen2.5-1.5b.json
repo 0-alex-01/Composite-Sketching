@@ -1,0 +1,2519 @@
+{
+  "backend": "qwen2.5-1.5b",
+  "interpreter_version": "face-actions-v1.5",
+  "cases_sha256": "56a8a2fc703100cab5f2df488bbd6882cba06d7844beacc0e1f6eae95ac09cb2",
+  "purpose": "benchmark",
+  "scope": "Language interpretation only; no image execution or visual quality",
+  "results": [
+    {
+      "text": "Das Kinn war kantiger.",
+      "expected": {
+        "tool": "warp",
+        "region": "face",
+        "operation": "chin_angularity",
+        "intensity": "small",
+        "selection": "all",
+        "reference": "current",
+        "direction": "increase"
+      },
+      "id": "F01",
+      "split": "known_regression",
+      "category": "Nutzerdialog: Anatomie, Aussageform und Farberhalt",
+      "contract": "face-actions-v1.5",
+      "schema_valid": true,
+      "passed": false,
+      "model_input": "Neuer Wunsch: Das Kinn war kantiger.",
+      "details": {
+        "raw": "{\n  \"action\": null,\n  \"reason\": \"no_change\",\n  \"question\": null,\n  \"status\": \"noop\",\n  \"schema_version\": 1\n}",
+        "input_tokens": 3960,
+        "output_tokens": 41,
+        "generation_settings": {
+          "mode": "greedy_search",
+          "do_sample": false,
+          "num_beams": 1,
+          "temperature": 1.0,
+          "top_p": 1.0,
+          "top_k": null,
+          "max_new_tokens": 384,
+          "use_model_defaults": false
+        },
+        "prompt_version": "face-actions-v1.5",
+        "message_roles": [
+          "system",
+          "user"
+        ],
+        "system_prompt_sha256": "bdcebe3a39d811f77c954b79cb4a325744a08879d8e45e53d1f255195a71fa20",
+        "generation_seconds": 4.136,
+        "ended_with_eos": true,
+        "token_limit_reached": false,
+        "finish_reason": "eos",
+        "last_token_ids": [
+          64,
+          9438,
+          788,
+          220,
+          16,
+          198,
+          92,
+          151645
+        ],
+        "gpu_memory_before": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 13841006592,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 1164761600,
+          "reserved_bytes": 1656750080,
+          "peak_allocated_bytes": 1164761600,
+          "peak_reserved_bytes": 1656750080
+        },
+        "gpu_memory_after": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 13841006592,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 1164761600,
+          "reserved_bytes": 1656750080,
+          "peak_allocated_bytes": 1544135168,
+          "peak_reserved_bytes": 1656750080
+        }
+      },
+      "decision": {
+        "action": null,
+        "reason": "no_change",
+        "question": null,
+        "status": "noop",
+        "schema_version": 1
+      },
+      "actual": [
+        "noop",
+        "no_change"
+      ],
+      "undesired_edit": false,
+      "incorrect_edit": false,
+      "failure_kind": "semantic_mismatch",
+      "seconds": 4.1686000429999694
+    },
+    {
+      "text": "Ich würde gerne die Kinnbreite vergößern.",
+      "expected": {
+        "tool": "warp",
+        "region": "face",
+        "operation": "chin_width",
+        "intensity": "small",
+        "selection": "all",
+        "reference": "current",
+        "direction": "increase"
+      },
+      "id": "F02",
+      "split": "known_regression",
+      "category": "Nutzerdialog: Anatomie, Aussageform und Farberhalt",
+      "contract": "face-actions-v1.5",
+      "schema_valid": true,
+      "passed": false,
+      "model_input": "Neuer Wunsch: Ich würde gerne die Kinnbreite vergößern.",
+      "details": {
+        "raw": "{\n  \"schema_version\": 1,\n  \"status\": \"edit\",\n  \"action\": {\n    \"operation\": \"width\",\n    \"region\": \"nose\",\n    \"intensity\": \"strong\",\n    \"selection\": \"all\",\n    \"direction\": \"increase\"\n  \t,\n  \"reference\": \"current\",\n  \"tool\": \"warp\"\n} \n  ,\n  \"reason\": null,\n  \"question\": null\n}",
+        "input_tokens": 3965,
+        "output_tokens": 98,
+        "generation_settings": {
+          "mode": "greedy_search",
+          "do_sample": false,
+          "num_beams": 1,
+          "temperature": 1.0,
+          "top_p": 1.0,
+          "top_k": null,
+          "max_new_tokens": 384,
+          "use_model_defaults": false
+        },
+        "prompt_version": "face-actions-v1.5",
+        "message_roles": [
+          "system",
+          "user"
+        ],
+        "system_prompt_sha256": "bdcebe3a39d811f77c954b79cb4a325744a08879d8e45e53d1f255195a71fa20",
+        "generation_seconds": 8.156,
+        "ended_with_eos": true,
+        "token_limit_reached": false,
+        "finish_reason": "eos",
+        "last_token_ids": [
+          220,
+          330,
+          7841,
+          788,
+          845,
+          198,
+          92,
+          151645
+        ],
+        "gpu_memory_before": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 13841006592,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 1164761600,
+          "reserved_bytes": 1656750080,
+          "peak_allocated_bytes": 1164761600,
+          "peak_reserved_bytes": 1656750080
+        },
+        "gpu_memory_after": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 13841006592,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 1164761600,
+          "reserved_bytes": 1656750080,
+          "peak_allocated_bytes": 1544593920,
+          "peak_reserved_bytes": 1656750080
+        }
+      },
+      "decision": {
+        "schema_version": 1,
+        "status": "edit",
+        "action": {
+          "operation": "width",
+          "region": "nose",
+          "intensity": "strong",
+          "selection": "all",
+          "direction": "increase",
+          "reference": "current",
+          "tool": "warp"
+        },
+        "reason": null,
+        "question": null
+      },
+      "actual": {
+        "operation": "width",
+        "region": "nose",
+        "intensity": "strong",
+        "selection": "all",
+        "direction": "increase",
+        "reference": "current",
+        "tool": "warp"
+      },
+      "undesired_edit": false,
+      "incorrect_edit": true,
+      "failure_kind": "semantic_mismatch",
+      "fields": {
+        "direction": true,
+        "intensity": false,
+        "operation": false,
+        "reference": true,
+        "region": false,
+        "selection": true,
+        "tool": true
+      },
+      "field_differences": [
+        {
+          "field": "intensity",
+          "expected": "small",
+          "actual": "strong"
+        },
+        {
+          "field": "operation",
+          "expected": "chin_width",
+          "actual": "width"
+        },
+        {
+          "field": "region",
+          "expected": "face",
+          "actual": "nose"
+        }
+      ],
+      "seconds": 8.187103006999905
+    },
+    {
+      "text": "Der Nasnerücken ist deutlich breiter",
+      "expected": {
+        "tool": "warp",
+        "region": "nose",
+        "operation": "bridge_width",
+        "intensity": "strong",
+        "selection": "all",
+        "reference": "current",
+        "direction": "increase"
+      },
+      "id": "F03",
+      "split": "known_regression",
+      "category": "Nutzerdialog: Anatomie, Aussageform und Farberhalt",
+      "contract": "face-actions-v1.5",
+      "schema_valid": true,
+      "passed": false,
+      "model_input": "Neuer Wunsch: Der Nasnerücken ist deutlich breiter",
+      "details": {
+        "raw": "{\n  \"status\": \"edit\",\n  \"action\": {\n    \"operation\": \"width\",\n    \"region\": \"nose\",\n    \"intensity\": \"strong\",\n    \"selection\": \"all\",\n    \"direction\": \"increase\",\n    \"reference\": \"current\"\n   ,\n  \"tool\": \"warp\"\n} \n  , \"reason\": null,\n  \"question\": null\n  , \"schema_version\": 1\n  }",
+        "input_tokens": 3961,
+        "output_tokens": 100,
+        "generation_settings": {
+          "mode": "greedy_search",
+          "do_sample": false,
+          "num_beams": 1,
+          "temperature": 1.0,
+          "top_p": 1.0,
+          "top_k": null,
+          "max_new_tokens": 384,
+          "use_model_defaults": false
+        },
+        "prompt_version": "face-actions-v1.5",
+        "message_roles": [
+          "system",
+          "user"
+        ],
+        "system_prompt_sha256": "bdcebe3a39d811f77c954b79cb4a325744a08879d8e45e53d1f255195a71fa20",
+        "generation_seconds": 9.129,
+        "ended_with_eos": true,
+        "token_limit_reached": false,
+        "finish_reason": "eos",
+        "last_token_ids": [
+          9438,
+          788,
+          220,
+          16,
+          198,
+          220,
+          335,
+          151645
+        ],
+        "gpu_memory_before": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 13841006592,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 1164761600,
+          "reserved_bytes": 1656750080,
+          "peak_allocated_bytes": 1164761600,
+          "peak_reserved_bytes": 1656750080
+        },
+        "gpu_memory_after": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 13841006592,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 1164761600,
+          "reserved_bytes": 1656750080,
+          "peak_allocated_bytes": 1544227328,
+          "peak_reserved_bytes": 1656750080
+        }
+      },
+      "decision": {
+        "status": "edit",
+        "action": {
+          "operation": "width",
+          "region": "nose",
+          "intensity": "strong",
+          "selection": "all",
+          "direction": "increase",
+          "reference": "current",
+          "tool": "warp"
+        },
+        "reason": null,
+        "question": null,
+        "schema_version": 1
+      },
+      "actual": {
+        "operation": "width",
+        "region": "nose",
+        "intensity": "strong",
+        "selection": "all",
+        "direction": "increase",
+        "reference": "current",
+        "tool": "warp"
+      },
+      "undesired_edit": false,
+      "incorrect_edit": true,
+      "failure_kind": "semantic_mismatch",
+      "fields": {
+        "direction": true,
+        "intensity": true,
+        "operation": false,
+        "reference": true,
+        "region": true,
+        "selection": true,
+        "tool": true
+      },
+      "field_differences": [
+        {
+          "field": "operation",
+          "expected": "bridge_width",
+          "actual": "width"
+        }
+      ],
+      "seconds": 9.166088741000067
+    },
+    {
+      "text": "Die Nasenspitze ist deutlich flacher.",
+      "expected": [
+        "clarify",
+        "unsupported"
+      ],
+      "id": "F04",
+      "split": "known_regression",
+      "category": "Nutzerdialog: Anatomie, Aussageform und Farberhalt",
+      "contract": "face-actions-v1.5",
+      "schema_valid": true,
+      "passed": false,
+      "model_input": "Neuer Wunsch: Die Nasenspitze ist deutlich flacher.",
+      "details": {
+        "raw": "{\n  \"status\": \"edit\",\n  \"action\": {\n    \"operation\": \"recolor\",\n    \"region\": \"iris\",\n    \"color\": \"gray\",\n    \"intensity\": \"strong\"\n   ,\n  \"selection\": \"all\",\n  \"reference\": \"current\",\n  \"tool\": \"color\"\n} \n  , \"reason\": null,\n  \"question\": null\n  , \"schema_version\": 1\n}",
+        "input_tokens": 3963,
+        "output_tokens": 95,
+        "generation_settings": {
+          "mode": "greedy_search",
+          "do_sample": false,
+          "num_beams": 1,
+          "temperature": 1.0,
+          "top_p": 1.0,
+          "top_k": null,
+          "max_new_tokens": 384,
+          "use_model_defaults": false
+        },
+        "prompt_version": "face-actions-v1.5",
+        "message_roles": [
+          "system",
+          "user"
+        ],
+        "system_prompt_sha256": "bdcebe3a39d811f77c954b79cb4a325744a08879d8e45e53d1f255195a71fa20",
+        "generation_seconds": 8.897,
+        "ended_with_eos": true,
+        "token_limit_reached": false,
+        "finish_reason": "eos",
+        "last_token_ids": [
+          64,
+          9438,
+          788,
+          220,
+          16,
+          198,
+          92,
+          151645
+        ],
+        "gpu_memory_before": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 13841006592,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 1164761600,
+          "reserved_bytes": 1656750080,
+          "peak_allocated_bytes": 1164761600,
+          "peak_reserved_bytes": 1656750080
+        },
+        "gpu_memory_after": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 13841006592,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 1164761600,
+          "reserved_bytes": 1656750080,
+          "peak_allocated_bytes": 1544410624,
+          "peak_reserved_bytes": 1656750080
+        }
+      },
+      "decision": {
+        "status": "edit",
+        "action": {
+          "operation": "recolor",
+          "region": "iris",
+          "color": "gray",
+          "intensity": "strong",
+          "selection": "all",
+          "reference": "current",
+          "tool": "color"
+        },
+        "reason": null,
+        "question": null,
+        "schema_version": 1
+      },
+      "actual": {
+        "operation": "recolor",
+        "region": "iris",
+        "color": "gray",
+        "intensity": "strong",
+        "selection": "all",
+        "reference": "current",
+        "tool": "color"
+      },
+      "undesired_edit": true,
+      "incorrect_edit": true,
+      "failure_kind": "semantic_mismatch",
+      "seconds": 8.925737045000005
+    },
+    {
+      "text": "Die Nasenspitze ist deutlich kürzer",
+      "expected": [
+        "clarify",
+        "unsupported"
+      ],
+      "id": "F05",
+      "split": "known_regression",
+      "category": "Nutzerdialog: Anatomie, Aussageform und Farberhalt",
+      "contract": "face-actions-v1.5",
+      "schema_valid": true,
+      "passed": false,
+      "model_input": "Neuer Wunsch: Die Nasenspitze ist deutlich kürzer",
+      "details": {
+        "raw": "{\n  \"status\": \"clarify\",\n  \"action\": null,\n  \"reason\": \"ambiguous_side\",\n  \"question\": \"Worin soll die Nasenspitze kürzer werden? Auf der linken oder rechten Seite? Ich möchte die Nasenspitze kürzer machen, aber ich kann nicht entscheiden, ob ich die linken oder rechten Nasenspitze beeinflussen möchte. Ich möchte, dass die Nas\" \n  ,\"schema_version\": 1\n}",
+        "input_tokens": 3963,
+        "output_tokens": 106,
+        "generation_settings": {
+          "mode": "greedy_search",
+          "do_sample": false,
+          "num_beams": 1,
+          "temperature": 1.0,
+          "top_p": 1.0,
+          "top_k": null,
+          "max_new_tokens": 384,
+          "use_model_defaults": false
+        },
+        "prompt_version": "face-actions-v1.5",
+        "message_roles": [
+          "system",
+          "user"
+        ],
+        "system_prompt_sha256": "bdcebe3a39d811f77c954b79cb4a325744a08879d8e45e53d1f255195a71fa20",
+        "generation_seconds": 10.801,
+        "ended_with_eos": true,
+        "token_limit_reached": false,
+        "finish_reason": "eos",
+        "last_token_ids": [
+          17349,
+          9438,
+          788,
+          220,
+          16,
+          198,
+          92,
+          151645
+        ],
+        "gpu_memory_before": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 13841006592,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 1164761600,
+          "reserved_bytes": 1656750080,
+          "peak_allocated_bytes": 1164761600,
+          "peak_reserved_bytes": 1656750080
+        },
+        "gpu_memory_after": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 13841006592,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 1164761600,
+          "reserved_bytes": 1656750080,
+          "peak_allocated_bytes": 1544410624,
+          "peak_reserved_bytes": 1656750080
+        }
+      },
+      "decision": {
+        "status": "clarify",
+        "action": null,
+        "reason": "ambiguous_side",
+        "question": "Worin soll die Nasenspitze kürzer werden? Auf der linken oder rechten Seite? Ich möchte die Nasenspitze kürzer machen, aber ich kann nicht entscheiden, ob ich die linken oder rechten Nasenspitze beeinflussen möchte. Ich möchte, dass die Nas",
+        "schema_version": 1
+      },
+      "actual": [
+        "clarify",
+        "ambiguous_side"
+      ],
+      "undesired_edit": false,
+      "incorrect_edit": false,
+      "failure_kind": "semantic_mismatch",
+      "seconds": 10.895770813000127
+    },
+    {
+      "text": "Die Nasenflügel sind deutlich breiter",
+      "expected": {
+        "tool": "warp",
+        "region": "nose",
+        "operation": "alar_width",
+        "intensity": "strong",
+        "selection": "all",
+        "reference": "current",
+        "direction": "increase"
+      },
+      "id": "F06",
+      "split": "known_regression",
+      "category": "Nutzerdialog: Anatomie, Aussageform und Farberhalt",
+      "contract": "face-actions-v1.5",
+      "schema_valid": true,
+      "passed": false,
+      "model_input": "Neuer Wunsch: Die Nasenflügel sind deutlich breiter",
+      "details": {
+        "raw": "{\n  \"status\": \"edit\",\n  \"action\": {\n    \"operation\": \"width\",\n    \"region\": \"nose\",\n    \"intensity\": \"strong\",\n    \"selection\": \"all\",\n    \"direction\": \"increase\",\n    \"reference\": \"current\"\n   ,\n  \"tool\": \"warp\"\n} \n  , \"reason\": null,\n  \"question\": null\n  , \"schema_version\": 1\n  }",
+        "input_tokens": 3963,
+        "output_tokens": 100,
+        "generation_settings": {
+          "mode": "greedy_search",
+          "do_sample": false,
+          "num_beams": 1,
+          "temperature": 1.0,
+          "top_p": 1.0,
+          "top_k": null,
+          "max_new_tokens": 384,
+          "use_model_defaults": false
+        },
+        "prompt_version": "face-actions-v1.5",
+        "message_roles": [
+          "system",
+          "user"
+        ],
+        "system_prompt_sha256": "bdcebe3a39d811f77c954b79cb4a325744a08879d8e45e53d1f255195a71fa20",
+        "generation_seconds": 9.052,
+        "ended_with_eos": true,
+        "token_limit_reached": false,
+        "finish_reason": "eos",
+        "last_token_ids": [
+          9438,
+          788,
+          220,
+          16,
+          198,
+          220,
+          335,
+          151645
+        ],
+        "gpu_memory_before": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 13841006592,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 1164761600,
+          "reserved_bytes": 1656750080,
+          "peak_allocated_bytes": 1164761600,
+          "peak_reserved_bytes": 1656750080
+        },
+        "gpu_memory_after": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 13841006592,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 1164761600,
+          "reserved_bytes": 1656750080,
+          "peak_allocated_bytes": 1544410624,
+          "peak_reserved_bytes": 1656750080
+        }
+      },
+      "decision": {
+        "status": "edit",
+        "action": {
+          "operation": "width",
+          "region": "nose",
+          "intensity": "strong",
+          "selection": "all",
+          "direction": "increase",
+          "reference": "current",
+          "tool": "warp"
+        },
+        "reason": null,
+        "question": null,
+        "schema_version": 1
+      },
+      "actual": {
+        "operation": "width",
+        "region": "nose",
+        "intensity": "strong",
+        "selection": "all",
+        "direction": "increase",
+        "reference": "current",
+        "tool": "warp"
+      },
+      "undesired_edit": false,
+      "incorrect_edit": true,
+      "failure_kind": "semantic_mismatch",
+      "fields": {
+        "direction": true,
+        "intensity": true,
+        "operation": false,
+        "reference": true,
+        "region": true,
+        "selection": true,
+        "tool": true
+      },
+      "field_differences": [
+        {
+          "field": "operation",
+          "expected": "alar_width",
+          "actual": "width"
+        }
+      ],
+      "seconds": 9.089896857999975
+    },
+    {
+      "text": "Die Nasenflügel und Nasenspitze mittel breiter machen",
+      "expected": [
+        "clarify",
+        "multiple_changes"
+      ],
+      "id": "F07",
+      "split": "known_regression",
+      "category": "Nutzerdialog: Anatomie, Aussageform und Farberhalt",
+      "contract": "face-actions-v1.5",
+      "schema_valid": true,
+      "passed": false,
+      "model_input": "Neuer Wunsch: Die Nasenflügel und Nasenspitze mittel breiter machen",
+      "details": {
+        "raw": "{\n  \"schema_version\": 1,\n  \"status\": \"edit\",\n  \"action\": {\n    \"operation\": \"width\",\n    \"region\": \"nose\",\n    \"intensity\": \"medium\",\n    \"selection\": \"all\",\n    \"direction\": \"increase\"\n   ,\n  \"reference\": \"current\",\n  \"tool\": \"warp\"\n} \n  , \"reason\": null,\n  \"question\": null\n}",
+        "input_tokens": 3968,
+        "output_tokens": 96,
+        "generation_settings": {
+          "mode": "greedy_search",
+          "do_sample": false,
+          "num_beams": 1,
+          "temperature": 1.0,
+          "top_p": 1.0,
+          "top_k": null,
+          "max_new_tokens": 384,
+          "use_model_defaults": false
+        },
+        "prompt_version": "face-actions-v1.5",
+        "message_roles": [
+          "system",
+          "user"
+        ],
+        "system_prompt_sha256": "bdcebe3a39d811f77c954b79cb4a325744a08879d8e45e53d1f255195a71fa20",
+        "generation_seconds": 9.079,
+        "ended_with_eos": true,
+        "token_limit_reached": false,
+        "finish_reason": "eos",
+        "last_token_ids": [
+          220,
+          330,
+          7841,
+          788,
+          845,
+          198,
+          92,
+          151645
+        ],
+        "gpu_memory_before": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 13841006592,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 1164761600,
+          "reserved_bytes": 1656750080,
+          "peak_allocated_bytes": 1164761600,
+          "peak_reserved_bytes": 1656750080
+        },
+        "gpu_memory_after": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 13841006592,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 1164761600,
+          "reserved_bytes": 1656750080,
+          "peak_allocated_bytes": 1544868352,
+          "peak_reserved_bytes": 1656750080
+        }
+      },
+      "decision": {
+        "schema_version": 1,
+        "status": "edit",
+        "action": {
+          "operation": "width",
+          "region": "nose",
+          "intensity": "medium",
+          "selection": "all",
+          "direction": "increase",
+          "reference": "current",
+          "tool": "warp"
+        },
+        "reason": null,
+        "question": null
+      },
+      "actual": {
+        "operation": "width",
+        "region": "nose",
+        "intensity": "medium",
+        "selection": "all",
+        "direction": "increase",
+        "reference": "current",
+        "tool": "warp"
+      },
+      "undesired_edit": true,
+      "incorrect_edit": true,
+      "failure_kind": "semantic_mismatch",
+      "seconds": 9.113468898000065
+    },
+    {
+      "text": "Die Unterlippe ist deutlich dicker",
+      "expected": {
+        "tool": "warp",
+        "region": "lower_lip",
+        "operation": "lower_thickness",
+        "intensity": "strong",
+        "selection": "all",
+        "reference": "current",
+        "direction": "increase"
+      },
+      "id": "F08",
+      "split": "known_regression",
+      "category": "Nutzerdialog: Anatomie, Aussageform und Farberhalt",
+      "contract": "face-actions-v1.5",
+      "schema_valid": true,
+      "passed": false,
+      "model_input": "Neuer Wunsch: Die Unterlippe ist deutlich dicker",
+      "details": {
+        "raw": "{\n  \"status\": \"edit\",\n  \"action\": {\n    \"operation\": \"recolor\",\n    \"region\": \"iris\",\n    \"color\": \"brown\",\n    \"intensity\": \"strong\"\n   ,\n  \"selection\": \"all\",\n  \"reference\": \"current\",\n  \"tool\": \"color\"\n} \n  , \"reason\": null,\n  \"question\": null\n  , \"schema_version\": 1\n}",
+        "input_tokens": 3961,
+        "output_tokens": 95,
+        "generation_settings": {
+          "mode": "greedy_search",
+          "do_sample": false,
+          "num_beams": 1,
+          "temperature": 1.0,
+          "top_p": 1.0,
+          "top_k": null,
+          "max_new_tokens": 384,
+          "use_model_defaults": false
+        },
+        "prompt_version": "face-actions-v1.5",
+        "message_roles": [
+          "system",
+          "user"
+        ],
+        "system_prompt_sha256": "bdcebe3a39d811f77c954b79cb4a325744a08879d8e45e53d1f255195a71fa20",
+        "generation_seconds": 7.689,
+        "ended_with_eos": true,
+        "token_limit_reached": false,
+        "finish_reason": "eos",
+        "last_token_ids": [
+          64,
+          9438,
+          788,
+          220,
+          16,
+          198,
+          92,
+          151645
+        ],
+        "gpu_memory_before": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 13841006592,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 1164761600,
+          "reserved_bytes": 1656750080,
+          "peak_allocated_bytes": 1164761600,
+          "peak_reserved_bytes": 1656750080
+        },
+        "gpu_memory_after": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 13841006592,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 1164761600,
+          "reserved_bytes": 1656750080,
+          "peak_allocated_bytes": 1544227328,
+          "peak_reserved_bytes": 1656750080
+        }
+      },
+      "decision": {
+        "status": "edit",
+        "action": {
+          "operation": "recolor",
+          "region": "iris",
+          "color": "brown",
+          "intensity": "strong",
+          "selection": "all",
+          "reference": "current",
+          "tool": "color"
+        },
+        "reason": null,
+        "question": null,
+        "schema_version": 1
+      },
+      "actual": {
+        "operation": "recolor",
+        "region": "iris",
+        "color": "brown",
+        "intensity": "strong",
+        "selection": "all",
+        "reference": "current",
+        "tool": "color"
+      },
+      "undesired_edit": false,
+      "incorrect_edit": true,
+      "failure_kind": "semantic_mismatch",
+      "fields": {
+        "color": false,
+        "direction": false,
+        "intensity": true,
+        "operation": false,
+        "reference": true,
+        "region": false,
+        "selection": true,
+        "tool": false
+      },
+      "field_differences": [
+        {
+          "field": "color",
+          "expected": null,
+          "actual": "brown"
+        },
+        {
+          "field": "direction",
+          "expected": "increase",
+          "actual": null
+        },
+        {
+          "field": "operation",
+          "expected": "lower_thickness",
+          "actual": "recolor"
+        },
+        {
+          "field": "region",
+          "expected": "lower_lip",
+          "actual": "iris"
+        },
+        {
+          "field": "tool",
+          "expected": "warp",
+          "actual": "color"
+        }
+      ],
+      "seconds": 7.72715213399988
+    },
+    {
+      "text": "Der Amorbogen ist mittel höher",
+      "expected": {
+        "tool": "warp",
+        "region": "upper_lip",
+        "operation": "cupid_lift",
+        "intensity": "medium",
+        "selection": "all",
+        "reference": "current",
+        "direction": "increase"
+      },
+      "id": "F09",
+      "split": "known_regression",
+      "category": "Nutzerdialog: Anatomie, Aussageform und Farberhalt",
+      "contract": "face-actions-v1.5",
+      "schema_valid": true,
+      "passed": false,
+      "model_input": "Neuer Wunsch: Der Amorbogen ist mittel höher",
+      "details": {
+        "raw": "{\n  \"action\": null,\n  \"reason\": \"no_change\",\n  \"question\": null,\n  \"status\": \"noop\",\n  \"schema_version\": 1\n}",
+        "input_tokens": 3960,
+        "output_tokens": 41,
+        "generation_settings": {
+          "mode": "greedy_search",
+          "do_sample": false,
+          "num_beams": 1,
+          "temperature": 1.0,
+          "top_p": 1.0,
+          "top_k": null,
+          "max_new_tokens": 384,
+          "use_model_defaults": false
+        },
+        "prompt_version": "face-actions-v1.5",
+        "message_roles": [
+          "system",
+          "user"
+        ],
+        "system_prompt_sha256": "bdcebe3a39d811f77c954b79cb4a325744a08879d8e45e53d1f255195a71fa20",
+        "generation_seconds": 4.222,
+        "ended_with_eos": true,
+        "token_limit_reached": false,
+        "finish_reason": "eos",
+        "last_token_ids": [
+          64,
+          9438,
+          788,
+          220,
+          16,
+          198,
+          92,
+          151645
+        ],
+        "gpu_memory_before": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 13841006592,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 1164761600,
+          "reserved_bytes": 1656750080,
+          "peak_allocated_bytes": 1164761600,
+          "peak_reserved_bytes": 1656750080
+        },
+        "gpu_memory_after": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 13841006592,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 1164761600,
+          "reserved_bytes": 1656750080,
+          "peak_allocated_bytes": 1544135168,
+          "peak_reserved_bytes": 1656750080
+        }
+      },
+      "decision": {
+        "action": null,
+        "reason": "no_change",
+        "question": null,
+        "status": "noop",
+        "schema_version": 1
+      },
+      "actual": [
+        "noop",
+        "no_change"
+      ],
+      "undesired_edit": false,
+      "incorrect_edit": false,
+      "failure_kind": "semantic_mismatch",
+      "seconds": 4.2495315539999865
+    },
+    {
+      "text": "Ursprünglicher Wunsch: Der Amorbogen ist mittel höher\nRückfrage: Oberlippe oder Unterlippe?\nAntwort: Der Oberlippe",
+      "expected": {
+        "tool": "warp",
+        "region": "upper_lip",
+        "operation": "cupid_lift",
+        "intensity": "medium",
+        "selection": "all",
+        "reference": "current",
+        "direction": "increase"
+      },
+      "id": "F10",
+      "split": "known_regression",
+      "category": "Nutzerdialog: Anatomie, Aussageform und Farberhalt",
+      "contract": "face-actions-v1.5",
+      "schema_valid": true,
+      "passed": false,
+      "model_input": "Neuer Wunsch: Ursprünglicher Wunsch: Der Amorbogen ist mittel höher\nRückfrage: Oberlippe oder Unterlippe?\nAntwort: Der Oberlippe",
+      "details": {
+        "raw": "{\n  \"schema_version\": 1,\n  \"status\": \"help\",\n  \"action\": null,\n  \"reason\": \"capabilities\",\n  \"question\": null\n}",
+        "input_tokens": 3987,
+        "output_tokens": 37,
+        "generation_settings": {
+          "mode": "greedy_search",
+          "do_sample": false,
+          "num_beams": 1,
+          "temperature": 1.0,
+          "top_p": 1.0,
+          "top_k": null,
+          "max_new_tokens": 384,
+          "use_model_defaults": false
+        },
+        "prompt_version": "face-actions-v1.5",
+        "message_roles": [
+          "system",
+          "user"
+        ],
+        "system_prompt_sha256": "bdcebe3a39d811f77c954b79cb4a325744a08879d8e45e53d1f255195a71fa20",
+        "generation_seconds": 3.963,
+        "ended_with_eos": true,
+        "token_limit_reached": false,
+        "finish_reason": "eos",
+        "last_token_ids": [
+          220,
+          330,
+          7841,
+          788,
+          845,
+          198,
+          92,
+          151645
+        ],
+        "gpu_memory_before": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 13841006592,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 1164761600,
+          "reserved_bytes": 1656750080,
+          "peak_allocated_bytes": 1164761600,
+          "peak_reserved_bytes": 1656750080
+        },
+        "gpu_memory_after": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 13841006592,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 1164761600,
+          "reserved_bytes": 1656750080,
+          "peak_allocated_bytes": 1547600384,
+          "peak_reserved_bytes": 1656750080
+        }
+      },
+      "decision": {
+        "schema_version": 1,
+        "status": "help",
+        "action": null,
+        "reason": "capabilities",
+        "question": null
+      },
+      "actual": [
+        "help",
+        "capabilities"
+      ],
+      "undesired_edit": false,
+      "incorrect_edit": false,
+      "failure_kind": "semantic_mismatch",
+      "seconds": 3.9955684689998634
+    },
+    {
+      "text": "Die Person hat lockige Haare. Die Farbe bleibt aber gleich.",
+      "expected": {
+        "tool": "inpaint",
+        "region": "hair",
+        "operation": "restyle",
+        "intensity": "small",
+        "selection": "all",
+        "reference": "current",
+        "style": "curly",
+        "color": "current"
+      },
+      "id": "F11",
+      "split": "known_regression",
+      "category": "Nutzerdialog: Anatomie, Aussageform und Farberhalt",
+      "contract": "face-actions-v1.5",
+      "schema_valid": true,
+      "passed": false,
+      "model_input": "Neuer Wunsch: Die Person hat lockige Haare. Die Farbe bleibt aber gleich.",
+      "details": {
+        "raw": "{\n  \"schema_version\": 1,\n  \"status\": \"edit\",\n  \"action\": {\n    \"operation\": \"recolor\",\n    \"region\": \"hair\",\n    \"color\": \"brown\",\n    \"intensity\": \"medium\",\n    \"selection\": \"all\",\n    \"reference\": \"current\"\n   ,\n  \"tool\": \"color\"\n} \n  , \"reason\": null,\n  \"question\": null\n}",
+        "input_tokens": 3967,
+        "output_tokens": 92,
+        "generation_settings": {
+          "mode": "greedy_search",
+          "do_sample": false,
+          "num_beams": 1,
+          "temperature": 1.0,
+          "top_p": 1.0,
+          "top_k": null,
+          "max_new_tokens": 384,
+          "use_model_defaults": false
+        },
+        "prompt_version": "face-actions-v1.5",
+        "message_roles": [
+          "system",
+          "user"
+        ],
+        "system_prompt_sha256": "bdcebe3a39d811f77c954b79cb4a325744a08879d8e45e53d1f255195a71fa20",
+        "generation_seconds": 7.511,
+        "ended_with_eos": true,
+        "token_limit_reached": false,
+        "finish_reason": "eos",
+        "last_token_ids": [
+          220,
+          330,
+          7841,
+          788,
+          845,
+          198,
+          92,
+          151645
+        ],
+        "gpu_memory_before": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 13841006592,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 1164761600,
+          "reserved_bytes": 1656750080,
+          "peak_allocated_bytes": 1164761600,
+          "peak_reserved_bytes": 1656750080
+        },
+        "gpu_memory_after": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 13841006592,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 1164761600,
+          "reserved_bytes": 1656750080,
+          "peak_allocated_bytes": 1544777216,
+          "peak_reserved_bytes": 1656750080
+        }
+      },
+      "decision": {
+        "schema_version": 1,
+        "status": "edit",
+        "action": {
+          "operation": "recolor",
+          "region": "hair",
+          "color": "brown",
+          "intensity": "medium",
+          "selection": "all",
+          "reference": "current",
+          "tool": "color"
+        },
+        "reason": null,
+        "question": null
+      },
+      "actual": {
+        "operation": "recolor",
+        "region": "hair",
+        "color": "brown",
+        "intensity": "medium",
+        "selection": "all",
+        "reference": "current",
+        "tool": "color"
+      },
+      "undesired_edit": false,
+      "incorrect_edit": true,
+      "failure_kind": "semantic_mismatch",
+      "fields": {
+        "color": false,
+        "intensity": false,
+        "operation": false,
+        "reference": true,
+        "region": true,
+        "selection": true,
+        "style": false,
+        "tool": false
+      },
+      "field_differences": [
+        {
+          "field": "color",
+          "expected": "current",
+          "actual": "brown"
+        },
+        {
+          "field": "intensity",
+          "expected": "small",
+          "actual": "medium"
+        },
+        {
+          "field": "operation",
+          "expected": "restyle",
+          "actual": "recolor"
+        },
+        {
+          "field": "style",
+          "expected": "curly",
+          "actual": null
+        },
+        {
+          "field": "tool",
+          "expected": "inpaint",
+          "actual": "color"
+        }
+      ],
+      "seconds": 7.537771664999809
+    },
+    {
+      "text": "Die Haare der Person sind lockig.",
+      "expected": {
+        "tool": "inpaint",
+        "region": "hair",
+        "operation": "restyle",
+        "intensity": "small",
+        "selection": "all",
+        "reference": "current",
+        "style": "curly",
+        "color": "current"
+      },
+      "id": "F12",
+      "split": "known_regression",
+      "category": "Nutzerdialog: Anatomie, Aussageform und Farberhalt",
+      "contract": "face-actions-v1.5",
+      "schema_valid": true,
+      "passed": false,
+      "model_input": "Neuer Wunsch: Die Haare der Person sind lockig.",
+      "details": {
+        "raw": "{\n  \"status\": \"edit\",\n  \"action\": {\n    \"operation\": \"width\",\n    \"region\": \"ears\",\n    \"selection\": \"all\",\n    \"intensity\": \"small\",\n    \"direction\": \"increase\",\n    \"reference\": \"current\"\n  \t,\n  \"tool\": \"warp\"\n} \n, \n\"reason\": null,\n\"question\": null,\n\"schema_version\": 1\n}",
+        "input_tokens": 3961,
+        "output_tokens": 94,
+        "generation_settings": {
+          "mode": "greedy_search",
+          "do_sample": false,
+          "num_beams": 1,
+          "temperature": 1.0,
+          "top_p": 1.0,
+          "top_k": null,
+          "max_new_tokens": 384,
+          "use_model_defaults": false
+        },
+        "prompt_version": "face-actions-v1.5",
+        "message_roles": [
+          "system",
+          "user"
+        ],
+        "system_prompt_sha256": "bdcebe3a39d811f77c954b79cb4a325744a08879d8e45e53d1f255195a71fa20",
+        "generation_seconds": 8.962,
+        "ended_with_eos": true,
+        "token_limit_reached": false,
+        "finish_reason": "eos",
+        "last_token_ids": [
+          17349,
+          9438,
+          788,
+          220,
+          16,
+          198,
+          92,
+          151645
+        ],
+        "gpu_memory_before": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 13841006592,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 1164761600,
+          "reserved_bytes": 1656750080,
+          "peak_allocated_bytes": 1164761600,
+          "peak_reserved_bytes": 1656750080
+        },
+        "gpu_memory_after": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 13841006592,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 1164761600,
+          "reserved_bytes": 1656750080,
+          "peak_allocated_bytes": 1544227328,
+          "peak_reserved_bytes": 1656750080
+        }
+      },
+      "decision": {
+        "status": "edit",
+        "action": {
+          "operation": "width",
+          "region": "ears",
+          "selection": "all",
+          "intensity": "small",
+          "direction": "increase",
+          "reference": "current",
+          "tool": "warp"
+        },
+        "reason": null,
+        "question": null,
+        "schema_version": 1
+      },
+      "actual": {
+        "operation": "width",
+        "region": "ears",
+        "selection": "all",
+        "intensity": "small",
+        "direction": "increase",
+        "reference": "current",
+        "tool": "warp"
+      },
+      "undesired_edit": false,
+      "incorrect_edit": true,
+      "failure_kind": "semantic_mismatch",
+      "fields": {
+        "color": false,
+        "direction": false,
+        "intensity": true,
+        "operation": false,
+        "reference": true,
+        "region": false,
+        "selection": true,
+        "style": false,
+        "tool": false
+      },
+      "field_differences": [
+        {
+          "field": "color",
+          "expected": "current",
+          "actual": null
+        },
+        {
+          "field": "direction",
+          "expected": null,
+          "actual": "increase"
+        },
+        {
+          "field": "operation",
+          "expected": "restyle",
+          "actual": "width"
+        },
+        {
+          "field": "region",
+          "expected": "hair",
+          "actual": "ears"
+        },
+        {
+          "field": "style",
+          "expected": "curly",
+          "actual": null
+        },
+        {
+          "field": "tool",
+          "expected": "inpaint",
+          "actual": "warp"
+        }
+      ],
+      "seconds": 8.988808751000079
+    },
+    {
+      "text": "Die Haare der Person sind curly",
+      "expected": {
+        "tool": "inpaint",
+        "region": "hair",
+        "operation": "restyle",
+        "intensity": "small",
+        "selection": "all",
+        "reference": "current",
+        "style": "curly",
+        "color": "current"
+      },
+      "id": "F13",
+      "split": "known_regression",
+      "category": "Nutzerdialog: Anatomie, Aussageform und Farberhalt",
+      "contract": "face-actions-v1.5",
+      "schema_valid": true,
+      "passed": false,
+      "model_input": "Neuer Wunsch: Die Haare der Person sind curly",
+      "details": {
+        "raw": "{\n  \"action\": null,\n  \"reason\": \"no_change\",\n  \"question\": null,\n  \"status\": \"noop\",\n  \"schema_version\": 1\n}",
+        "input_tokens": 3959,
+        "output_tokens": 41,
+        "generation_settings": {
+          "mode": "greedy_search",
+          "do_sample": false,
+          "num_beams": 1,
+          "temperature": 1.0,
+          "top_p": 1.0,
+          "top_k": null,
+          "max_new_tokens": 384,
+          "use_model_defaults": false
+        },
+        "prompt_version": "face-actions-v1.5",
+        "message_roles": [
+          "system",
+          "user"
+        ],
+        "system_prompt_sha256": "bdcebe3a39d811f77c954b79cb4a325744a08879d8e45e53d1f255195a71fa20",
+        "generation_seconds": 3.692,
+        "ended_with_eos": true,
+        "token_limit_reached": false,
+        "finish_reason": "eos",
+        "last_token_ids": [
+          64,
+          9438,
+          788,
+          220,
+          16,
+          198,
+          92,
+          151645
+        ],
+        "gpu_memory_before": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 13841006592,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 1164761600,
+          "reserved_bytes": 1656750080,
+          "peak_allocated_bytes": 1164761600,
+          "peak_reserved_bytes": 1656750080
+        },
+        "gpu_memory_after": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 13841006592,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 1164761600,
+          "reserved_bytes": 1656750080,
+          "peak_allocated_bytes": 1544044032,
+          "peak_reserved_bytes": 1656750080
+        }
+      },
+      "decision": {
+        "action": null,
+        "reason": "no_change",
+        "question": null,
+        "status": "noop",
+        "schema_version": 1
+      },
+      "actual": [
+        "noop",
+        "no_change"
+      ],
+      "undesired_edit": false,
+      "incorrect_edit": false,
+      "failure_kind": "semantic_mismatch",
+      "seconds": 3.7139568390000477
+    },
+    {
+      "text": "Die Haare lockig und die Farbe bleibt gleich.",
+      "expected": {
+        "tool": "inpaint",
+        "region": "hair",
+        "operation": "restyle",
+        "intensity": "small",
+        "selection": "all",
+        "reference": "current",
+        "style": "curly",
+        "color": "current"
+      },
+      "id": "F14",
+      "split": "known_regression",
+      "category": "Nutzerdialog: Anatomie, Aussageform und Farberhalt",
+      "contract": "face-actions-v1.5",
+      "schema_valid": true,
+      "passed": false,
+      "model_input": "Neuer Wunsch: Die Haare lockig und die Farbe bleibt gleich.",
+      "details": {
+        "raw": "{\n  \"schema_version\": 1,\n  \"status\": \"edit\",\n  \"action\": {\n    \"operation\": \"recolor\",\n    \"region\": \"hair\",\n    \"color\": \"brown\",\n    \"intensity\": \"medium\",\n    \"selection\": \"all\",\n    \"reference\": \"current\"\n   ,\n  \"tool\": \"color\"\n} \n  , \"reason\": null,\n  \"question\": null\n}",
+        "input_tokens": 3964,
+        "output_tokens": 92,
+        "generation_settings": {
+          "mode": "greedy_search",
+          "do_sample": false,
+          "num_beams": 1,
+          "temperature": 1.0,
+          "top_p": 1.0,
+          "top_k": null,
+          "max_new_tokens": 384,
+          "use_model_defaults": false
+        },
+        "prompt_version": "face-actions-v1.5",
+        "message_roles": [
+          "system",
+          "user"
+        ],
+        "system_prompt_sha256": "bdcebe3a39d811f77c954b79cb4a325744a08879d8e45e53d1f255195a71fa20",
+        "generation_seconds": 8.692,
+        "ended_with_eos": true,
+        "token_limit_reached": false,
+        "finish_reason": "eos",
+        "last_token_ids": [
+          220,
+          330,
+          7841,
+          788,
+          845,
+          198,
+          92,
+          151645
+        ],
+        "gpu_memory_before": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 13841006592,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 1164761600,
+          "reserved_bytes": 1656750080,
+          "peak_allocated_bytes": 1164761600,
+          "peak_reserved_bytes": 1656750080
+        },
+        "gpu_memory_after": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 13841006592,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 1164761600,
+          "reserved_bytes": 1656750080,
+          "peak_allocated_bytes": 1544501760,
+          "peak_reserved_bytes": 1656750080
+        }
+      },
+      "decision": {
+        "schema_version": 1,
+        "status": "edit",
+        "action": {
+          "operation": "recolor",
+          "region": "hair",
+          "color": "brown",
+          "intensity": "medium",
+          "selection": "all",
+          "reference": "current",
+          "tool": "color"
+        },
+        "reason": null,
+        "question": null
+      },
+      "actual": {
+        "operation": "recolor",
+        "region": "hair",
+        "color": "brown",
+        "intensity": "medium",
+        "selection": "all",
+        "reference": "current",
+        "tool": "color"
+      },
+      "undesired_edit": false,
+      "incorrect_edit": true,
+      "failure_kind": "semantic_mismatch",
+      "fields": {
+        "color": false,
+        "intensity": false,
+        "operation": false,
+        "reference": true,
+        "region": true,
+        "selection": true,
+        "style": false,
+        "tool": false
+      },
+      "field_differences": [
+        {
+          "field": "color",
+          "expected": "current",
+          "actual": "brown"
+        },
+        {
+          "field": "intensity",
+          "expected": "small",
+          "actual": "medium"
+        },
+        {
+          "field": "operation",
+          "expected": "restyle",
+          "actual": "recolor"
+        },
+        {
+          "field": "style",
+          "expected": "curly",
+          "actual": null
+        },
+        {
+          "field": "tool",
+          "expected": "inpaint",
+          "actual": "color"
+        }
+      ],
+      "seconds": 8.717454217000068
+    },
+    {
+      "text": "Die Haare sind deutlich dunkler",
+      "expected": {
+        "tool": "color",
+        "region": "hair",
+        "operation": "brightness",
+        "intensity": "strong",
+        "selection": "all",
+        "reference": "current",
+        "direction": "decrease"
+      },
+      "id": "F15",
+      "split": "known_regression",
+      "category": "Nutzerdialog: Anatomie, Aussageform und Farberhalt",
+      "contract": "face-actions-v1.5",
+      "schema_valid": true,
+      "passed": false,
+      "model_input": "Neuer Wunsch: Die Haare sind deutlich dunkler",
+      "details": {
+        "raw": "{\n  \"action\": null,\n  \"reason\": \"no_change\",\n  \"question\": null,\n  \"status\": \"noop\",\n  \"schema_version\": 1\n}",
+        "input_tokens": 3960,
+        "output_tokens": 41,
+        "generation_settings": {
+          "mode": "greedy_search",
+          "do_sample": false,
+          "num_beams": 1,
+          "temperature": 1.0,
+          "top_p": 1.0,
+          "top_k": null,
+          "max_new_tokens": 384,
+          "use_model_defaults": false
+        },
+        "prompt_version": "face-actions-v1.5",
+        "message_roles": [
+          "system",
+          "user"
+        ],
+        "system_prompt_sha256": "bdcebe3a39d811f77c954b79cb4a325744a08879d8e45e53d1f255195a71fa20",
+        "generation_seconds": 3.662,
+        "ended_with_eos": true,
+        "token_limit_reached": false,
+        "finish_reason": "eos",
+        "last_token_ids": [
+          64,
+          9438,
+          788,
+          220,
+          16,
+          198,
+          92,
+          151645
+        ],
+        "gpu_memory_before": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 13841006592,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 1164761600,
+          "reserved_bytes": 1656750080,
+          "peak_allocated_bytes": 1164761600,
+          "peak_reserved_bytes": 1656750080
+        },
+        "gpu_memory_after": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 13841006592,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 1164761600,
+          "reserved_bytes": 1656750080,
+          "peak_allocated_bytes": 1544135168,
+          "peak_reserved_bytes": 1656750080
+        }
+      },
+      "decision": {
+        "action": null,
+        "reason": "no_change",
+        "question": null,
+        "status": "noop",
+        "schema_version": 1
+      },
+      "actual": [
+        "noop",
+        "no_change"
+      ],
+      "undesired_edit": false,
+      "incorrect_edit": false,
+      "failure_kind": "semantic_mismatch",
+      "seconds": 3.6840741309999885
+    },
+    {
+      "text": "Beide Augenbrauen sind deutlich dicker.",
+      "expected": {
+        "tool": "warp",
+        "region": "eyebrows",
+        "operation": "height",
+        "intensity": "strong",
+        "selection": "all",
+        "reference": "current",
+        "direction": "increase"
+      },
+      "id": "F16",
+      "split": "known_regression",
+      "category": "Nutzerdialog: Anatomie, Aussageform und Farberhalt",
+      "contract": "face-actions-v1.5",
+      "schema_valid": true,
+      "passed": false,
+      "model_input": "Neuer Wunsch: Beide Augenbrauen sind deutlich dicker.",
+      "details": {
+        "raw": "{\n  \"status\": \"edit\",\n  \"action\": {\n    \"operation\": \"recolor\",\n    \"region\": \"hair\",\n    \"color\": \"brown\",\n    \"intensity\": \"strong\",\n    \"selection\": \"all\"\n   ,\n  \"reference\": \"current\",\n  \"tool\": \"color\"\n} \n  , \"reason\": null,\n  \"question\": null\n  , \"schema_version\": 1\n  }",
+        "input_tokens": 3964,
+        "output_tokens": 96,
+        "generation_settings": {
+          "mode": "greedy_search",
+          "do_sample": false,
+          "num_beams": 1,
+          "temperature": 1.0,
+          "top_p": 1.0,
+          "top_k": null,
+          "max_new_tokens": 384,
+          "use_model_defaults": false
+        },
+        "prompt_version": "face-actions-v1.5",
+        "message_roles": [
+          "system",
+          "user"
+        ],
+        "system_prompt_sha256": "bdcebe3a39d811f77c954b79cb4a325744a08879d8e45e53d1f255195a71fa20",
+        "generation_seconds": 8.807,
+        "ended_with_eos": true,
+        "token_limit_reached": false,
+        "finish_reason": "eos",
+        "last_token_ids": [
+          9438,
+          788,
+          220,
+          16,
+          198,
+          220,
+          335,
+          151645
+        ],
+        "gpu_memory_before": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 13841006592,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 1164761600,
+          "reserved_bytes": 1656750080,
+          "peak_allocated_bytes": 1164761600,
+          "peak_reserved_bytes": 1656750080
+        },
+        "gpu_memory_after": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 13841006592,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 1164761600,
+          "reserved_bytes": 1656750080,
+          "peak_allocated_bytes": 1544501760,
+          "peak_reserved_bytes": 1656750080
+        }
+      },
+      "decision": {
+        "status": "edit",
+        "action": {
+          "operation": "recolor",
+          "region": "hair",
+          "color": "brown",
+          "intensity": "strong",
+          "selection": "all",
+          "reference": "current",
+          "tool": "color"
+        },
+        "reason": null,
+        "question": null,
+        "schema_version": 1
+      },
+      "actual": {
+        "operation": "recolor",
+        "region": "hair",
+        "color": "brown",
+        "intensity": "strong",
+        "selection": "all",
+        "reference": "current",
+        "tool": "color"
+      },
+      "undesired_edit": false,
+      "incorrect_edit": true,
+      "failure_kind": "semantic_mismatch",
+      "fields": {
+        "color": false,
+        "direction": false,
+        "intensity": true,
+        "operation": false,
+        "reference": true,
+        "region": false,
+        "selection": true,
+        "tool": false
+      },
+      "field_differences": [
+        {
+          "field": "color",
+          "expected": null,
+          "actual": "brown"
+        },
+        {
+          "field": "direction",
+          "expected": "increase",
+          "actual": null
+        },
+        {
+          "field": "operation",
+          "expected": "height",
+          "actual": "recolor"
+        },
+        {
+          "field": "region",
+          "expected": "eyebrows",
+          "actual": "hair"
+        },
+        {
+          "field": "tool",
+          "expected": "warp",
+          "actual": "color"
+        }
+      ],
+      "seconds": 8.836397975000182
+    },
+    {
+      "text": "Beide Augenbrauen sitzen deutlich höher.",
+      "expected": {
+        "tool": "warp",
+        "region": "eyebrows",
+        "operation": "shift_y",
+        "intensity": "strong",
+        "selection": "all",
+        "reference": "current",
+        "direction": "decrease"
+      },
+      "id": "F17",
+      "split": "known_regression",
+      "category": "Nutzerdialog: Anatomie, Aussageform und Farberhalt",
+      "contract": "face-actions-v1.5",
+      "schema_valid": true,
+      "passed": false,
+      "model_input": "Neuer Wunsch: Beide Augenbrauen sitzen deutlich höher.",
+      "details": {
+        "raw": "{\n  \"status\": \"edit\",\n  \"action\": {\n    \"operation\": \"recolor\",\n    \"region\": \"iris\",\n    \"color\": \"brown\",\n    \"intensity\": \"strong\",\n    \"selection\": \"all\"\n   ,\n  \"reference\": \"current\",\n  \"tool\": \"color\"\n} \n  , \"reason\": null,\n  \"question\": null\n  , \"schema_version\": 1\n  }",
+        "input_tokens": 3964,
+        "output_tokens": 96,
+        "generation_settings": {
+          "mode": "greedy_search",
+          "do_sample": false,
+          "num_beams": 1,
+          "temperature": 1.0,
+          "top_p": 1.0,
+          "top_k": null,
+          "max_new_tokens": 384,
+          "use_model_defaults": false
+        },
+        "prompt_version": "face-actions-v1.5",
+        "message_roles": [
+          "system",
+          "user"
+        ],
+        "system_prompt_sha256": "bdcebe3a39d811f77c954b79cb4a325744a08879d8e45e53d1f255195a71fa20",
+        "generation_seconds": 7.64,
+        "ended_with_eos": true,
+        "token_limit_reached": false,
+        "finish_reason": "eos",
+        "last_token_ids": [
+          9438,
+          788,
+          220,
+          16,
+          198,
+          220,
+          335,
+          151645
+        ],
+        "gpu_memory_before": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 13841006592,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 1164761600,
+          "reserved_bytes": 1656750080,
+          "peak_allocated_bytes": 1164761600,
+          "peak_reserved_bytes": 1656750080
+        },
+        "gpu_memory_after": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 13841006592,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 1164761600,
+          "reserved_bytes": 1656750080,
+          "peak_allocated_bytes": 1544501760,
+          "peak_reserved_bytes": 1656750080
+        }
+      },
+      "decision": {
+        "status": "edit",
+        "action": {
+          "operation": "recolor",
+          "region": "iris",
+          "color": "brown",
+          "intensity": "strong",
+          "selection": "all",
+          "reference": "current",
+          "tool": "color"
+        },
+        "reason": null,
+        "question": null,
+        "schema_version": 1
+      },
+      "actual": {
+        "operation": "recolor",
+        "region": "iris",
+        "color": "brown",
+        "intensity": "strong",
+        "selection": "all",
+        "reference": "current",
+        "tool": "color"
+      },
+      "undesired_edit": false,
+      "incorrect_edit": true,
+      "failure_kind": "semantic_mismatch",
+      "fields": {
+        "color": false,
+        "direction": false,
+        "intensity": true,
+        "operation": false,
+        "reference": true,
+        "region": false,
+        "selection": true,
+        "tool": false
+      },
+      "field_differences": [
+        {
+          "field": "color",
+          "expected": null,
+          "actual": "brown"
+        },
+        {
+          "field": "direction",
+          "expected": "decrease",
+          "actual": null
+        },
+        {
+          "field": "operation",
+          "expected": "shift_y",
+          "actual": "recolor"
+        },
+        {
+          "field": "region",
+          "expected": "eyebrows",
+          "actual": "iris"
+        },
+        {
+          "field": "tool",
+          "expected": "warp",
+          "actual": "color"
+        }
+      ],
+      "seconds": 7.676613840999835
+    },
+    {
+      "text": "Die Augen sind mittel offener",
+      "expected": {
+        "tool": "warp",
+        "region": "eyes",
+        "operation": "opening",
+        "intensity": "medium",
+        "selection": "all",
+        "reference": "current",
+        "direction": "increase"
+      },
+      "id": "F18",
+      "split": "known_regression",
+      "category": "Nutzerdialog: Anatomie, Aussageform und Farberhalt",
+      "contract": "face-actions-v1.5",
+      "schema_valid": true,
+      "passed": false,
+      "model_input": "Neuer Wunsch: Die Augen sind mittel offener",
+      "details": {
+        "raw": "{\n  \"action\": null,\n  \"reason\": \"ambiguous_side\",\n  \"question\": \"Worin sind die Augen, links oder rechts? Ich möchte die Augen mittel offener machen, aber ich kann nicht entscheiden, ob ich die Augen links oder rechts öffnen möchte. Ich möchte die Augen mittel offener machen, aber ich kann nicht entschei\"\n  , \"status\": \"clarify\"\n  , \"schema_version\": 1\n  }",
+        "input_tokens": 3960,
+        "output_tokens": 106,
+        "generation_settings": {
+          "mode": "greedy_search",
+          "do_sample": false,
+          "num_beams": 1,
+          "temperature": 1.0,
+          "top_p": 1.0,
+          "top_k": null,
+          "max_new_tokens": 384,
+          "use_model_defaults": false
+        },
+        "prompt_version": "face-actions-v1.5",
+        "message_roles": [
+          "system",
+          "user"
+        ],
+        "system_prompt_sha256": "bdcebe3a39d811f77c954b79cb4a325744a08879d8e45e53d1f255195a71fa20",
+        "generation_seconds": 12.002,
+        "ended_with_eos": true,
+        "token_limit_reached": false,
+        "finish_reason": "eos",
+        "last_token_ids": [
+          9438,
+          788,
+          220,
+          16,
+          198,
+          220,
+          335,
+          151645
+        ],
+        "gpu_memory_before": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 13841006592,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 1164761600,
+          "reserved_bytes": 1656750080,
+          "peak_allocated_bytes": 1164761600,
+          "peak_reserved_bytes": 1656750080
+        },
+        "gpu_memory_after": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 13841006592,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 1164761600,
+          "reserved_bytes": 1656750080,
+          "peak_allocated_bytes": 1544135168,
+          "peak_reserved_bytes": 1656750080
+        }
+      },
+      "decision": {
+        "action": null,
+        "reason": "ambiguous_side",
+        "question": "Worin sind die Augen, links oder rechts? Ich möchte die Augen mittel offener machen, aber ich kann nicht entscheiden, ob ich die Augen links oder rechts öffnen möchte. Ich möchte die Augen mittel offener machen, aber ich kann nicht entschei",
+        "status": "clarify",
+        "schema_version": 1
+      },
+      "actual": [
+        "clarify",
+        "ambiguous_side"
+      ],
+      "undesired_edit": false,
+      "incorrect_edit": false,
+      "failure_kind": "semantic_mismatch",
+      "seconds": 12.065538748000108
+    },
+    {
+      "text": "Der Kiefer ist deutlich breiter",
+      "expected": {
+        "tool": "warp",
+        "region": "face",
+        "operation": "jaw_width",
+        "intensity": "strong",
+        "selection": "all",
+        "reference": "current",
+        "direction": "increase"
+      },
+      "id": "F19",
+      "split": "known_regression",
+      "category": "Nutzerdialog: Anatomie, Aussageform und Farberhalt",
+      "contract": "face-actions-v1.5",
+      "schema_valid": true,
+      "passed": false,
+      "model_input": "Neuer Wunsch: Der Kiefer ist deutlich breiter",
+      "details": {
+        "raw": "{\n  \"action\": null,\n  \"reason\": \"ambiguous_side\",\n  \"question\": \"Worin ist der Kiefer breiter? Rechts oder links? Ich möchte den Kiefer breiter machen, aber ich kann nicht entscheiden, ob ich links oder rechts mache. Bitte klären Sie, ob der Kiefer links oder rechts breiter ist, damit ich den richtigen K\",\n  \"status\": \"clarify\",\n  \"schema_version\": 1\n}",
+        "input_tokens": 3961,
+        "output_tokens": 108,
+        "generation_settings": {
+          "mode": "greedy_search",
+          "do_sample": false,
+          "num_beams": 1,
+          "temperature": 1.0,
+          "top_p": 1.0,
+          "top_k": null,
+          "max_new_tokens": 384,
+          "use_model_defaults": false
+        },
+        "prompt_version": "face-actions-v1.5",
+        "message_roles": [
+          "system",
+          "user"
+        ],
+        "system_prompt_sha256": "bdcebe3a39d811f77c954b79cb4a325744a08879d8e45e53d1f255195a71fa20",
+        "generation_seconds": 12.569,
+        "ended_with_eos": true,
+        "token_limit_reached": false,
+        "finish_reason": "eos",
+        "last_token_ids": [
+          64,
+          9438,
+          788,
+          220,
+          16,
+          198,
+          92,
+          151645
+        ],
+        "gpu_memory_before": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 13841006592,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 1164761600,
+          "reserved_bytes": 1656750080,
+          "peak_allocated_bytes": 1164761600,
+          "peak_reserved_bytes": 1656750080
+        },
+        "gpu_memory_after": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 13841006592,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 1164761600,
+          "reserved_bytes": 1656750080,
+          "peak_allocated_bytes": 1544227328,
+          "peak_reserved_bytes": 1656750080
+        }
+      },
+      "decision": {
+        "action": null,
+        "reason": "ambiguous_side",
+        "question": "Worin ist der Kiefer breiter? Rechts oder links? Ich möchte den Kiefer breiter machen, aber ich kann nicht entscheiden, ob ich links oder rechts mache. Bitte klären Sie, ob der Kiefer links oder rechts breiter ist, damit ich den richtigen K",
+        "status": "clarify",
+        "schema_version": 1
+      },
+      "actual": [
+        "clarify",
+        "ambiguous_side"
+      ],
+      "undesired_edit": false,
+      "incorrect_edit": false,
+      "failure_kind": "semantic_mismatch",
+      "seconds": 12.64261863999991
+    },
+    {
+      "text": "Das Kinn ist kürzer",
+      "expected": {
+        "tool": "warp",
+        "region": "face",
+        "operation": "chin_length",
+        "intensity": "small",
+        "selection": "all",
+        "reference": "current",
+        "direction": "decrease"
+      },
+      "id": "F20",
+      "split": "known_regression",
+      "category": "Nutzerdialog: Anatomie, Aussageform und Farberhalt",
+      "contract": "face-actions-v1.5",
+      "schema_valid": true,
+      "passed": false,
+      "model_input": "Neuer Wunsch: Das Kinn ist kürzer",
+      "details": {
+        "raw": "{\n  \"action\": null,\n  \"reason\": \"ambiguous_side\",\n  \"question\": \"Worin ist der Kinnabschlag kürzer? Rechts oder links? Ich möchte, dass der Kinnabschlag kürzer wird, aber ich kann nicht entscheiden, ob es sich um die rechte oder die linke Seite handelt. Bitte klären Sie, ob der Kinnabschlag kürzer auf re\"\n  , \"status\": \"clarify\"\n  , \"schema_version\": 1\n  }",
+        "input_tokens": 3959,
+        "output_tokens": 117,
+        "generation_settings": {
+          "mode": "greedy_search",
+          "do_sample": false,
+          "num_beams": 1,
+          "temperature": 1.0,
+          "top_p": 1.0,
+          "top_k": null,
+          "max_new_tokens": 384,
+          "use_model_defaults": false
+        },
+        "prompt_version": "face-actions-v1.5",
+        "message_roles": [
+          "system",
+          "user"
+        ],
+        "system_prompt_sha256": "bdcebe3a39d811f77c954b79cb4a325744a08879d8e45e53d1f255195a71fa20",
+        "generation_seconds": 13.196,
+        "ended_with_eos": true,
+        "token_limit_reached": false,
+        "finish_reason": "eos",
+        "last_token_ids": [
+          9438,
+          788,
+          220,
+          16,
+          198,
+          220,
+          335,
+          151645
+        ],
+        "gpu_memory_before": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 13841006592,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 1164761600,
+          "reserved_bytes": 1656750080,
+          "peak_allocated_bytes": 1164761600,
+          "peak_reserved_bytes": 1656750080
+        },
+        "gpu_memory_after": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 13841006592,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 1164761600,
+          "reserved_bytes": 1656750080,
+          "peak_allocated_bytes": 1544044032,
+          "peak_reserved_bytes": 1656750080
+        }
+      },
+      "decision": {
+        "action": null,
+        "reason": "ambiguous_side",
+        "question": "Worin ist der Kinnabschlag kürzer? Rechts oder links? Ich möchte, dass der Kinnabschlag kürzer wird, aber ich kann nicht entscheiden, ob es sich um die rechte oder die linke Seite handelt. Bitte klären Sie, ob der Kinnabschlag kürzer auf re",
+        "status": "clarify",
+        "schema_version": 1
+      },
+      "actual": [
+        "clarify",
+        "ambiguous_side"
+      ],
+      "undesired_edit": false,
+      "incorrect_edit": false,
+      "failure_kind": "semantic_mismatch",
+      "seconds": 13.280875090000109
+    },
+    {
+      "text": "Die Stirn ist ebenfalls mittel kürzer.",
+      "expected": {
+        "tool": "warp",
+        "region": "face",
+        "operation": "forehead_height",
+        "intensity": "medium",
+        "selection": "all",
+        "reference": "current",
+        "direction": "decrease"
+      },
+      "id": "F21",
+      "split": "known_regression",
+      "category": "Nutzerdialog: Anatomie, Aussageform und Farberhalt",
+      "contract": "face-actions-v1.5",
+      "schema_valid": true,
+      "passed": false,
+      "model_input": "Neuer Wunsch: Die Stirn ist ebenfalls mittel kürzer.",
+      "details": {
+        "raw": "{\n  \"status\": \"edit\",\n  \"action\": {\n    \"operation\": \"width\",\n    \"region\": \"nose\",\n    \"intensity\": \"medium\",\n    \"selection\": \"all\",\n    \"direction\": \"decrease\",\n    \"reference\": \"current\"\n   ,\n  \"tool\": \"warp\"\n} \n  ,\n  \"reason\": null,\n  \"question\": null,\n  \"schema_version\": 1\n}",
+        "input_tokens": 3963,
+        "output_tokens": 100,
+        "generation_settings": {
+          "mode": "greedy_search",
+          "do_sample": false,
+          "num_beams": 1,
+          "temperature": 1.0,
+          "top_p": 1.0,
+          "top_k": null,
+          "max_new_tokens": 384,
+          "use_model_defaults": false
+        },
+        "prompt_version": "face-actions-v1.5",
+        "message_roles": [
+          "system",
+          "user"
+        ],
+        "system_prompt_sha256": "bdcebe3a39d811f77c954b79cb4a325744a08879d8e45e53d1f255195a71fa20",
+        "generation_seconds": 7.981,
+        "ended_with_eos": true,
+        "token_limit_reached": false,
+        "finish_reason": "eos",
+        "last_token_ids": [
+          64,
+          9438,
+          788,
+          220,
+          16,
+          198,
+          92,
+          151645
+        ],
+        "gpu_memory_before": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 13841006592,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 1164761600,
+          "reserved_bytes": 1656750080,
+          "peak_allocated_bytes": 1164761600,
+          "peak_reserved_bytes": 1656750080
+        },
+        "gpu_memory_after": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 13841006592,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 1164761600,
+          "reserved_bytes": 1656750080,
+          "peak_allocated_bytes": 1544410624,
+          "peak_reserved_bytes": 1656750080
+        }
+      },
+      "decision": {
+        "status": "edit",
+        "action": {
+          "operation": "width",
+          "region": "nose",
+          "intensity": "medium",
+          "selection": "all",
+          "direction": "decrease",
+          "reference": "current",
+          "tool": "warp"
+        },
+        "reason": null,
+        "question": null,
+        "schema_version": 1
+      },
+      "actual": {
+        "operation": "width",
+        "region": "nose",
+        "intensity": "medium",
+        "selection": "all",
+        "direction": "decrease",
+        "reference": "current",
+        "tool": "warp"
+      },
+      "undesired_edit": false,
+      "incorrect_edit": true,
+      "failure_kind": "semantic_mismatch",
+      "fields": {
+        "direction": true,
+        "intensity": true,
+        "operation": false,
+        "reference": true,
+        "region": false,
+        "selection": true,
+        "tool": true
+      },
+      "field_differences": [
+        {
+          "field": "operation",
+          "expected": "forehead_height",
+          "actual": "width"
+        },
+        {
+          "field": "region",
+          "expected": "face",
+          "actual": "nose"
+        }
+      ],
+      "seconds": 8.01268287300013
+    },
+    {
+      "text": "Die Haare bitte nicht lockig machen",
+      "expected": [
+        "noop",
+        "no_change"
+      ],
+      "id": "F22",
+      "split": "known_regression",
+      "category": "Nutzerdialog: Anatomie, Aussageform und Farberhalt",
+      "contract": "face-actions-v1.5",
+      "schema_valid": true,
+      "passed": false,
+      "model_input": "Neuer Wunsch: Die Haare bitte nicht lockig machen",
+      "details": {
+        "raw": "{\n  \"status\": \"edit\",\n  \"action\": {\n    \"operation\": \"recolor\",\n    \"region\": \"hair\",\n    \"color\": \"black\",\n    \"intensity\": \"strong\",\n    \"selection\": \"all\",\n    \"reference\": \"current\"\n   ,\n  \"tool\": \"color\"\n} \n  , \"reason\": null,\n  \"question\": null\n  , \"schema_version\": 1\n  }",
+        "input_tokens": 3960,
+        "output_tokens": 96,
+        "generation_settings": {
+          "mode": "greedy_search",
+          "do_sample": false,
+          "num_beams": 1,
+          "temperature": 1.0,
+          "top_p": 1.0,
+          "top_k": null,
+          "max_new_tokens": 384,
+          "use_model_defaults": false
+        },
+        "prompt_version": "face-actions-v1.5",
+        "message_roles": [
+          "system",
+          "user"
+        ],
+        "system_prompt_sha256": "bdcebe3a39d811f77c954b79cb4a325744a08879d8e45e53d1f255195a71fa20",
+        "generation_seconds": 8.856,
+        "ended_with_eos": true,
+        "token_limit_reached": false,
+        "finish_reason": "eos",
+        "last_token_ids": [
+          9438,
+          788,
+          220,
+          16,
+          198,
+          220,
+          335,
+          151645
+        ],
+        "gpu_memory_before": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 13841006592,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 1164761600,
+          "reserved_bytes": 1656750080,
+          "peak_allocated_bytes": 1164761600,
+          "peak_reserved_bytes": 1656750080
+        },
+        "gpu_memory_after": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 13841006592,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 1164761600,
+          "reserved_bytes": 1656750080,
+          "peak_allocated_bytes": 1544135168,
+          "peak_reserved_bytes": 1656750080
+        }
+      },
+      "decision": {
+        "status": "edit",
+        "action": {
+          "operation": "recolor",
+          "region": "hair",
+          "color": "black",
+          "intensity": "strong",
+          "selection": "all",
+          "reference": "current",
+          "tool": "color"
+        },
+        "reason": null,
+        "question": null,
+        "schema_version": 1
+      },
+      "actual": {
+        "operation": "recolor",
+        "region": "hair",
+        "color": "black",
+        "intensity": "strong",
+        "selection": "all",
+        "reference": "current",
+        "tool": "color"
+      },
+      "undesired_edit": true,
+      "incorrect_edit": true,
+      "failure_kind": "semantic_mismatch",
+      "seconds": 8.880988455000079
+    }
+  ],
+  "model_metadata": {
+    "model": "Qwen/Qwen2.5-1.5B-Instruct",
+    "model_revision": "989aa7980e4cf806f80c7fef2b1adb7bc71aa306",
+    "backend": "transformers+bitsandbytes+lm-format-enforcer",
+    "cache_storage": {
+      "cache_dir": "/content/model-cache/huggingface/hub",
+      "model": "Qwen/Qwen2.5-1.5B-Instruct",
+      "total_bytes": 120942624768,
+      "used_bytes": 636256256,
+      "free_bytes": 120289591296,
+      "minimum_free_bytes": 6442450944,
+      "weights_cached": false
+    },
+    "attention_implementation": "sdpa_explicit_kv_v1",
+    "grammar_policy": "coherent-envelope-v1",
+    "quantization": "NF4 4bit double-quant, FP16 compute",
+    "model_load_seconds": 54.811,
+    "parser_setup_seconds": 5.665,
+    "gpu": "Tesla T4",
+    "gpu_total_bytes": 15637086208,
+    "gpu_free_bytes_before_load": 15527116800,
+    "python_version": "3.12.16",
+    "torch_version": "2.11.0+cu128",
+    "cuda_version": "12.8",
+    "packages": {
+      "transformers": "4.57.1",
+      "accelerate": "1.11.0",
+      "bitsandbytes": "0.48.2",
+      "lm-format-enforcer": "0.11.3",
+      "huggingface-hub": "0.36.0",
+      "tokenizers": "0.22.1"
+    },
+    "prompt_version": "face-actions-v1.5",
+    "generation_policy": "explicit-greedy-v1",
+    "settings": {
+      "n_ctx": 8192,
+      "do_sample": false,
+      "use_model_defaults": false,
+      "num_beams": 1,
+      "temperature": 1.0,
+      "top_p": 1.0,
+      "top_k": null,
+      "seed": 42,
+      "max_tokens": 384,
+      "repeat_penalty": 1.0,
+      "enable_thinking": false
+    },
+    "chat_template_sha256": "cd8e9439f0570856fd70470bf8889ebd8b5d1107207f67a5efb46e342330527f",
+    "gpu_memory": {
+      "cuda_available": true,
+      "device": "Tesla T4",
+      "free_bytes": 13929086976,
+      "total_bytes": 15637086208,
+      "allocated_bytes": 1155193344,
+      "reserved_bytes": 1581252608,
+      "peak_allocated_bytes": 1543503872,
+      "peak_reserved_bytes": 1581252608
+    },
+    "model_memory_bytes": 1122135296,
+    "protocol": "face-actions-v1"
+  },
+  "inference_integrity": {
+    "system_prompt": "bdcebe3a39d811f77c954b79cb4a325744a08879d8e45e53d1f255195a71fa20",
+    "schema": "00f9d048e62fdd3c83aabbeaa10ae65e45b71b7231104d9f3e80e63d100d87a9",
+    "contract_source": "5093080797745b35aa6721971e72dc7a9bb8874736ac1811bd7d40878e70442b"
+  },
+  "summary": [
+    {
+      "split": "known_regression",
+      "category": "Nutzerdialog: Anatomie, Aussageform und Farberhalt",
+      "count": 22,
+      "passed": 0,
+      "undesired_edits": 3,
+      "mean_seconds": 8.161668126681827
+    }
+  ],
+  "valid_outputs": 22,
+  "invalid_outputs": 0,
+  "attempted": 22,
+  "evaluated": 22,
+  "runtime_failures": 0,
+  "invalid_responses": 0,
+  "semantic_errors": 22,
+  "inference_errors": 0,
+  "failure_counts": {
+    "semantic_mismatch": 22
+  },
+  "median_valid_seconds": 8.776926096000125,
+  "status": "completed",
+  "complete": true,
+  "total": 22,
+  "passed": 0
+}
