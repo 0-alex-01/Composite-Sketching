@@ -11,6 +11,12 @@ import tomllib
 ROOT=Path(__file__).resolve().parents[2];sys.path.insert(0,str(ROOT))
 from src.integrated_prototype.prepare_colab import bundle
 
+QWEN_SINGLE_NOTEBOOKS={
+    'qwen2.5-1.5b':'qwen25_1_5b_colab.ipynb',
+    'qwen3-4b':'qwen3_4b_colab.ipynb',
+    'qwen3-14b':'qwen3_14b_colab.ipynb',
+}
+
 
 def snapshot():
     with ZipFile(BytesIO(bundle())) as archive:files={name:archive.read(name) for name in archive.namelist() if name!='manifest.json'}
@@ -26,20 +32,64 @@ def snapshot():
     return stream.getvalue()
 
 
-def build(kind):
+def build(kind,*,model_profile=None):
+    if model_profile is not None and (kind!='qwen' or model_profile not in QWEN_SINGLE_NOTEBOOKS):
+        raise ValueError('Ein einzelnes Modellprofil ist nur für die drei Qwen-Notebooks verfügbar.')
     if kind in ('retrieval','retrieval_legacy'):
         return build_retrieval(kind=='retrieval_legacy')
+    if kind=='methods':
+        from evaluation.scripts.method_notebooks import build as build_methods
+        return build_methods()
+    if kind=='qwen':
+        from src.llm_edit.colab_runtime import MODEL_PROFILES
+        profiles=[model_profile] if model_profile else list(MODEL_PROFILES)
+        title=(MODEL_PROFILES[model_profile]['model'].split('/')[-1] if model_profile else 'Qwen')
     cells=[]
     def add(type_,text):
         cell=dict(cell_type=type_,metadata={},source=text.splitlines(keepends=True))
         if type_=='code':cell.update(execution_count=None,outputs=[])
         cells.append(cell)
-    add('markdown',('# Qwen: standardisierter deutscher Sprachvergleich' if kind=='qwen' else '# Bildbearbeitungsverfahren auf drei austauschbaren Gesichtern')+
+    add('markdown',('# '+title+': Sprachtest für das Poster' if kind=='qwen' else '# Bildbearbeitungsverfahren auf drei austauschbaren Gesichtern')+
         '\n\nDieses Notebook enthält ausschließlich Quellcode, Konfiguration und textuelle Testfälle. '
         'GPU-Lauf und Paketinstallation sind noch nicht real in Colab geprüft. Vorhandene Gewichte werden aus Caches genutzt. '
-        'Große Downloads bleiben standardmäßig ausgeschaltet. Keine Bilder werden veröffentlicht. '
+        +('Fehlende Gewichte werden bei ALLOW_MODEL_DOWNLOAD=True im lokalen Colab-Cache gespeichert; Ergebnisse bleiben auf Drive. ' if kind=='qwen' else 'Große Downloads bleiben standardmäßig ausgeschaltet. ')+
+        'Keine Bilder werden veröffentlicht. '
         'Rohantworten, nicht ausgeführte Versuche und Messwerte werden getrennt gespeichert.')
     if kind=='qwen':
+        selection=(f'Dieses Notebook lädt ausschließlich **{title}** und prüft dieselben **116 Fallinstanzen** '
+            if model_profile else 'Standardmäßig werden alle drei Modelle nacheinander mit denselben **116 Fallinstanzen** geprüft ')
+        add('markdown','## Poster-Test ausführen\n\n'
+            'Drive-Pfade prüfen, eine Python-3.12-GPU-Laufzeit wählen und **alle Zellen ausführen**. '
+            'Nach einem Codeupdate genügt ein Python-Sitzungsneustart; die VM nicht löschen, damit lokale Gewichte erhalten bleiben. '
+            +selection+
+            '(74 + 20 + 22; 115 unterschiedliche Modellrequests). Große Gewichte liegen standardmäßig unter '
+            '`/content/model-cache`, nur Ergebnisse auf Drive. Der lokale Gewichtscache verschwindet beim Zurücksetzen '
+            'der Laufzeit; ein vorhandener privater Drive-Cache kann bei genügend Platz ausdrücklich gewählt werden. '
+            'Fünf Kontrollfälle je Modell laufen vorher und zählen nicht zusätzlich in die Poster-Quote. '
+            'Ungültige Modellantworten in den Kontrollen verhindern den vollständigen Test nicht. '
+            'CUDA-Speicherfehler oder fehlende Attention-Kernel stoppen dagegen das betroffene Modell sofort. '
+            'Ein technischer Abbruch ohne Antwort ist keine 0-%-Qualitätsquote. '
+            'Erzeugt werden eine Tabelle, farbige Diagramme auf weißem Hintergrund und ein eigenes Ergebnis-ZIP. '
+            'Es handelt sich um bekannte Regressions-/Entwicklungsfälle, nicht um einen unabhängigen Testdatensatz. '
+            'Für eine reine Kurzdiagnose stattdessen `RUN_FULL_EVALUATION=False` und ein einzelnes Profil wählen.')
+        add('code',"RUN_MODELS=True\nRUN_FULL_EVALUATION=True\n"
+            f"MODEL_PROFILES={profiles!r}\n"
+            "ALLOW_MODEL_DOWNLOAD=True  # fehlende Gewichte im lokalen Colab-Cache speichern; False = nur Cache\n"
+            "USE_DRIVE=True\n"
+            "PROJECT_FOLDER='/content/drive/MyDrive/Composite-Sketching/ffhq-shared'\n"
+            "MODEL_CACHE_ROOT='/content/model-cache'  # Gewichte lokal; unabhängig vom Ergebnisordner auf Drive\n"
+            "RESULTS_ROOT=PROJECT_FOLDER+'/cache/evaluation/qwen'\n"
+            "# Ohne Drive: USE_DRIVE=False und RESULTS_ROOT bewusst auf /content/... setzen.\n")
+        if model_profile:
+            add('markdown','## Getrennte Laufzeiten verwenden\n\n'
+                'Die drei Einzelnotebooks nacheinander in jeweils einer eigenen GPU-Laufzeit ausführen. '
+                'Wird eine bestehende Laufzeit für ein anderes Modell wiederverwendet, vorher die Python-Sitzung neu starten; '
+                'das Öffnen einer anderen Notebookdatei allein gibt keinen belegten GPU-Speicher frei. '
+                'Eine eigene neue VM enthält zunächst nur die Gewichte dieses Modells; im selben lokalen Cache bleiben zuvor geladene Gewichte liegen. '
+                'Die Ergebnisse liegen unabhängig davon mit eigenen Zeitstempeln auf Drive. '
+                'Auch einzeln braucht Qwen3-14B genügend VRAM für seinen vollständigen Prompt. '
+                'Für den späteren Vergleich GPU-Typ, Laufzeitversion und die voreingestellten Modell-/Decodierbedingungen gleich halten; '
+                'Falllisten und Vertrags-Hashes stehen in jedem ZIP. Die anderen beiden Modelle werden hier nicht geladen.')
         from src.llm_edit.colab_runtime import PACKAGES
         packages=[*PACKAGES,'matplotlib','scipy','pillow']
     else:
@@ -67,40 +117,53 @@ def build(kind):
         '    assert hashlib.sha256((PROJECT/name).read_bytes()).hexdigest()==expected,name\n'
         "loaded=sys.modules.get('src')\n"
         "if loaded is not None and Path(getattr(loaded,'__file__','')).resolve()!=(PROJECT/'src/__init__.py').resolve():\n"
-        "    raise RuntimeError('Andere Projektversion importiert; frische Colab-Laufzeit verwenden.')\n"
+        "    raise RuntimeError('Andere Projektversion importiert; Python-Sitzung neu starten und alle Zellen erneut ausführen.')\n"
         'sys.path.insert(0,str(PROJECT));os.chdir(PROJECT)\n')
     if kind=='qwen':
         add('markdown','## Modellinferenz bewusst starten\n\n'
-            'Qwen3-14B verwendet die vorhandene NF4-/FP16-Konfiguration und den fixierten Checkpoint. '
+            'Die gewählten Profile verwenden NF4-/FP16-Inferenz und ihre fixierten Checkpoints. '
+            'Alle Profile verwenden `sdpa_explicit_kv_v1`: vollständiger Prompt, explizite KV-Kopien und speichersparende CUDA-Kernel. '
+            'Ein kleiner Kerneltest läuft vor dem Gewichtsdownload. Die T4-Ausführung des langen Prompts muss noch bestätigt werden. '
+            'Die Ausgabegrammatik `coherent-envelope-v1` erzwingt konsistente Kombinationen von Status, Auftrag, Grund und Rückfrage. '
+            'Das Modell wählt weiterhin selbst; Sollantworten und strenger Validator bleiben unverändert. '
             'Der bestehende Lader prüft RAM/VRAM/Cache. Für einen fairen Vergleich dieselben Fälle, dieselbe '
             'Prompt-/Schema-Version und dieselben Decodierparameter verwenden. Entwicklungs- und Testfälle separat berichten. '
             'Der Test bewertet Sprache; erfolgreiche JSON-Ausgabe beweist keine visuelle Änderung.')
-        add('code',"RUN_MODELS=False\nALLOW_MODEL_DOWNLOAD=False\n"
-            "MODEL_PROFILES=['qwen2.5-1.5b','qwen3-4b','qwen3-14b']\n"
+        add('code',
             "if RUN_MODELS:\n"
-            "    from src.face_actions.prepare_colab import build_payload\n"
-            "    from src.face_actions.runtime import load_engine\n"
-            "    from evaluation.scripts.language_evaluation import run\n"
-            "    from src.integrated_prototype.model_pool import dispose,reclaim\n"
-            "    for name in MODEL_PROFILES:\n"
-            "        engine=None\n"
-            "        try:\n"
-            "            payload=dict(build_payload(),model_profile=name,allow_model_download=ALLOW_MODEL_DOWNLOAD)\n"
-            "            engine=load_engine(payload)\n"
-            "            report=run(name,PROJECT/'evaluation/datasets/language_cases_v13.json',PROJECT/'evaluation/results/language',engine=engine)\n"
-            "            run(name,PROJECT/'evaluation/datasets/language_cases_v14_dialogue.json',PROJECT/'evaluation/results/dialogue-v14',engine=engine)\n"
-            "            run(name,PROJECT/'evaluation/datasets/language_cases_v15_dialogue.json',PROJECT/'evaluation/results/dialogue-v15',engine=engine)\n"
-            "        except Exception as error:\n"
-            "            print(name,'nicht ausgeführt:',error)\n"
-            "        finally:\n"
-            "            if engine is not None: dispose(engine)\n"
-            "            engine=None;reclaim()\n"
+            "    if USE_DRIVE:\n"
+            "        from google.colab import drive\n"
+            "        drive.mount('/content/drive')\n"
+            "    elif any(str(p).startswith('/content/drive/') for p in (MODEL_CACHE_ROOT,RESULTS_ROOT)):\n"
+            "        raise ValueError('Ohne Drive beide Pfade bewusst auf /content/... setzen.')\n"
+            "    print('Ausgewählte Modellprofile:',MODEL_PROFILES)\n"
+            "    from src.integrated_prototype.colab_setup import configure_caches\n"
+            "    print('Gewichtscache:',configure_caches(MODEL_CACHE_ROOT)['HF_HUB_CACHE'])\n"
+            "    from evaluation.scripts.qwen_workflow import run_qwen_test\n"
+            "    evaluation=run_qwen_test(PROJECT,RESULTS_ROOT,MODEL_PROFILES,run_full=RUN_FULL_EVALUATION,\n"
+            "        allow_download=ALLOW_MODEL_DOWNLOAD,source_sha256=SHA256)\n"
             "else: print('Kein großes Modell geladen. RUN_MODELS bei geeigneter GPU bewusst aktivieren.')\n")
-        add('code',"from evaluation.scripts.compare_language_reports import compare\n"
-            "reports=[PROJECT/'evaluation/results/language'/f'{name}.json' for name in MODEL_PROFILES]\n"
-            "available=[path for path in reports if path.is_file()]\n"
-            "if available: compare(available,PROJECT/'evaluation/results/language/comparison')\n"
-            "else: print('Noch keine Modellberichte; keine Werte ergänzt.')\n")
+        add('markdown','## Poster-Tabelle, Diagramm und ZIP\n\n'
+            'Die letzte Ausgabe nennt getrennt exakt richtige, vertragsgültige, inhaltlich abweichende und fehlgeschlagene '
+            'Antworten. `poster/poster-table.csv` enthält alle gewählten Modelle; '
+            '`poster/qwen-poster.png`, `.pdf` und `.svg` sind für das Poster gedacht. '
+            'Schraffur zeigt ungültige Modellantworten; ein Punktmuster zeigt fehlende Antworten/technische Abbrüche. '
+            'Abgebrochene Modelle erhalten keine vollständige Erfolgsquote. '
+            '`poster-by-suite.csv` und `poster-by-split.csv` trennen die Testsätze bzw. Regression und Entwicklung. '
+            'Ein gültiger, aber inhaltlich falscher Auftrag bleibt ein Fehler. '
+            'Das ZIP enthält auch bei Fehlern Rohantworten, Fehlermeldungen, Originalfälle und eingefrorene Regeln. '
+            'Bei vollständigen Läufen werden alle drei Testsätze separat verglichen. '
+            'Jeder Lauf erhält einen eigenen Zeitstempel; vorherige Ergebnisse bleiben erhalten.')
+        add('code',"if RUN_MODELS and 'evaluation' in globals():\n"
+            "    from IPython.display import display,Markdown,Image\n"
+            "    poster=evaluation.get('poster')\n"
+            "    if poster is not None:\n"
+            "        display(Markdown((poster/'poster-table.md').read_text(encoding='utf-8')))\n"
+            "        if (poster/'qwen-poster.png').is_file(): display(Image(filename=str(poster/'qwen-poster.png')))\n"
+            "    from google.colab import files\n"
+            "    print('Ergebnisordner:',evaluation['output'])\n"
+            "    files.download(str(evaluation['archive']))\n"
+            "else: print('Noch kein Modelllauf: RUN_MODELS bewusst einschalten.')\n")
     else:
         add('markdown','## Private Bilder und Methoden\n\n'
             'Binde deinen eigenen Drive-Ordner ein und ändere die drei Bildpfade. '
@@ -153,17 +216,32 @@ def build(kind):
             "        '--output',str(PROJECT/'evaluation/results/reference'/REFERENCE.stem),'--export-candidates']\n"
             "    if SESSION_ZIP:command+=['--session',str(SESSION_ZIP)]\n"
             "    reference_case(command)\n")
-    add('code',"import shutil\nfrom google.colab import files\n"
-        "RESULTS=PROJECT/'evaluation/results'\n"
-        "if RESULTS.exists():\n    archive=shutil.make_archive('/content/composite-evaluation-results','zip',RESULTS)\n    files.download(archive)\n"
-        "else: print('Noch keine Modellmessungen vorhanden.')\n")
-    return dict(nbformat=4,nbformat_minor=5,cells=cells,metadata=dict(accelerator='GPU',kernelspec=dict(name='python3',display_name='Python 3'),language_info=dict(name='python')))
+    if kind!='qwen':
+        add('code',"import shutil\nfrom google.colab import files\n"
+            "RESULTS=PROJECT/'evaluation/results'\n"
+            "if RESULTS.exists():\n    archive=shutil.make_archive('/content/composite-evaluation-results','zip',RESULTS)\n    files.download(archive)\n"
+            "else: print('Noch keine Modellmessungen vorhanden.')\n")
+    metadata=dict(accelerator='GPU',kernelspec=dict(name='python3',display_name='Python 3'),language_info=dict(name='python'))
+    if kind=='qwen':metadata['colab']=dict(name=QWEN_SINGLE_NOTEBOOKS[model_profile] if model_profile else 'qwen_comparison_colab.ipynb')
+    return dict(nbformat=4,nbformat_minor=5,cells=cells,metadata=metadata)
 
 
 def main():
     output=ROOT/'evaluation/notebooks';output.mkdir(exist_ok=True)
     for kind in ('qwen','methods','retrieval','retrieval_legacy'):
         path=output/(kind+'_comparison_colab.ipynb');path.write_text(json.dumps(build(kind),ensure_ascii=False,indent=1)+'\n',encoding='utf-8');print(path)
+    for profile,name in QWEN_SINGLE_NOTEBOOKS.items():
+        path=output/name
+        path.write_text(json.dumps(build('qwen',model_profile=profile),ensure_ascii=False,indent=1)+'\n',encoding='utf-8')
+        print(path)
+    from evaluation.scripts.method_notebooks import NOTEBOOKS,build as build_methods
+    for profile,name in NOTEBOOKS.items():
+        path=output/name
+        path.write_text(json.dumps(build_methods(profile),ensure_ascii=False,indent=1)+'\n',encoding='utf-8')
+        print(path)
+    path=output/'methods_advanced_colab.ipynb'
+    path.write_text(json.dumps(build('methods-advanced'),ensure_ascii=False,indent=1)+'\n',encoding='utf-8')
+    print(path)
 
 
 def build_retrieval(legacy=False):
