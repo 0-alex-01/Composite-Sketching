@@ -1,4 +1,4 @@
-"""Poster-ready exports; quality charts require actual completed annotations."""
+"""Poster exports from actual reviews, including explicit uncertainty bounds."""
 import json
 from pathlib import Path
 import textwrap
@@ -84,6 +84,9 @@ def export_blind(experiment,gallery,tasks,key):
         'Alternativ: 2=erfüllt, 1=teilweise erfüllt, 0=nicht erfüllt, NB=nicht beurteilbar.\n'
         'Intern: 2 -> 1.0, 1 -> 0.5, 0 -> 0.0; NB bleibt unbekannt und wird nicht als 0 gewertet.\n'
         'usable: ja / nein mindestens einmal pro Bild; optionale Begründung in reason.\n'
+        'unsicher, ja/unsicher oder ja? bleiben offene Bildurteile; der bewertete Prompt zählt trotzdem mit.\n'
+        'Hit@5/P@5: sichere Ja bilden die Untergrenze, offene Bildurteile zusätzlich die mögliche Obergrenze.\n'
+        'Unsicherheit bei rating bleibt ebenfalls offen; sie ist kein automatisches teilweise erfüllt oder NB.\n'
         'Brauchbar: wesentliche Merkmale passen, übrige Abweichungen sind mit Dialogoperationen plausibel bearbeitbar.\n'
         'Mann/Frau nur als visuelle Passung zur Angabe bewerten, keine Geschlechtsidentität ableiten.\n'
         'CSV mit UTF-8 und unveränderten IDs/Spalten speichern. Leere Felder bleiben fehlende Bewertungen.\n',encoding='utf-8')
@@ -97,9 +100,10 @@ def export_blind(experiment,gallery,tasks,key):
 def hit_chart(experiment,metrics):
     if not metrics['common_prompts']:
         # Preserve previous exports, but never offer an outdated chart as the
-        # result of a now-incomplete annotation/comparison selection.
+        # result of a comparison with no shared reviewed prompt.
         from datetime import datetime,timezone
         existing=[Path(experiment)/('poster-hit-at-5'+suffix) for suffix in ('.png','.pdf','-metrics.json')]
+        existing.extend(Path(experiment)/('success-thresholds'+suffix) for suffix in ('.png','.pdf'))
         if any(p.exists() for p in existing):
             history=Path(experiment)/'chart-history'/datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%f')
             history.mkdir(parents=True,exist_ok=True)
@@ -110,16 +114,58 @@ def hit_chart(experiment,metrics):
     matplotlib.use('Agg')
     from matplotlib import pyplot as plt
     rows=metrics['models'];n=len(metrics['common_prompts'])
-    figure,axis=plt.subplots(figsize=(8,2+len(rows)*.48))
+    figure,axis=plt.subplots(figsize=(8,2.6+len(rows)*.48))
     positions=list(range(len(rows)))
-    axis.barh(positions,[r['hit_at_5'] for r in rows],color=[COLORS[i%len(COLORS)] for i in positions])
+    lower=[r['hit_at_5'] for r in rows];upper=[r.get('hit_at_5_upper',r['hit_at_5']) for r in rows]
+    axis.barh(positions,lower,color=[COLORS[i%len(COLORS)] for i in positions],label='Sicher bestätigt')
+    if any(hi>lo for lo,hi in zip(lower,upper)):
+        axis.barh(positions,[hi-lo for lo,hi in zip(lower,upper)],left=lower,
+            facecolor='#edf0f3',edgecolor='#64748b',hatch='///',label='Zusätzlich möglich (offene Urteile)')
+        axis.legend(loc='lower left',bbox_to_anchor=(0,1.01),fontsize=8,frameon=False)
     axis.set_yticks(positions,[LABELS.get(r['model'],r['model']) for r in rows]);axis.invert_yaxis()
     axis.set_xlim(0,1.42);axis.set_xticks([0,.25,.5,.75,1],['0 %','25 %','50 %','75 %','100 %'])
-    axis.set_xlabel('Hit@5 – mindestens ein brauchbares Startbild');axis.spines[['top','right']].set_visible(False)
-    for i,row in enumerate(rows):axis.text(row['hit_at_5']+.02,i,f"{row['hits']} von {n} Prompts",va='center',color=COLORS[0])
-    figure.text(.04,.02,f"Galerie: {metrics['gallery_count']} Bilder. {n} gemeinsam vollständig bewertete von 10 explorativen Prompts.\nManuelle Brauchbarkeit; keine Ableitung aus Ähnlichkeitsscores.",fontsize=9,color=COLORS[0])
-    figure.tight_layout(rect=(0,.13,1,1));path=Path(experiment)/'poster-hit-at-5'
+    axis.set_xlabel('Hit@5 – sichere Treffer und mögliche Obergrenze');axis.spines[['top','right']].set_visible(False)
+    for i,row in enumerate(rows):
+        hits=row['hits'];possible=row.get('hits_upper',hits)
+        caption=f'{hits} von {n} Prompts' if hits==possible else f'{hits}–{possible} von {n} Prompts'
+        axis.text(upper[i]+.02,i,caption,va='center',color=COLORS[0])
+    figure.text(.04,.02,f"Galerie: {metrics['gallery_count']} Bilder. {n} gemeinsam bewertete von {metrics.get('total_prompts',10)} explorativen Prompts.\nTeilbewertungen und Unsicherheit zählen mit; ganz unbewertete Prompts bleiben ausgeschlossen.\nBewertungsgrenzen, keine statistischen Konfidenzintervalle.",fontsize=8,color=COLORS[0])
+    figure.tight_layout(rect=(0,.17,1,1));path=Path(experiment)/'poster-hit-at-5'
     figure.savefig(path.with_suffix('.png'),dpi=350);figure.savefig(path.with_suffix('.pdf'));plt.close(figure)
     from src.data_pipeline.prepare import atomic_json
     atomic_json(Path(experiment)/'poster-hit-at-5-metrics.json',metrics)
+    success_chart(experiment,metrics)
+    return path
+
+
+def success_chart(experiment,metrics):
+    """Show how often Top 5 contains at least one, two or three usable choices."""
+    if not metrics['common_prompts'] or not metrics.get('success_thresholds'):return None
+    from matplotlib import pyplot as plt
+    from matplotlib.patches import Patch
+    rows=metrics['models'];positions=list(range(len(rows)))
+    lookup={(row['model'],row['min_usable']):row for row in metrics['success_thresholds']}
+    figure,axes=plt.subplots(1,3,figsize=(11,2.4+len(rows)*.44),sharey=True)
+    for minimum,axis in enumerate(axes,1):
+        entries=[lookup[(row['model'],minimum)] for row in rows]
+        lower=[row['confirmed_rate'] for row in entries];upper=[row['possible_rate'] for row in entries]
+        axis.barh(positions,lower,color=[COLORS[i%len(COLORS)] for i in positions])
+        axis.barh(positions,[hi-lo for lo,hi in zip(lower,upper)],left=lower,
+            facecolor='#edf0f3',edgecolor='#64748b',hatch='///')
+        axis.set_title(f'≥ {minimum} brauchbar aus Top 5',fontsize=11)
+        axis.set_xlim(0,1.4);axis.set_xticks([0,.5,1],['0 %','50 %','100 %'])
+        axis.spines[['top','right']].set_visible(False)
+        for i,row in enumerate(entries):
+            confirmed=row['confirmed_successful_prompts'];possible=row['possible_successful_prompts']
+            count=str(confirmed) if confirmed==possible else f'{confirmed}–{possible}'
+            axis.text(upper[i]+.025,i,f'{count}/{row["prompts"]}',va='center',fontsize=9,color=COLORS[0])
+    axes[0].set_yticks(positions,[LABELS.get(row['model'],row['model']) for row in rows]);axes[0].invert_yaxis()
+    figure.legend(handles=[Patch(facecolor=COLORS[0],label='Sicher bestätigt'),
+        Patch(facecolor='#edf0f3',edgecolor='#64748b',hatch='///',label='Zusätzlich möglich (offene Urteile)')],
+        loc='upper center',ncols=2,frameon=False,fontsize=9)
+    figure.text(.025,.025,f'{len(metrics["common_prompts"])} gemeinsame bewertete Prompts; Galerie: {metrics["gallery_count"]} Bilder. '
+        'Zahlen an den Balken: erfolgreiche Prompts / bewertete Prompts.\n'
+        'Schwelle ≥1 entspricht Hit@5; ≥2/≥3 ergänzen die Auswahlbreite. Bewertungsgrenzen, keine Konfidenzintervalle.',fontsize=8,color=COLORS[0])
+    figure.tight_layout(rect=(0,.13,1,.91));path=Path(experiment)/'success-thresholds'
+    figure.savefig(path.with_suffix('.png'),dpi=350);figure.savefig(path.with_suffix('.pdf'));plt.close(figure)
     return path

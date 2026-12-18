@@ -1,8 +1,8 @@
 """Portable ZIP exports from Drive; Google document references are not files."""
 from pathlib import Path,PurePosixPath
 from zipfile import ZipFile,ZIP_DEFLATED
-import csv
 import json
+from evaluation.scripts.poster_csv import read_csv_table
 
 GOOGLE_REFERENCES={'.gsheet','.gdoc','.gslides','.gdraw','.gform','.gsite','.gshortcut'}
 
@@ -17,8 +17,9 @@ def make_review_archive(source,destination,*,progress=print):
         if not image.is_relative_to(source) or not image.is_file() or image.stat().st_size==0:
             raise ValueError('Bewertungsbild fehlt/ist leer: '+task['image']+'. Treffer-Export vervollständigen.')
     if not (source/'annotations.csv').is_file():raise ValueError('annotations.csv fehlt. Google-Tabelle zuerst als CSV exportieren.')
-    with (source/'annotations.csv').open(encoding='utf-8-sig',newline='') as stream:
-        ids={row.get('task_id') for row in csv.DictReader(stream)}
+    try:rows,_=read_csv_table(source/'annotations.csv',required=('task_id',))
+    except ValueError as error:raise ValueError('Bewertungszeilen fehlen oder CSV-Spalten ungültig: '+str(error)) from error
+    ids={row['task_id'] for row in rows}
     if not {t['task_id'] for t in tasks}<=ids:raise ValueError('Bewertungszeilen fehlen in annotations.csv; kein unvollständiges Bewertungspaket exportieren.')
     return make_archive(source,destination,required=('annotations.csv','tasks.json'),progress=progress)
 

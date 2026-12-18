@@ -17,6 +17,7 @@ from evaluation.scripts.poster_retrieval import catalog,run_models,read_results,
 from evaluation.scripts.poster_review import prepare_review,read_annotations,calculate_metrics,evaluate
 from evaluation.scripts.poster_figures import export_grids,export_blind,hit_chart
 from evaluation.scripts.poster_smoke import smoke
+from evaluation.scripts.poster_resume import evaluate_saved,import_annotations,make_results_archive,resolve_models
 from src.data_pipeline.prepare import atomic_json
 from src.face_retrieval.dataset import signature
 
@@ -217,7 +218,10 @@ class PosterTest(unittest.TestCase):
         self.assertTrue(all(r['hit_at_5'] is None for r in metrics['models']))
         with (self.experiment/'poster-table.csv').open(encoding='utf-8-sig',newline='') as stream:
             table=list(csv.reader(stream))
-        self.assertEqual(len(table[0]),4);self.assertEqual(table[1][1:3],['',''])
+        self.assertEqual(len(table[0]),14);self.assertEqual(table[1][1:3],['',''])
+        self.assertEqual(table[0][6:8],['Hit@5 möglich','Precision@5 möglich'])
+        self.assertEqual(table[1][10:14],['','','',''])
+        self.assertIn('bewertungsstatus.csv',table[1][table[0].index('Status')])
         self.assertIsNone(hit_chart(self.experiment,metrics))
         self.assertFalse((self.experiment/'poster-hit-at-5.png').exists())
         export_blind(self.experiment,self.gallery,tasks,key)
@@ -236,9 +240,303 @@ class PosterTest(unittest.TestCase):
         self.assertTrue(all(r['mean'] is None and r['not_assessable']==5 for r in measured['attributes']))
         labels[tasks[0]['task_id']]['attributes']={}
         measured=calculate_metrics(results,self.protocol['queries'],key,labels,['clip'])
-        self.assertNotIn('P01',measured['common_prompts'])
+        self.assertIn('P01',measured['common_prompts'])
+        self.assertNotIn('P01',measured['fully_rated_common_prompts'])
+        self.assertTrue(any(r['missing'] for r in measured['attributes']))
         measured=calculate_metrics(results,self.protocol['queries'],key,labels,['clip','MISSING'])
         self.assertEqual(measured['common_prompts'],[])
+
+    def test_resume_evaluates_one_complete_prompt_without_models_originals_or_filter(self):
+        from zipfile import ZipFile
+        self.run_model();results,_=read_results(self.experiment,self.gallery)
+        tasks,_=prepare_review(self.experiment,self.gallery,self.protocol,results)
+        path=self.experiment/'blind/annotations.csv'
+        with path.open(encoding='utf-8-sig',newline='') as stream:rows=list(csv.DictReader(stream))
+        first_attributes={task['task_id']:task['attributes'][0]['id'] for task in tasks}
+        for row in rows:
+            if row['prompt_id']=='P01':
+                row['rating']='NB' if row['attribute_id']=='visual_man' else '2'
+                if row['attribute_id']==first_attributes[row['task_id']]:row['usable']='ja'
+        with path.open('w',encoding='utf-8-sig',newline='') as stream:
+            writer=csv.DictWriter(stream,fieldnames=rows[0]);writer.writeheader();writer.writerows(rows)
+        original=path.read_bytes();protocol=(self.experiment/'protocol.json').read_bytes()
+        self.data.rename(self.root/'offline-images');self.source.rename(self.root/'offline-filter')
+        with patch('evaluation.scripts.poster_retrieval.load_model',side_effect=AssertionError('Model loaded')):
+            evaluation=evaluate_saved(self.output)
+        self.assertEqual(evaluation['models'],['clip'])
+        self.assertEqual(evaluation['metrics']['common_prompts'],['P01'])
+        self.assertEqual(evaluation['metrics']['models'][0]['hit_at_5'],1.)
+        self.assertEqual(evaluation['metrics']['models'][0]['precision_at_5'],1.)
+        self.assertEqual(evaluation['metrics']['annotation_source']['usable_images'],5)
+        self.assertEqual(path.read_bytes(),original)
+        self.assertEqual((self.experiment/'protocol.json').read_bytes(),protocol)
+        with (self.experiment/'offene-bewertungen.csv').open(encoding='utf-8-sig',newline='') as stream:
+            missing=list(csv.DictReader(stream))
+        self.assertTrue(missing);self.assertTrue(all(r['prompt_id']!='P01' and r['display_order'] for r in missing))
+        archive=make_results_archive(evaluation,self.root/'results.zip')
+        with ZipFile(archive) as zipped:
+            self.assertEqual(zipped.read('blind/annotations.csv'),original)
+            self.assertEqual(json.loads(zipped.read('metrics.json'))['common_prompts'],['P01'])
+            self.assertIn('poster-hit-at-5.png',zipped.namelist())
+            self.assertIn('bewertungsstatus.csv',zipped.namelist())
+            self.assertIn('gallery/manifest.json',zipped.namelist())
+        rows[0]['rating']='1'
+        with path.open('w',encoding='utf-8-sig',newline='') as stream:
+            writer=csv.DictWriter(stream,fieldnames=rows[0]);writer.writeheader();writer.writerows(rows)
+        with self.assertRaisesRegex(ValueError,'Bewertungen seit'):make_results_archive(evaluation,self.root/'stale.zip')
+        self.assertFalse((self.root/'stale.zip').exists())
+
+    def test_both_notebooks_ship_cpu_resume_and_skip_generation_in_evaluation_mode(self):
+        import ast
+        import base64
+        from io import BytesIO
+        import subprocess
+        import sys
+        from zipfile import ZipFile
+        from evaluation.scripts.poster_notebook import build_notebook
+        self.run_model();results,_=read_results(self.experiment,self.gallery)
+        prepare_review(self.experiment,self.gallery,self.protocol,results)
+        bundle=None
+        for legacy in (False,True):
+            notebook=build_notebook(legacy)
+            code=[''.join(cell['source']) for cell in notebook['cells'] if cell['cell_type']=='code']
+            for index,cell in enumerate(code):compile(cell,f'retrieval-{legacy}:{index}','exec')
+            settings={};exec(code[0],settings)
+            self.assertEqual(settings['MODE'],'evaluate');self.assertEqual(settings['EVALUATION_MODELS'],'saved')
+            self.assertFalse(settings['RUN_MODELS']);self.assertFalse(settings['RUN_SMOKE_TEST'])
+            with patch('builtins.print'),patch('evaluation.scripts.poster_retrieval.run_models') as model_run,patch('evaluation.scripts.poster_gallery.freeze_gallery') as scan:
+                for cell in code:
+                    if cell.startswith("if MODE == 'generate':") and 'Auswertungsmodus' in cell:exec(cell,settings)
+                model_run.assert_not_called();scan.assert_not_called()
+            encoded=next(cell for cell in code if 'SOURCE=base64.b64decode' in cell)
+            assignment=next(node for node in ast.parse(encoded).body if isinstance(node,ast.Assign) and any(isinstance(t,ast.Name) and t.id=='SOURCE' for t in node.targets))
+            payload=base64.b64decode(ast.literal_eval(assignment.value.args[0]))
+            if bundle is not None:self.assertEqual(payload,bundle)
+            bundle=payload
+        extracted=self.root/'extracted';extracted.mkdir()
+        with ZipFile(BytesIO(bundle)) as archive:archive.extractall(extracted)
+        self.data.rename(self.root/'offline-images');self.source.rename(self.root/'offline-filter')
+        script=("import sys\nfrom evaluation.scripts.poster_resume import evaluate_saved,make_results_archive\n"
+                f"result=evaluate_saved({str(self.output)!r})\n"
+                "assert result['metrics']['common_prompts']==[]\n"
+                "assert result['metrics']['annotation_source']['rated_attributes']==0\n"
+                "assert 'torch' not in sys.modules and 'transformers' not in sys.modules\n"
+                f"make_results_archive(result,{str(self.root/'extracted-results.zip')!r})\n")
+        process=subprocess.run([sys.executable,'-c',script],cwd=extracted,capture_output=True,text=True,timeout=60)
+        self.assertEqual(process.returncode,0,process.stdout+process.stderr)
+        with ZipFile(self.root/'extracted-results.zip') as archive:
+            self.assertIn('poster-table.csv',archive.namelist());self.assertIn('bewertungsstatus.csv',archive.namelist())
+
+    def test_resume_reports_blank_csv_and_missing_explicit_model_without_shrinking_comparison(self):
+        self.run_model();results,_=read_results(self.experiment,self.gallery)
+        prepare_review(self.experiment,self.gallery,self.protocol,results)
+        evaluation=evaluate_saved(self.output,comparison_models=['clip','siglip2'])
+        self.assertEqual(evaluation['models'],['clip','siglip2'])
+        self.assertEqual(evaluation['metrics']['common_prompts'],[])
+        text=(self.experiment/'auswertung.txt').read_text(encoding='utf-8')
+        self.assertIn('Google Tabellen',text);self.assertIn('Keine gespeicherten Suchtreffer für: siglip2',text)
+        absent=[r for r in evaluation['metrics']['progress'] if r['model']=='siglip2']
+        self.assertTrue(all(r['status']=='Suchtreffer fehlen' for r in absent))
+        self.assertEqual(resolve_models('saved',{'clip':{},'partial':{'queries':[]}}),['clip','partial'])
+
+    def test_resume_recovers_missing_manifest_from_gallery_csv_without_reading_images(self):
+        self.run_model();results,_=read_results(self.experiment,self.gallery)
+        prepare_review(self.experiment,self.gallery,self.protocol,results)
+        (self.output/'gallery/manifest.json').rename(self.root/'old-manifest.json')
+        self.data.rename(self.root/'offline-images')
+        evaluation=evaluate_saved(self.output)
+        recovered=evaluation['gallery']
+        self.assertEqual(recovered['fingerprint'],self.gallery['fingerprint'])
+        self.assertTrue(recovered['verification']['full_snapshot'])
+        self.assertEqual(recovered['verification']['method'],'gallery_csv')
+        self.assertFalse((self.output/'gallery/manifest.json').exists())
+        self.assertTrue((evaluation['gallery_dir']/'manifest.json').is_file())
+        repeated=evaluate_saved(self.output)
+        self.assertEqual(repeated['gallery']['fingerprint'],self.gallery['fingerprint'])
+
+    def test_resume_recovers_exact_seeded_sample_from_population_without_originals(self):
+        sample=self.root/'sample';gallery=sample_gallery(self.output/'gallery',sample/'gallery',size=5,seed=42)
+        experiment=sample/'de';protocol=freeze_protocol(experiment,self.protocol['prompt_spec'])
+        run_models(sample/'gallery',experiment,[catalog()['clip']],device='cpu',factory=lambda *a:Encoder(),progress=lambda *a:None)
+        results,_=read_results(experiment,gallery);prepare_review(experiment,gallery,protocol,results)
+        (sample/'gallery').rename(self.root/'offline-sample')
+        self.data.rename(self.root/'offline-images')
+        with patch('evaluation.scripts.poster_retrieval.load_model',side_effect=AssertionError('Model loaded')):
+            evaluation=evaluate_saved(sample,full_gallery_dir=self.output/'gallery')
+        self.assertEqual(evaluation['gallery']['fingerprint'],gallery['fingerprint'])
+        self.assertEqual(evaluation['gallery']['verification']['method'],'seeded_population_recovery')
+        self.assertEqual(evaluation['gallery']['sampling']['population_count'],6)
+        self.assertEqual(evaluation['gallery']['sampling']['seed'],42)
+        self.assertEqual(json.loads((self.output/'gallery/manifest.json').read_text(encoding='utf-8'))['count'],6)
+
+    def test_resume_without_any_gallery_snapshot_uses_rankings_and_marks_missing_proof(self):
+        from zipfile import ZipFile
+        self.run_model();results,_=read_results(self.experiment,self.gallery)
+        tasks,_=prepare_review(self.experiment,self.gallery,self.protocol,results)
+        path=self.experiment/'blind/annotations.csv'
+        with path.open(encoding='utf-8-sig',newline='') as stream:rows=list(csv.DictReader(stream))
+        first={task['task_id']:task['attributes'][0]['id'] for task in tasks}
+        for row in rows:
+            if row['prompt_id']=='P01':
+                row['rating']='2'
+                if row['attribute_id']==first[row['task_id']]:row['usable']='ja'
+        with path.open('w',encoding='utf-8-sig',newline='') as stream:
+            writer=csv.DictWriter(stream,fieldnames=rows[0]);writer.writeheader();writer.writerows(rows)
+        original=path.read_bytes()
+        (self.output/'gallery').rename(self.root/'offline-gallery')
+        self.data.rename(self.root/'offline-images');self.source.rename(self.root/'offline-filter')
+        unrelated=self.root/'unrelated-index';unrelated.mkdir()
+        atomic_json(unrelated/'manifest.json',dict(configuration={'index':'different-format'}))
+        evaluation=evaluate_saved(self.output,full_gallery_dir=unrelated)
+        self.assertIsNone(evaluation['gallery_dir']);self.assertNotIn('images',evaluation['gallery'])
+        self.assertFalse(evaluation['metrics']['gallery_verification']['full_snapshot'])
+        self.assertEqual(evaluation['metrics']['common_prompts'],['P01'])
+        self.assertEqual(evaluation['metrics']['models'][0]['hit_at_5'],1.)
+        self.assertEqual(path.read_bytes(),original)
+        self.assertIn('Vollständiger Galerie-Snapshot fehlt',(self.experiment/'auswertung.txt').read_text(encoding='utf-8'))
+        archive=make_results_archive(evaluation,self.root/'without-gallery.zip')
+        with ZipFile(archive) as zipped:
+            self.assertNotIn('gallery/manifest.json',zipped.namelist())
+            self.assertFalse(json.loads(zipped.read('gallery-status.json'))['full_snapshot'])
+            self.assertEqual(zipped.read('blind/annotations.csv'),original)
+        # A conflicting saved checksum must still fail even without the snapshot.
+        state_path=self.experiment/'models/clip/results.json'
+        state=json.loads(state_path.read_text(encoding='utf-8'))
+        state['queries'][1]['rows'][0]['sha256']='0'*64
+        atomic_json(state_path,state)
+        with self.assertRaisesRegex(ValueError,'Widersprüchliche Bildpfade'):evaluate_saved(self.output)
+
+    def test_resume_accepts_language_blind_and_portable_export_paths(self):
+        from zipfile import ZipFile
+        self.run_model();results,_=read_results(self.experiment,self.gallery)
+        prepare_review(self.experiment,self.gallery,self.protocol,results)
+        evaluation=evaluate_saved(self.experiment/'blind')
+        self.assertEqual(evaluation['experiment'],self.experiment)
+        self.assertEqual(evaluate_saved(self.experiment)['experiment'],self.experiment)
+        archive=make_results_archive(evaluation,self.root/'portable.zip')
+        exported=self.root/'exported'
+        with ZipFile(archive) as zipped:zipped.extractall(exported)
+        self.data.rename(self.root/'offline-images')
+        reopened=evaluate_saved(exported)
+        self.assertEqual(reopened['experiment'],exported)
+        self.assertTrue(reopened['gallery']['verification']['full_snapshot'])
+
+    def test_resume_does_not_replace_mismatched_gallery_or_review_mapping(self):
+        self.run_model();results,_=read_results(self.experiment,self.gallery)
+        prepare_review(self.experiment,self.gallery,self.protocol,results)
+        original=self.experiment/'models/clip/results.json';state=json.loads(original.read_text(encoding='utf-8'))
+        state['gallery_fingerprint']='0'*64;atomic_json(original,state)
+        with self.assertRaisesRegex(ValueError,'Galerie passt nicht'):evaluate_saved(self.output)
+        state['gallery_fingerprint']=self.gallery['fingerprint'];atomic_json(original,state)
+        (self.output/'gallery').rename(self.root/'offline-gallery')
+        key_path=self.experiment/'private/blind-key.json';key=json.loads(key_path.read_text(encoding='utf-8'))
+        first=next(iter(key));key[first]['image_id']='different-image';atomic_json(key_path,key)
+        with self.assertRaisesRegex(ValueError,'Bildzuordnung passen nicht'):evaluate_saved(self.output)
+
+    def test_imported_sheet_is_validated_backed_up_and_never_replaces_csv_on_failure(self):
+        self.run_model();results,_=read_results(self.experiment,self.gallery)
+        prepare_review(self.experiment,self.gallery,self.protocol,results)
+        target=self.experiment/'blind/annotations.csv';original=target.read_bytes()
+        with target.open(encoding='utf-8-sig',newline='') as stream:rows=list(csv.DictReader(stream))
+        rows[0].update(rating='1',usable='nein')
+        exported=self.root/'google-sheet.csv'
+        def write_export(values):
+            with exported.open('w',encoding='utf-8-sig',newline='') as stream:
+                writer=csv.DictWriter(stream,fieldnames=rows[0]);writer.writeheader();writer.writerows(values)
+        write_export(rows)
+        evaluation=evaluate_saved(self.output,annotations_file=exported)
+        self.assertEqual(evaluation['metrics']['annotation_source']['rated_attributes'],1)
+        self.assertEqual(target.read_bytes(),exported.read_bytes())
+        backups=list((self.experiment/'annotations-history').glob('*.csv'))
+        self.assertEqual(len(backups),1);self.assertEqual(backups[0].read_bytes(),original)
+        import_annotations(self.experiment,exported)
+        self.assertEqual(len(list((self.experiment/'annotations-history').glob('*.csv'))),1)
+        current=target.read_bytes();write_export(rows[:1])
+        with self.assertRaisesRegex(ValueError,'nicht alle Bewertungszeilen'):import_annotations(self.experiment,exported)
+        self.assertEqual(target.read_bytes(),current)
+        exported.write_text('rating;usable\n2;ja\n',encoding='utf-8')
+        with self.assertRaisesRegex(ValueError,'CSV-Spalten fehlen'):import_annotations(self.experiment,exported)
+        self.assertEqual(target.read_bytes(),current)
+
+    def test_tab_export_upload_evaluation_review_repeat_and_archives_preserve_file(self):
+        from zipfile import ZipFile
+        from evaluation.scripts.poster_archive import make_review_archive
+        self.run_model();results,_=read_results(self.experiment,self.gallery)
+        tasks,key=prepare_review(self.experiment,self.gallery,self.protocol,results)
+        target=self.experiment/'blind/annotations.csv'
+        with target.open(encoding='utf-8-sig',newline='') as stream:rows=list(csv.DictReader(stream))
+        first={task['task_id']:task['attributes'][0]['id'] for task in tasks}
+        for row in rows:
+            if row['prompt_id']=='P01':
+                row['rating']='1' if row['attribute_id']==first[row['task_id']] else 'NB'
+                if row['attribute_id']==first[row['task_id']]:row['usable']='ja'
+        exported=self.root/'ratings.tsv'
+        with exported.open('w',encoding='utf-8-sig',newline='') as stream:
+            writer=csv.DictWriter(stream,fieldnames=rows[0],delimiter='\t');writer.writeheader();writer.writerows(rows)
+        original=exported.read_bytes()
+        evaluation=evaluate_saved(self.output,annotations_file=exported)
+        self.assertEqual(evaluation['metrics']['common_prompts'],['P01'])
+        self.assertEqual(evaluation['metrics']['annotation_source']['format']['delimiter'],'tab')
+        self.assertEqual(target.read_bytes(),original)
+        self.assertIn('Trennzeichen Tabulator',(self.experiment/'auswertung.txt').read_text(encoding='utf-8'))
+        prepare_review(self.experiment,self.gallery,self.protocol,results)
+        self.assertEqual(target.read_bytes(),original)
+        export_blind(self.experiment,self.gallery,tasks,key)
+        for archive in (make_results_archive(evaluation,self.root/'result.zip'),
+                        make_review_archive(self.experiment/'blind',self.root/'review.zip')):
+            with ZipFile(archive) as zipped:
+                name='blind/annotations.csv' if 'blind/annotations.csv' in zipped.namelist() else 'annotations.csv'
+                self.assertEqual(zipped.read(name),original)
+
+    def test_uncertain_upload_keeps_prompt_and_exports_confirmed_and_possible_values(self):
+        from zipfile import ZipFile
+        self.run_model();results,_=read_results(self.experiment,self.gallery)
+        tasks,_=prepare_review(self.experiment,self.gallery,self.protocol,results)
+        target=self.experiment/'blind/annotations.csv'
+        with target.open(encoding='utf-8-sig',newline='') as stream:rows=list(csv.DictReader(stream))
+        for row in rows:row.update(rating='2',usable='ja')
+        tentative=next(row for row in rows if row['prompt_id']=='P01' and row['attribute_id']=='visual_man')
+        tentative['usable']='ja/unsicher'
+        source=self.root/'uncertain.tsv'
+        def write(path):
+            with path.open('w',encoding='utf-8-sig',newline='') as stream:
+                writer=csv.DictWriter(stream,fieldnames=rows[0],delimiter='\t');writer.writeheader();writer.writerows(rows)
+        write(source);original=source.read_bytes()
+        evaluation=evaluate_saved(self.output,annotations_file=source)
+        metrics=evaluation['metrics']
+        self.assertEqual(metrics['common_prompts'],[f'P{i:02}' for i in range(1,11)])
+        self.assertEqual(metrics['fully_rated_common_prompts'],[f'P{i:02}' for i in range(2,11)])
+        self.assertEqual(metrics['models'][0]['prompts'],10)
+        self.assertEqual(metrics['models'][0]['hit_at_5'],1.)
+        self.assertEqual(metrics['models'][0]['hit_at_5_upper'],1.)
+        self.assertEqual(metrics['models'][0]['precision_at_5'],49/50)
+        self.assertEqual(metrics['models'][0]['precision_at_5_upper'],1.)
+        self.assertEqual(metrics['models'][0]['uncertain_usable_top5'],1)
+        self.assertEqual(metrics['annotation_source']['uncertain_usable_images'],1)
+        self.assertEqual(metrics['annotation_source']['usable_images'],49)
+        self.assertEqual(metrics['uncertain_reviews'][0]['original_value'],'ja/unsicher')
+        pending=metrics['missing_reviews']
+        self.assertEqual(len(pending),1);self.assertEqual(pending[0]['uncertain_usable'],'ja/unsicher')
+        self.assertEqual(pending[0]['display_order'],next(t['display_order'] for t in tasks if t['task_id']==tentative['task_id']))
+        self.assertEqual(target.read_bytes(),original)
+        archive=make_results_archive(evaluation,self.root/'uncertain-results.zip')
+        with ZipFile(archive) as zipped:
+            self.assertEqual(zipped.read('blind/annotations.csv'),original)
+            self.assertIn('ja/unsicher',zipped.read('unsichere-bewertungen.csv').decode('utf-8-sig'))
+            self.assertIn('prompt-summary.csv',zipped.namelist())
+            thresholds=list(csv.DictReader(zipped.read('success-thresholds.csv').decode('utf-8-sig').splitlines()))
+            self.assertEqual(len(thresholds),3)
+            self.assertTrue(all(int(r['confirmed_successful_prompts'])==10 for r in thresholds))
+            self.assertIn('success-thresholds.pdf',zipped.namelist())
+            table=list(csv.DictReader(zipped.read('poster-table.csv').decode('utf-8-sig').splitlines()))
+            self.assertEqual(float(table[0]['Precision@5']),49/50)
+            self.assertEqual(float(table[0]['Precision@5 möglich']),1.)
+        tentative['usable']='ja';write(target)
+        resolved=evaluate_saved(self.output)
+        self.assertEqual(len(resolved['metrics']['common_prompts']),10)
+        self.assertEqual(resolved['metrics']['uncertain_reviews'],[])
+        with (self.experiment/'unsichere-bewertungen.csv').open(encoding='utf-8-sig',newline='') as stream:
+            self.assertEqual(list(csv.DictReader(stream)),[])
     def test_numeric_ratings_preserve_csv_and_match_text_metrics(self):
         _,results=self.run_model();tasks,key=prepare_review(self.experiment,self.gallery,self.protocol,results)
         path=self.experiment/'blind/annotations.csv'
@@ -284,9 +582,11 @@ class PosterTest(unittest.TestCase):
         metrics=calculate_metrics(results,self.protocol['queries'],key,labels,['clip']);metrics['gallery_count']=6
         path=hit_chart(self.experiment,metrics)
         self.assertTrue(path.with_suffix('.pdf').is_file())
+        self.assertTrue((self.experiment/'success-thresholds.pdf').is_file())
         cleared=dict(metrics,common_prompts=[])
         self.assertIsNone(hit_chart(self.experiment,cleared))
         self.assertFalse(path.with_suffix('.pdf').exists())
+        self.assertFalse((self.experiment/'success-thresholds.pdf').exists())
         self.assertTrue(list((self.experiment/'chart-history').glob('*/poster-hit-at-5.pdf')))
         export_grids(self.experiment,self.gallery,self.protocol,results,['clip','farl'])
         self.assertTrue((self.experiment/'grids/poster-P03-P04.png').is_file())

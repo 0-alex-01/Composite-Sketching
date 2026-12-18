@@ -190,14 +190,16 @@ def reuse_vectors(gallery,encoder,cache_roots,destination):
     return dict(imported_vectors=copied,source_indexes=sources)
 
 
-def _validate_search(result,gallery):
-    rows=result['rows'];lookup={row['id']:row for row in gallery['images']}
+def _validate_search(result,gallery,*,verify_membership=True):
+    rows=result['rows'];lookup={row['id']:row for row in gallery['images']} if verify_membership else None
     if result['gallery_fingerprint']!=gallery['fingerprint'] or result['gallery_count']!=gallery['count']:
         raise ValueError('Suchlauf verwendet eine andere Galerie.')
     if len(rows)!=5 or [row['rank'] for row in rows]!=[1,2,3,4,5] or len({row['image_id'] for row in rows})!=5:
         raise ValueError('Unvollständige oder doppelte Top-5-Ränge.')
     for row in rows:
-        if row['image_id'] not in lookup or row['sha256']!=lookup[row['image_id']]['sha256'] or not np.isfinite(row['score']):
+        if not isinstance(row.get('image_id'),str) or not row['image_id'] or not isinstance(row.get('sha256'),str) or len(row['sha256'])!=64 or any(c not in '0123456789abcdef' for c in row['sha256']) or not np.isfinite(row['score']):
+            raise ValueError('Ungültige Bild-ID, Prüfsumme oder Bewertung im gespeicherten Treffer.')
+        if lookup is not None and (row['image_id'] not in lookup or row['sha256']!=lookup[row['image_id']]['sha256']):
             raise ValueError('Treffer gehört nicht zur festgelegten Galerie.')
 
 
@@ -293,19 +295,27 @@ def run_models(gallery_dir,experiment,checkpoints,*,cache_roots=(),model_cache=N
     return statuses
 
 
-def read_results(experiment,gallery):
+def read_results(experiment,gallery,*,verify_membership=True):
     experiment=Path(experiment);all_queries=[];models={}
+    image_records={}
     protocol=json.loads((experiment/'protocol.json').read_text(encoding='utf-8'))
     queries={q['id']:q for q in protocol['queries']}
     for path in sorted((experiment/'models').glob('*/results.json')):
         model=json.loads(path.read_text(encoding='utf-8'));models[model['model']]=model
         if model['protocol_sha256']!=signature(protocol):raise ValueError('Suchlauf stammt aus anderem Textprotokoll.')
+        if model['gallery_fingerprint']!=gallery['fingerprint'] or model['gallery_count']!=gallery['count']:
+            raise ValueError('Modellläufe verwenden unterschiedliche Galerien.')
         if len({q['query_id'] for q in model['queries']})!=len(model['queries']):raise ValueError('Doppelte Suchaufgabe im Modelllauf.')
         for result in model['queries']:
-            _validate_search(result,gallery)
+            _validate_search(result,gallery,verify_membership=verify_membership)
             query=queries.get(result['query_id'])
             if query is None or result['model']!=model['model'] or result['search_text']!=query['search_text'] or result['original_de']!=query['de']:
                 raise ValueError('Suchtext/Modell passt nicht zum festgelegten Vergleich.')
+            for row in result['rows']:
+                identity=(row['sha256'],row['relative_path'])
+                if row['image_id'] in image_records and image_records[row['image_id']]!=identity:
+                    raise ValueError('Widersprüchliche Bildpfade oder Prüfsummen in gespeicherten Treffern.')
+                image_records[row['image_id']]=identity
             all_queries.append(result)
     fields=['model','query_id','original_de','search_text','rank','image_id','relative_path','score','checkpoint','revision','search_seconds']
     with (experiment/'top5.csv').open('w',encoding='utf-8-sig',newline='') as stream:

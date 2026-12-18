@@ -53,7 +53,9 @@ def smoke(gallery,output):
     missing=deepcopy(labels)
     missing[next(task_id for task_id,entry in key.items() if entry['prompt_id']=='P02')]['usable']=None
     partial=calculate_metrics(results,queries,key,missing,['CONTROL_A','CONTROL_B'])
-    assert partial['common_prompts']==['P01'],'Fehlende Bewertung muss gemeinsamen Prompt ausschließen.'
+    assert partial['common_prompts']==['P01','P02'],'Einzelne offene Urteile dürfen den bewerteten Prompt nicht ausschließen.'
+    assert partial['fully_rated_common_prompts']==['P01'],'Vollständigkeit muss separat ausgewiesen werden.'
+    assert any(r['unknown_usable_top5'] for r in partial['models']),'Offene Bildurteile müssen im Bereich berücksichtigt werden.'
     report=dict(scope='TECHNICAL CONTROL ONLY: real images, synthetic identity vectors and control labels; no pretrained model inference or poster evaluation.',
         checked_real_images=checked,ranking_a=[rows[int(i)]['id'] for i in order_a],ranking_b=[rows[int(i)]['id'] for i in order_b],
         expected_metrics={k:dict(hit_at_5=v[0],precision_at_5=v[1]) for k,v in expected.items()},
