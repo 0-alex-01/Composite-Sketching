@@ -1,0 +1,25 @@
+{
+  "version": "methods-three-prompts-v1",
+  "resolution": 512,
+  "seed": 42,
+  "prompts": [
+    {
+      "id": "M01",
+      "task": "nose_wider",
+      "de": "Die gesamte Nase mittel breiter machen.",
+      "model_prompt": "Make the entire nose moderately wider. Preserve the same person, all other facial features, hair, skin texture, background and lighting."
+    },
+    {
+      "id": "M02",
+      "task": "lips_fuller",
+      "de": "Beide Lippen mittel voller machen.",
+      "model_prompt": "Make both lips moderately fuller. Preserve the same person, all other facial features, hair, skin texture, background and lighting."
+    },
+    {
+      "id": "M03",
+      "task": "add_beard",
+      "de": "Einen natürlichen Vollbart hinzufügen.",
+      "model_prompt": "Add a natural full beard with realistic individual facial hairs on the cheeks, chin, jaw and upper lip. Preserve the same person, face shape, lips, nose, eyes, hair, background and lighting."
+    }
+  ]
+}

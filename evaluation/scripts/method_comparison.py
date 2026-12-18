@@ -62,9 +62,10 @@ def common_mask(image,points,task,allow_download=False):
     return mask.filter(ImageFilter.MaxFilter(31))
 
 
-def execute(method,image,points,mask,task,seed,folder,allow_download,maskgan_checkpoint=None):
+def execute(method,image,points,mask,task,seed,folder,allow_download,maskgan_checkpoint=None,*,prompt_override=None):
     title,region,operation,direction,prompt=TASKS[task]
-    prompt+=' Preserve the same person, all other features, skin texture and lighting.'
+    prompt=(prompt_override if prompt_override is not None else
+            prompt+' Preserve the same person, all other features, skin texture and lighting.')
     if method=='warp':
         if operation is None:raise NotImplementedError('Neue Haarinhalte benötigen ein generatives Verfahren; Farbe separat kontrolliert.')
         from src.integrated_prototype.session import IntegratedSession,ExistingTools
