@@ -138,7 +138,7 @@ class DialogueFeedbackTests(unittest.TestCase):
         from src.warping.face.shapes import target_shape
         from src.warping.face.parameters import FaceParameters
         from src.experimental_lab.geometry import face_regions
-        from tests.test_masterprompt_completion import mesh
+        from tests.test_feature_integration import mesh
         region=face_regions(mesh(),(300,300))[0]['face']
         original=np.asarray(region['points'])
         changed=target_shape(region,FaceParameters(chin_roundness=-.02),'face')
@@ -313,7 +313,7 @@ class DialogueFeedbackTests(unittest.TestCase):
         from src.warping.face.shapes import target_shape
         from src.warping.face.parameters import FaceParameters
         from src.experimental_lab.geometry import face_regions
-        from tests.test_masterprompt_completion import mesh
+        from tests.test_feature_integration import mesh
         region=face_regions(mesh(),(300,300))[0]['face'];original=np.asarray(region['points'])
         changed=target_shape(region,FaceParameters(chin_angularity=.02),'face')
         np.testing.assert_array_equal(changed[[4,6,8]],original[[4,6,8]])

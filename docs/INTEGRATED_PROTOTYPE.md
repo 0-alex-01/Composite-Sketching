@@ -1,7 +1,6 @@
 # Gesichter Studio – integrierter Prototyp auf localhost
 
-Branch: `feature/integrated-prototype`. Bestandsaufnahme und Quellen:
-[Integrationsplan](INTEGRATED_PROTOTYPE_PLAN.md).
+[Einrichtung und Schnellstart](../QUICKSTART.md) · [Architektur](FINAL_ARCHITECTURE.md).
 
 ## Start
 

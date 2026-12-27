@@ -1,11 +1,10 @@
 # Qwen: gemeinsamer Auftrag für Warping, Farbe und Bart
 
-Stand: 4. Dezember 2026, Branch `feature/appearance-validation-actions`.
-Der eingereichte Qwen-Lauf der vorherigen Fassung erreichte **13/20**, ein
-ungültiger Auftrag, keine Bearbeitung in den Kontrollfällen. Prompt und Schema
-sind jetzt als `face-actions-v1.1` überarbeitet; die neue Sprachquote ist noch
-nicht gemessen. Lokale Vertrags-, Adapter- und Transporttests sind keine echten
-Qwen-Sprachtests. [Diagnose und Plan der gemeinsamen Oberfläche](../../docs/PROTOTYP_DIAGNOSE_UND_TESTPLAN_2026-12-04.md).
+Qwen übersetzt deutsche Änderungswünsche in strukturierte Werkzeugaufträge.
+Schema, Validator und Werkzeugadapter begrenzen die ausführbaren Operationen.
+Der [integrierte Prototyp](../../docs/INTEGRATED_PROTOTYPE.md) verbindet diesen
+Vertrag mit Bildauswahl, Maskenprüfung und Verlauf. Messungen zur Sprachqualität
+stehen im [Qwen-Vergleich](../../evaluation/reports/qwen-comparison-20261217/REPORT.md).
 
 ## Was Qwen entscheidet und was festgelegt bleibt
 
@@ -93,7 +92,7 @@ die gesamte freigegebene Haarfläche; „leicht entfernen“ erzeugt keinen
 willkürlichen halben Restbart. SDXL-Parameter bleiben 25 Schritte, 1024 Pixel,
 Seed 42, Textbindung 7,5 und Stärke 0,99. Änderungen daran sind im getrennten
 manuellen Testweg möglich. Größere Masken sind nicht pauschal besser; siehe
-[Erkennung und Maskenprüfung](../appearance/DETECTION_REVIEW_2026-12-01.md).
+[Erkennung und Maskenprüfung](../appearance/BEARD_SEGMENTATION.md).
 
 Die Ausführung übersetzt den validierten Auftrag **auf dem Server**. Ein Client
 kann diesem Weg keine zusätzlichen SDXL-Prompts, Zahlenwerte oder Dateipfade
@@ -113,7 +112,7 @@ Maskenvorschau, Rückfragen und der echte Sprachvergleich sichtbar.
 Wie bisher `python -m src.appearance` starten und die Abschnitte 1–3 verwenden.
 Bereich, Maske, Farbe oder englische SDXL-Beschreibung manuell wählen. Dafür ist
 kein Qwen-Dienst nötig. Die automatische Haar-/Bartmaske muss bestätigt werden.
-CPU-Vergleich und Anleitung: [Detection Review](../appearance/DETECTION_REVIEW_2026-12-01.md).
+Modell und Maskenprüfung: [Bartsegmentierung](../appearance/BEARD_SEGMENTATION.md).
 
 ### B: Gemeinsames JSON ohne Qwen
 
@@ -195,7 +194,7 @@ Implementierung: `contract.py` (Vertrag), `prompt.py` (Sprachauftrag), `plans.py
 (Werkzeugadapter), `http_service.py`/`remote.py` (Texttransport), `check.py`
 (Auswertung), `prepare_colab.py` (reproduzierbares Notebook).
 [GPU-Entscheidung und Messung](GPU_BETRIEB.md),
-[verbindlicher Umfang bis Sonntag](../../docs/PROTOTYPE_BIS_SONNTAG.md).
+[Funktionsumfang](../../docs/CAPABILITIES.csv).
 
 ## Tatsächlich ausgeführte Softwareprüfungen
 

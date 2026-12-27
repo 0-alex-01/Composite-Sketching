@@ -1,30 +1,14 @@
-# Bart- und Frisurtests ohne Sprachmodell
+# Bart- und Frisurbearbeitung ohne Sprachmodell
 
-**Ergänzung vom 6. Dezember:** [Rohbild und Maskenüberblendung vergleichen](../experimental_lab/DIAGNOSTIK_2026-12-06.md).
-Vorbereitung Version 4 speichert die tatsächlichen Modelleingaben, das native
-Modellbild und den ausgerichteten Vorschlag vor der Überblendung. Beide SDXL-
-Notebooks aktualisieren; ältere Ergebnisse bleiben ohne erfundene Rohbilder nutzbar.
+SDXL ergänzt oder entfernt Bildinhalte innerhalb einer bestätigten Maske.
+Die Bearbeitung ist über einen [GPU-Dienst](DIRECT_GPU.md) oder einen manuellen
+Colab-Pakettransfer möglich. Die [Experimentierwerkstatt](../experimental_lab/README.md)
+bietet drei Seeds mit expliziter Kandidatenauswahl und Ansichten für Maske,
+Modelleingabe, Rohbild und zusammengesetztes Ergebnis.
 
-**Ergänzung vom 4. Dezember:** Die neue
-[Experimentierwerkstatt](../experimental_lab/README.md) bietet drei Seeds pro
-Auftrag mit Kandidatenauswahl. Das aktualisierte manuelle Notebook akzeptiert
-neben Einzelpaketen auch `seed-requests.zip` und gibt `seed-results.zip` zurück.
-Eine Pipeline verarbeitet die Varianten nacheinander; Bild und Maske bleiben
-für alle drei identisch. Neue Brillen-/Hut-/Narbenversuche bleiben experimentell.
-
-Stand: 28. November 2026. Branch `feature/appearance-inpainting`, aufbauend auf
-`feature/appearance-colors`. Beide basieren auf `ui`; `main` bleibt unverändert.
-Der Inpainting-Branch enthält auch die vollständige Farboberfläche.
-
-**Direkter Browserweg:** Für Tests ohne manuellen ZIP-Transfer den neuen
-GPU-Dienst mit `appearance_gpu_service.ipynb` verbinden und **Bearbeitung starten**
-verwenden. [Schrittweise Einrichtung, Architektur und Grenzen](DIRECT_GPU.md).
-Der folgende Ablauf bleibt als manueller Alternativweg erhalten.
-
-Update vom 30. November: automatische Bearbeitungsflächen auch auf bartloser
-Haut und ein eigenes Preset **Schnurrbart hinzufügen**. Dafür das aktuelle
-Notebook herunterladen; ältere eingebettete Paketloader kennen dieses Preset
-noch nicht. [Ursache, Umsetzung und Tests](BEARD_MASKS_UPDATE_2026-11-30.md).
+Für neue Bärte und Schnurrbärte lassen sich auch auf bartloser Haut
+[Bearbeitungsflächen erstellen](BEARD_SEGMENTATION.md). Farbkorrektur allein
+erzeugt keine neuen Haare.
 
 ## Ziel und Ablauf
 
@@ -157,3 +141,17 @@ Optional auf einem Rechner mit eigener CUDA-GPU:
 Ohne CUDA wird verständlich auf Colab verwiesen. Ein expliziter `--device cpu`
 ist für technische Versuche möglich, kann jedoch sehr langsam sein. Der
 Modellaufbau erfolgt erst nach erfolgreicher Paketvalidierung.
+
+## Masken und Bildaufbereitung
+
+Eine Vollbartmaske muss Wangen, Kinn und gegebenenfalls den Schnurrbartbereich
+freigeben; der Textprompt erweitert die Maske nicht. Lippen und Nase werden bei
+der Flächenerstellung ausgespart. Eine größere Maske erlaubt zugleich mehr
+Änderungen an der Haut und muss deshalb geprüft werden.
+
+Lokale Bartaufträge verwenden einen Gesichtsausschnitt mit Kontext und der
+gewählten Modellauflösung. Das Ergebnis wird auf die Ausschnittgröße zurückgeführt
+und mit der bestätigten Graustufenmaske in das Original eingesetzt. Außerhalb der
+Maske bleiben die Originalpixel erhalten. Ausschnitt, Inferenzgröße, Modelleingaben
+und Rohbild werden in den Laufartefakten dokumentiert. Diese lokale Begrenzung
+garantiert keine passende Bartform oder nahtlose Übergänge.

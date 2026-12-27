@@ -1,6 +1,6 @@
 # Gesichter Studio – Schnellstart
 
-Für den **gesamten Ablauf direkt in Colab** zuerst [COLAB_START_HERE.md](COLAB_START_HERE.md) lesen und `notebooks/final_workflow_colab.ipynb` öffnen. Damit benötigt der Laptop keine großen Modelle. Der [erneute Masterprompt-Abgleich](MASTERPROMPT_CHECKLIST.md) zeigt die Implementierungen und die getrennt ausstehende Modellabnahme.
+Für den **gesamten Ablauf direkt in Colab** zuerst [COLAB_START_HERE.md](COLAB_START_HERE.md) lesen und `notebooks/final_workflow_colab.ipynb` öffnen. Damit benötigt der Laptop keine großen Modelle. Die [Architektur](docs/FINAL_ARCHITECTURE.md) und die [Fähigkeitenübersicht](docs/CAPABILITIES.csv) beschreiben den Funktionsumfang.
 
 ## Frisch einrichten und starten
 
