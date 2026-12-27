@@ -1,0 +1,9 @@
+{
+  "Q03": {"nose_width": "increase"},
+  "Q04": {"nose_width": "decrease"},
+  "Q06": {"eye_spacing": "increase"},
+  "Q07": {"lip_height": "increase", "mouth_width": "decrease"},
+  "Q08": {"lip_height": "decrease", "mouth_width": "increase"},
+  "Q09": {"face_aspect": "increase", "nose_width": "decrease", "lip_height": "decrease"},
+  "Q10": {"face_aspect": "decrease", "nose_width": "increase", "lip_height": "increase"}
+}

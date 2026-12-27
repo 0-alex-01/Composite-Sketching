@@ -11,12 +11,14 @@ dependencies = [
     "protobuf",
     "pyfacer",
     "torch>=2.14.1",
-    "transformers>=4.44,<5",
+    "transformers>=4.51,<5",
     "sentencepiece",
+    "scipy>=1.11",
 ]
 
 [project.optional-dependencies]
 local-llm = ["llama-cpp-python==0.3.19"]
+beard-segmentation = ["ultralytics==8.3.235"]
 
 [tool.uv.sources]
 pyfacer = { git = "https://github.com/FacePerceiver/facer.git", rev = "main" }

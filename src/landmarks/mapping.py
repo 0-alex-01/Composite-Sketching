@@ -99,7 +99,12 @@ def lip_region(points):
     lips = points[LIP_INDICES].copy()
     if lips[0,0] > lips[6,0]:
         lips = lips[[6,5,4,3,2,1,0,9,8,7,10,11]]
-    return _region(lips)
+    region=_region(lips)
+    nose_ids=[168,196,45,48,2,278,275,419]
+    region['protected_polygons']=[points[nose_ids].tolist()]
+    gap=float(lips[:10,1].min()-points[2,1])
+    region['protection_fade_px']=max(4.,min(24.,gap*.8))
+    return region
 
 
 def nose_region(points):
@@ -112,6 +117,15 @@ def nose_region(points):
         if nose[a,0] > nose[b,0]:
             nose[[a,b]] = nose[[b,a]]
     region = _region(nose)
+    # Ordered outer lip contour: the shared deformation envelope keeps it fixed.
+    lip_ids = [61,185,40,39,37,0,267,269,270,409,291,375,321,405,314,17,84,181,91,146]
+    region["protected_polygons"] = [points[lip_ids].tolist()]
+    # A four-pixel cutoff creates a near-discontinuous inverse map on FFHQ.
+    # Keep the lip itself fixed and use the measured philtrum as elastic tissue.
+    gap = float(points[lip_ids, 1].min()-nose[10, 1])
+    height = float(nose[10, 1]-nose[0, 1])
+    region['protection_fade_px'] = max(4., min(max(8., gap), max(8., height*.4)))
+    region['protection_transition'] = 'nose_to_lip_bridge_v1'
     region['approximation_notes'] = ['Nasenlochpunkte sind Mittelpunktschätzungen aus Meshpunkten.',
                                      'Spitzen-, Rücken- und Flügelpunkte benötigen Sichtprüfung.']
     return region

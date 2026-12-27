@@ -55,8 +55,13 @@ class FaceSegmenter:
     def feature_names(self):
         return get_feature_names(self.parser)
 
-    def segment(self, image):
-        return get_segmentation_mask(image, self.detector, self.parser)
+    def segment(self, image, *, require_single=False, face_landmarks=None):
+        return get_segmentation_mask(image, self.detector, self.parser, require_single=require_single,
+            face_landmarks=face_landmarks)
+
+    def segment_with_confidence(self, image, *, require_single=True, face_landmarks=None):
+        return get_segmentation_mask(image, self.detector, self.parser,
+            require_single=require_single, return_confidence=True,face_landmarks=face_landmarks)
 
     def feature_mask(self, image, features):
         return get_feature_mask(self.segment(image), self.parser, features)
@@ -92,8 +97,32 @@ def load_segmentation_models(device=None):
     return detector, parser
 
 
+def match_landmark_face(faces, points):
+    """Match RetinaFace's five learned anchors to an independently selected mesh.
+
+    A second false detection on the SAME face must not look like a second
+    person. Never choose by size or score alone; ambiguous matches still fail.
+    """
+    p=np.asarray(points,dtype=float)
+    if p.shape!=(478,2) or not np.isfinite(p).all():raise ValueError('478 gültige Referenzlandmarken erforderlich.')
+    eyes=p[[468,473]];eyes=eyes[np.argsort(eyes[:,0])]
+    mouth=p[[61,291]];mouth=mouth[np.argsort(mouth[:,0])]
+    reference=np.vstack([eyes,p[[1]],mouth])
+    distance=float(np.linalg.norm(eyes[1]-eyes[0]))
+    anchors=faces.get('points')
+    if distance<4 or anchors is None or anchors.shape!=(len(faces['rects']),5,2):
+        raise ValueError('Keine passenden Fünfpunkt-Gesichtsanker; Segmentierung nicht automatisch zuordnen.')
+    errors=np.linalg.norm(anchors.detach().cpu().numpy()-reference,axis=2).mean(axis=1)/distance
+    order=np.argsort(errors)
+    if not len(order) or errors[order[0]]>.3 or (len(order)>1 and errors[order[1]]-errors[order[0]]<.1):
+        raise ValueError('Gesichtssegmentierung lässt sich dem erkannten Gesicht nicht eindeutig zuordnen. Anderen Ausschnitt wählen oder Maske zeichnen.')
+    index=int(order[0]);count=len(faces['rects'])
+    return {key:value[index:index+1] if isinstance(value,torch.Tensor) and value.ndim and len(value)==count else value
+            for key,value in faces.items()}
+
+
 @torch.inference_mode()
-def get_segmentation_mask(image_path, detector, parser):
+def get_segmentation_mask(image_path, detector, parser, *, require_single=False, return_confidence=False,face_landmarks=None):
     """Return a CPU int64 tensor [height, width] of parser class IDs.
 
     Zero denotes background, including when no face is detected. Foreground
@@ -103,11 +132,22 @@ def get_segmentation_mask(image_path, detector, parser):
     device = next(detector.parameters()).device
     image = _image_tensor(image_path).to(device=device)
     mask = torch.zeros(image.shape[-2:], dtype=torch.long, device=device)
+    confidence = torch.zeros(image.shape[-2:], dtype=torch.float32, device=device) if return_confidence else None
     faces = detector(image)
+    if require_single and face_landmarks is not None:
+        faces=match_landmark_face(faces,face_landmarks)
+    if require_single and len(faces['rects']) != 1:
+        raise ValueError('Für diese Bearbeitung genau ein gut sichtbares Gesicht auswählen.')
     if len(faces['rects']) > 0:
         faces = parser(image, faces)
-        for face_mask in faces['seg']['logits'].argmax(dim=1):
+        logits=faces['seg']['logits']
+        labels=logits.argmax(dim=1)
+        probabilities=logits.softmax(dim=1).amax(dim=1) if return_confidence else None
+        for index,face_mask in enumerate(labels):
             mask = torch.where(face_mask != 0, face_mask, mask)
+            if return_confidence:
+                confidence=torch.where(face_mask != 0,probabilities[index],confidence)
+    if return_confidence:return mask.cpu(),confidence.cpu()
     return mask.cpu()
 
 

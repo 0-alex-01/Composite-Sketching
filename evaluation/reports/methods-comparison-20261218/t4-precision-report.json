@@ -1,0 +1,73 @@
+{
+  "purpose": "GPU dtype support and synthetic matrix multiplication; no image-model inference.",
+  "python": "3.12.16",
+  "torch": "2.11.0+cu128",
+  "cuda_version": "12.8",
+  "cuda_available": true,
+  "sizes": [
+    1024,
+    2048
+  ],
+  "repeats": 10,
+  "warmup": 3,
+  "measurements": [
+    {
+      "matrix_size": 1024,
+      "dtype": "FP16",
+      "status": "completed",
+      "output_finite": true,
+      "median_gpu_ms": 0.20102399587631226,
+      "median_wall_ms": 0.23750849999260026,
+      "relative_rmse": 0.0003604820813052356
+    },
+    {
+      "matrix_size": 1024,
+      "dtype": "BF16",
+      "status": "completed",
+      "output_finite": true,
+      "median_gpu_ms": 1.5814239978790283,
+      "median_wall_ms": 1.6397819999980356,
+      "relative_rmse": 0.0028810806106776
+    },
+    {
+      "matrix_size": 2048,
+      "dtype": "FP16",
+      "status": "completed",
+      "output_finite": true,
+      "median_gpu_ms": 1.0130559802055359,
+      "median_wall_ms": 1.0645985000081737,
+      "relative_rmse": 0.000358495453838259
+    },
+    {
+      "matrix_size": 2048,
+      "dtype": "BF16",
+      "status": "completed",
+      "output_finite": true,
+      "median_gpu_ms": 11.140880107879639,
+      "median_wall_ms": 11.212926500007825,
+      "relative_rmse": 0.0028690409380942583
+    }
+  ],
+  "diffusers": "0.39.0",
+  "transformers": "5.13.1",
+  "gpu": "Tesla T4",
+  "compute_capability": [
+    7,
+    5
+  ],
+  "free_bytes_before": 15527116800,
+  "total_bytes": 15637086208,
+  "dtype_support": {
+    "bf16_default_query": true,
+    "bf16_native": false,
+    "native_query": "is_bf16_supported(including_emulation=False)",
+    "current_adapter_selection": "bfloat16",
+    "emulated_bf16_can_be_selected": true
+  },
+  "bf16_to_fp16_gpu_time_ratio": {
+    "1024": 7.866841920961815,
+    "2048": 10.997299582219828
+  },
+  "status": "completed",
+  "interpretation": "A larger BF16/FP16 ratio means slower BF16 in this synthetic matmul only. It is not a measured FLUX speedup. Changing FLUX dtype requires a separate model run with finite embeddings, image inspection and identical prompt/seed."
+}

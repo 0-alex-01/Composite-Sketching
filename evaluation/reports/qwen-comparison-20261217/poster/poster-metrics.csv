@@ -1,0 +1,4 @@
+﻿model,label,planned,evaluated,exact,exact_rate,attempted,runtime_failures,valid,semantic_errors,invalid,missing,undesired_edits,median_valid_seconds,complete,status,runtime_status,runtime_error
+qwen2.5-1.5b,Qwen2.5-1.5B-Instruct,116,116,6,0.05172413793103448,116,0,116,110,0,0,10,4.544335677999982,True,Vollständig,completed,
+qwen3-4b,Qwen3-4B-Instruct-2507,116,116,71,0.6120689655172413,116,0,116,45,0,0,7,10.372781457500082,True,Vollständig,completed,
+qwen3-14b,Qwen3-14B,116,116,79,0.6810344827586207,116,0,116,37,0,0,2,21.288343386500173,True,Vollständig,completed,

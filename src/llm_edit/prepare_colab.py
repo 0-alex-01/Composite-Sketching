@@ -6,10 +6,9 @@ import json
 from pathlib import Path
 
 from .benchmark import signature
-from .catalog import CATALOG
 from .colab_runtime import MODEL_ID, MODEL_REVISION, PACKAGES, digest
 from .interpreter import INSTRUCTION_SCHEMA, REASONS, validate_decision
-from .semantic import NO_EDIT, PROMPT_VERSION, SEMANTIC_SCHEMA, decode_semantic, messages_for
+from .semantic import CATALOG,NO_EDIT, PROMPT_VERSION, SEMANTIC_SCHEMA, decode_semantic, messages_for
 
 ROOT = Path(__file__).resolve().parents[2]
 

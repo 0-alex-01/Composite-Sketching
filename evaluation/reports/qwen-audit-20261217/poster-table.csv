@@ -1,0 +1,4 @@
+﻿Modell,Fälle,Exakt richtig,Erfolgsquote (%),Inhaltlich falsch,Ungültig / Fehler,Technisch gescheiterte Versuche,Ohne auswertbare Antwort,Bearbeitung statt Rückfrage / Nichtänderung,Median Antwortzeit gültiger Aufträge (s),Status
+Qwen2.5-1.5B-Instruct,116/116,1/116,0.86,23,92,0,0,0,13.454064908500072,"Vollständig, mit ungültigen Ausgaben"
+Qwen3-4B-Instruct-2507,116/116,11/116,9.48,11,94,0,0,0,14.361924375499939,"Vollständig, mit ungültigen Ausgaben"
+Qwen3-14B,0/116,,,0,0,116,116,0,,GPU-Speicher erschöpft – nicht messbar

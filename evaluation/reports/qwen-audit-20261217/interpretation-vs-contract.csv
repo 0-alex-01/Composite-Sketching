@@ -1,0 +1,4 @@
+﻿Modell,Fallinstanzen,Antworten,Passende_Zielentscheidung,Zielentscheidung_Prozent,Bearbeitungswuensche,Passender_Werkzeugauftrag,Nichtbearbeitungsfaelle,Passende_Nichtbearbeitung,Streng_korrekt,Streng_Prozent,Passende_Zielentscheidung_aber_ungueltiger_Rahmen
+Qwen2.5-1.5B-Instruct,116,116,4,3.45,92,1,24,3,1,0.86,3
+Qwen3-4B-Instruct-2507,116,116,71,61.21,92,60,24,11,11,9.48,60
+Qwen3-14B,116,0,,,92,,24,,,,

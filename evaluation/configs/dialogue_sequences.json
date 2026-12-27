@@ -1,0 +1,8 @@
+{
+  "sequences": [
+    {"id": "S01", "steps": ["Die Nase breiter", "Die Lippen voller", "Die Augen größer", "Der Kiefer markanter"]},
+    {"id": "S02", "steps": ["Die Nase kürzer", "Die Nase schmaler", "Die Oberlippe voller", "Die Augen weiter auseinander"]},
+    {"id": "S03", "steps": ["Die Haare heller", "Einen leichten Dreitagebart hinzufügen", "Die Nase breiter", "Die Augenbrauen dicker"]},
+    {"id": "S04", "steps": ["Die Nase breiter", "Die Nase noch etwas breiter", "Die Nase schmaler", "Mach das wieder rückgängig", "Wiederherstellen"]}
+  ]
+}

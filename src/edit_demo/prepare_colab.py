@@ -25,7 +25,7 @@ def source_files():
              if not {'.venv', '__pycache__'}.intersection(p.parts)]
     for area, names in {
         'llm_edit': ('__init__.py', 'catalog.py', 'interpreter.py', 'rules.py',
-                     'semantic.py', 'local_model.py', 'runner.py', 'colab_runtime.py', 'dialogue.py'),
+                     'semantic.py', 'local_model.py', 'runner.py', 'colab_runtime.py', 'dialogue.py', 'dialogue_check.py', 'assistance.py'),
         'landmarks': ('__init__.py', 'model.py', 'detector.py', 'mapping.py'),
         'edit_demo': ('__init__.py', 'session.py', 'notebook_ui.py', 'diagnostics.py'),
     }.items():
@@ -33,8 +33,8 @@ def source_files():
     return sorted(files)
 
 
-def build_bundle():
-    content = {p.relative_to(ROOT).as_posix(): p.read_bytes() for p in source_files()}
+def build_bundle(extra_files=()):
+    content = {p.relative_to(ROOT).as_posix(): p.read_bytes() for p in [*source_files(), *extra_files]}
     payload = demo_payload()
     content['demo_payload.json'] = json.dumps(payload, ensure_ascii=False, indent=2).encode('utf-8')
     manifest = dict(schema_version=1, prompt_version=DEMO_PROMPT_VERSION,
@@ -49,8 +49,8 @@ def build_bundle():
     return buffer.getvalue(), manifest
 
 
-def build_notebook():
-    bundle, manifest = build_bundle()
+def build_notebook(extra_files=()):
+    bundle, manifest = build_bundle(extra_files)
     bundle_hash = hashlib.sha256(bundle).hexdigest()
     encoded = base64.b64encode(bundle).decode('ascii')
     cells = []
@@ -105,10 +105,9 @@ def build_notebook():
         "manifest = json.loads((demo_root/'bundle_manifest.json').read_text(encoding='utf-8'))\n"
         "for name, expected in manifest['files'].items():\n"
         '    assert hashlib.sha256((demo_root/name).read_bytes()).hexdigest() == expected, name\n'
-        'for name, module in list(sys.modules.items()):\n'
-        "    if name.startswith('src.') and getattr(module, '__file__', None):\n"
-        '        if not Path(module.__file__).resolve().is_relative_to(demo_root):\n'
-        "            raise RuntimeError('Projektcode aus einem anderen Ordner ist bereits geladen. Bitte eine frische Laufzeit verwenden.')\n"
+        'import runpy\n'
+        "bootstrap = runpy.run_path(str(demo_root/'src/llm_edit/colab_runtime.py'))\n"
+        "bootstrap['retire_previous_bundle'](demo_root, globals())\n"
         'if str(demo_root) not in sys.path:\n    sys.path.insert(0, str(demo_root))\n'
         "payload = json.loads((demo_root/'demo_payload.json').read_text(encoding='utf-8'))\n"
         "from src.llm_edit.colab_runtime import contract_for\ncontract_for(payload)\n"

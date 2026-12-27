@@ -1,0 +1,4 @@
+﻿model,label,planned,evaluated,exact,exact_rate,attempted,runtime_failures,valid,semantic_errors,invalid,missing,undesired_edits,median_valid_seconds,complete,status,runtime_status,runtime_error
+qwen2.5-1.5b,Qwen2.5-1.5B-Instruct,116,116,1,0.008620689655172414,116,0,24,23,92,0,0,13.454064908500072,True,"Vollständig, mit ungültigen Ausgaben",completed_with_errors,
+qwen3-4b,Qwen3-4B-Instruct-2507,116,116,11,0.09482758620689655,116,0,22,11,94,0,0,14.361924375499939,True,"Vollständig, mit ungültigen Ausgaben",completed_with_errors,
+qwen3-14b,Qwen3-14B,116,0,0,,116,116,0,0,0,116,0,,False,GPU-Speicher erschöpft – nicht messbar,completed_with_errors,

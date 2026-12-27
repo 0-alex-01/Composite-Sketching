@@ -58,6 +58,8 @@ class Operation:
         amounts = ((.08, .16, .24) if self.neutral == 1 else
                    (2., 4., 6.) if self.name == 'tilt_deg' else
                    (.05, .10, .15) if self.unit == 'iris' else (.01, .02, .03))
+        if self.region == 'nose' and self.name == 'height' and sign < 0:
+            amounts = spec_for('nose').parameter_type.SHORTENING_LEVELS
         limit = self.high-self.neutral if sign > 0 else self.neutral-self.low
         # Narrow controls still have three distinct levels, never silently clip two
         # strengths to the same value.

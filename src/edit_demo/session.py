@@ -17,7 +17,8 @@ from src.llm_edit.catalog import TITLES
 from src.llm_edit.interpreter import validate_decision
 from src.llm_edit.runner import execute
 from src.llm_edit.semantic import decode_semantic
-from src.llm_edit.dialogue import DialogueState, decode_dialogue
+from src.llm_edit.dialogue import DialogueState, validate_for_request
+from src.llm_edit.assistance import capabilities_text,help_decision
 from src.warping.common.editor import fingerprint
 from .diagnostics import DiagnosticLog, error_details
 
@@ -35,6 +36,7 @@ class EditSession:
         self.original = None
         self.last_edit = None
         self.last_response = None
+        self.last_interpretation = None
         self._recipes = None
         self._failures = {}
         self.progress = dict(phase='idle', started=None, phase_started=None)
@@ -141,6 +143,7 @@ class EditSession:
             self.filename = Path(filename).name
             self.last_edit = None
             self.last_response = None
+            self.last_interpretation = None
             self._recipes = None
             self._failures = {}
             self.progress = dict(phase='idle', started=None, phase_started=None)
@@ -181,27 +184,38 @@ class EditSession:
         if self.dialogue and isinstance(text,str) and text.strip() in ('/cancel','/undo','/reset'):
             return self.control(text.strip()[1:])
         with self._lock, self._processing() as started:
-            if self.original is None:
+            help_shortcut=self.dialogue is not None and isinstance(text,str) and text.strip() in ('/help','/hilfe')
+            if self.original is None and not help_shortcut:
                 raise ValueError('Bitte zuerst ein Bild hochladen.')
             if not isinstance(text, str) or not text.strip() or len(text) > 4000:
                 raise ValueError('Bitte einen Änderungswunsch mit 1 bis 4000 Zeichen eingeben.')
             landmark_seconds = 0.
             warp_seconds = 0.
             self.diagnostics.emit('request', text=text)
+            self.last_interpretation=None
+            pending_before=copy.deepcopy(self.dialogue.pending) if self.dialogue else None
             model_request = self.dialogue.request(text) if self.dialogue else text
-            decision, details = self.engine.interpret(model_request)
+            repeated=self.dialogue.repeat(text) if self.dialogue else None
+            decision, details = help_decision() if help_shortcut else repeated if repeated else self.engine.interpret(model_request)
+            details=dict(details,source='capability_help' if help_shortcut else 'dialogue_repeat' if repeated else 'llm')
+            self.last_interpretation=dict(source=details['source'],decision=decision,details=details)
             interpreted = time.perf_counter()
             self.diagnostics.emit('model_response', decision=decision, details=details)
             self._phase('validate')
             if decision is None:
                 raise ValueError(details.get('error', 'Keine vollständige Modellantwort. Bitte erneut versuchen.'))
-            decision = validate_decision(decision)
-            decode = decode_dialogue if self.dialogue else decode_semantic
-            if decode(details.get('raw')) != decision:
+            if not self.dialogue:decision = validate_decision(decision)
+            decoded = validate_for_request(model_request,details.get('raw')) if self.dialogue else decode_semantic(details.get('raw'))
+            if decoded != decision:
                 raise ValueError('Rohantwort und Modellentscheidung widersprechen sich; nichts geändert.')
             model = dict(self.engine.metadata, demo_prompt_version=self.prompt_version,
-                         demo_bundle_sha256=self.bundle_sha256)
-            if decision['status'] != 'edit':
+                         demo_bundle_sha256=self.bundle_sha256, resolution_source=details['source'])
+            if decision['status']=='help':
+                self.dialogue.pending=pending_before
+                outcome=dict(status='help',decision=decision,message=capabilities_text(text,
+                    available=tuple(self._recipes) if self._recipes is not None else FEATURES,
+                    detected=self._recipes is not None))
+            elif decision['status'] != 'edit':
                 outcome = execute(decision, None, [], text=text, model=model)
             else:
                 feature = decision['instruction']['region']
@@ -228,7 +242,7 @@ class EditSession:
                     self._phase('save')
                     request = dict(schema_version=1, type='warping_request', text=text,
                         model=model, decision=decision, raw=details['raw'],
-                        model_request=model_request, reference_sha256=reference_sha256,
+                        model_request=model_request, resolution_source=details['source'], reference_sha256=reference_sha256,
                         reference_image=str(reference_path),
                         created_utc=datetime.now(timezone.utc).isoformat())
                     (Path(outcome['folder'])/'llm_request.json').write_text(
@@ -259,6 +273,7 @@ class EditSession:
                 landmark_seconds=round(landmark_seconds, 3), warp_seconds=round(warp_seconds, 3),
                 total_seconds=round(time.perf_counter()-started, 3))
             outcome['text'] = text
+            outcome['interpretation']=dict(source=details['source'],decision=decision,details=details)
             self.last_response = outcome
             self.diagnostics.emit('response', outcome=outcome)
             self._phase('done')

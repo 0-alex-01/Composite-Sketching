@@ -1,0 +1,82 @@
+[
+  {
+    "model": "qwen3-4b",
+    "suite": "language",
+    "id": "L16",
+    "text": "Den Mund schmaler",
+    "strict_score_unchanged": true,
+    "diagnosis": "Same width control calculation on the same landmark points; no image execution.",
+    "checks": [
+      {
+        "intensity": "small",
+        "direction": "increase",
+        "max_absolute_difference": 0.0
+      },
+      {
+        "intensity": "small",
+        "direction": "decrease",
+        "max_absolute_difference": 0.0
+      },
+      {
+        "intensity": "medium",
+        "direction": "increase",
+        "max_absolute_difference": 0.0
+      },
+      {
+        "intensity": "medium",
+        "direction": "decrease",
+        "max_absolute_difference": 0.0
+      },
+      {
+        "intensity": "strong",
+        "direction": "increase",
+        "max_absolute_difference": 0.0
+      },
+      {
+        "intensity": "strong",
+        "direction": "decrease",
+        "max_absolute_difference": 0.0
+      }
+    ]
+  },
+  {
+    "model": "qwen3-4b",
+    "suite": "dialogue-v14",
+    "id": "D08",
+    "text": "Den Mund schmaler",
+    "strict_score_unchanged": true,
+    "diagnosis": "Same width control calculation on the same landmark points; no image execution.",
+    "checks": [
+      {
+        "intensity": "small",
+        "direction": "increase",
+        "max_absolute_difference": 0.0
+      },
+      {
+        "intensity": "small",
+        "direction": "decrease",
+        "max_absolute_difference": 0.0
+      },
+      {
+        "intensity": "medium",
+        "direction": "increase",
+        "max_absolute_difference": 0.0
+      },
+      {
+        "intensity": "medium",
+        "direction": "decrease",
+        "max_absolute_difference": 0.0
+      },
+      {
+        "intensity": "strong",
+        "direction": "increase",
+        "max_absolute_difference": 0.0
+      },
+      {
+        "intensity": "strong",
+        "direction": "decrease",
+        "max_absolute_difference": 0.0
+      }
+    ]
+  }
+]

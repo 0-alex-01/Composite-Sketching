@@ -1,0 +1,12 @@
+[
+ {"id":"Q01","category":"Global facial appearance","text":"A person with an oval face, short dark brown hair, thick eyebrows and a medium-sized nose.","attributes":["oval face","short hair","dark brown hair","thick eyebrows","medium-sized nose"]},
+ {"id":"Q02","category":"Global facial appearance","text":"A person with a round face, full cheeks, light blond hair and thin eyebrows.","attributes":["round face","full cheeks","light blond hair","thin eyebrows"]},
+ {"id":"Q03","category":"Nose geometry","text":"A person with a broad nose, wide nostrils and a rounded nasal tip.","attributes":["broad nose","wide nostrils","rounded nasal tip"]},
+ {"id":"Q04","category":"Nose geometry","text":"A person with a narrow nose, a straight nasal bridge and a slightly pointed nasal tip.","attributes":["narrow nose","straight nasal bridge","slightly pointed nasal tip"]},
+ {"id":"Q05","category":"Eye geometry","text":"A person with almond-shaped eyes, slightly upward-tilted outer eye corners and thick eyebrows.","attributes":["almond-shaped eyes","slightly upward-tilted outer eye corners","thick eyebrows"]},
+ {"id":"Q06","category":"Eye geometry","text":"A person with round eyes, a wide eye spacing and relatively straight eyebrows.","attributes":["round eyes","wide eye spacing","relatively straight eyebrows"]},
+ {"id":"Q07","category":"Mouth and lip geometry","text":"A person with full lips, a pronounced Cupid's bow and a relatively narrow mouth.","attributes":["full lips","pronounced Cupid's bow","relatively narrow mouth"]},
+ {"id":"Q08","category":"Mouth and jaw geometry","text":"A person with thin lips, a wide mouth and a prominent square jawline.","attributes":["thin lips","wide mouth","prominent jawline","square jawline"]},
+ {"id":"Q09","category":"Complex facial description","text":"A person with a long, narrow face, prominent cheekbones, deep-set eyes, a narrow nose and thin lips.","attributes":["long face","narrow face","prominent cheekbones","deep-set eyes","narrow nose","thin lips"]},
+ {"id":"Q10","category":"Complex facial description","text":"A person with a broad face, a rounded chin, full cheeks, a wide nose, full lips and dark curly hair.","attributes":["broad face","rounded chin","full cheeks","wide nose","full lips","dark hair","curly hair"]}
+]

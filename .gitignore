@@ -252,3 +252,32 @@ data/warping/ears_edits/
 /data/warping/runs/
 /data/landmarks/runs/
 /src/landmarks/models/*.task
+
+# Final prototype: private originals, model weights and generated evaluation data
+/daten/
+/weights/
+/models/
+/checkpoints/
+/evaluation/results/
+/evaluation/figures/
+*.gguf
+*.safetensors
+
+# Generated poster layouts and local transfer archives
+/poster/
+/data/*.zip
+/evaluation/notebooks/*.zip
+/evaluation/reports/*.zip
+
+# Local DragGAN checkout and DragDiffusion experiment outputs
+/external/DragGAN/
+/data/dragdiffusion/
+
+# Raw experiment archives, local input selection and session exports
+/evaluation/model_stuff/
+/evaluation/qwen_stuff/
+/data/segmentation_test/diverse_test/
+/data/face_actions_*.json
+
+# Personal study notes intentionally kept local
+/docs/lernhilfen/

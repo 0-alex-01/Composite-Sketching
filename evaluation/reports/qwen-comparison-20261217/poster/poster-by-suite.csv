@@ -1,0 +1,10 @@
+﻿suite,model,label,planned,evaluated,exact,exact_rate,attempted,runtime_failures,valid,semantic_errors,invalid,missing,undesired_edits,median_valid_seconds,complete,status
+language,qwen2.5-1.5b,Qwen2.5-1.5B-Instruct,74,74,5,0.06756756756756757,74,0,74,69,0,0,3,4.247015065000028,True,Vollständig
+dialogue-v14,qwen2.5-1.5b,Qwen2.5-1.5B-Instruct,20,20,1,0.05,20,0,20,19,0,0,4,5.719510640499948,True,Vollständig
+dialogue-v15,qwen2.5-1.5b,Qwen2.5-1.5B-Instruct,22,22,0,0.0,22,0,22,22,0,0,3,8.776926096000125,True,Vollständig
+language,qwen3-4b,Qwen3-4B-Instruct-2507,74,74,45,0.6081081081081081,74,0,74,29,0,0,3,10.384638089999953,True,Vollständig
+dialogue-v14,qwen3-4b,Qwen3-4B-Instruct-2507,20,20,10,0.5,20,0,20,10,0,0,4,9.722022206500014,True,Vollständig
+dialogue-v15,qwen3-4b,Qwen3-4B-Instruct-2507,22,22,16,0.7272727272727273,22,0,22,6,0,0,0,10.492816812499996,True,Vollständig
+language,qwen3-14b,Qwen3-14B,74,74,49,0.6621621621621622,74,0,74,25,0,0,0,21.288343386500173,True,Vollständig
+dialogue-v14,qwen3-14b,Qwen3-14B,20,20,10,0.5,20,0,20,10,0,0,2,17.78457954549981,True,Vollständig
+dialogue-v15,qwen3-14b,Qwen3-14B,22,22,20,0.9090909090909091,22,0,22,2,0,0,0,21.546044107999705,True,Vollständig

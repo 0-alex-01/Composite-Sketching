@@ -33,6 +33,23 @@ class FeatureWarpingTests(unittest.TestCase):
                 self.assertFalse(np.asarray(mask).any())
                 self.assertEqual(metrics['changed_pixels'], 0)
 
+    def test_sparse_search_still_checks_full_field_and_preserves_protected_pixels(self):
+        spec,regions=sample_regions()[0]
+        polygon=np.array([[45.,60.],[65.,60.],[65.,85.],[45.,85.]])
+        regions['nose']['protected_polygons']=[polygon.tolist()]
+        phases=[]
+        result,mask,metrics=warp_regions(self.image,regions,{'nose':spec.parameter_type(width=1.15)},
+            spec,fit_grid_step=4,progress=phases.append)
+        y,x=np.mgrid[:160,:240];protected=polygon_distance(x,y,polygon)>=0
+        np.testing.assert_array_equal(np.asarray(result)[protected],self.pixels[protected])
+        np.testing.assert_array_equal(np.asarray(result)[np.asarray(mask)==0],self.pixels[np.asarray(mask)==0])
+        self.assertTrue(metrics['full_resolution_verified'])
+        self.assertGreater(metrics['changed_pixels'],0)
+        self.assertGreaterEqual(metrics['min_inverse_jacobian_determinant'],.35)
+        self.assertGreaterEqual(metrics['min_inverse_stretch'],.5)
+        self.assertLessEqual(metrics['max_inverse_stretch'],2.)
+        self.assertTrue(any('volle Auflösung' in phase for phase in phases))
+
     def test_every_control_changes_the_target(self):
         for spec, regions in sample_regions():
             name, region = next(iter(regions.items()))

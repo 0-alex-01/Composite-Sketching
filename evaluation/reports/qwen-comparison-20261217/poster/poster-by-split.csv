@@ -1,0 +1,7 @@
+﻿split,model,label,planned,evaluated,exact,exact_rate,attempted,runtime_failures,valid,semantic_errors,invalid,missing,undesired_edits,median_valid_seconds,complete,status
+known_regression,qwen2.5-1.5b,Qwen2.5-1.5B-Instruct,104,104,6,0.057692307692307696,104,0,104,98,0,0,10,4.544335677999982,True,Vollständig
+development,qwen2.5-1.5b,Qwen2.5-1.5B-Instruct,12,12,0,0.0,12,0,12,12,0,0,0,5.4809657439999455,True,Vollständig
+known_regression,qwen3-4b,Qwen3-4B-Instruct-2507,104,104,61,0.5865384615384616,104,0,104,43,0,0,7,10.27859391849995,True,Vollständig
+development,qwen3-4b,Qwen3-4B-Instruct-2507,12,12,10,0.8333333333333334,12,0,12,2,0,0,0,10.529646982500026,True,Vollständig
+known_regression,qwen3-14b,Qwen3-14B,104,104,71,0.6826923076923077,104,0,104,33,0,0,2,21.259463506999964,True,Vollständig
+development,qwen3-14b,Qwen3-14B,12,12,8,0.6666666666666666,12,0,12,4,0,0,0,21.727400617500052,True,Vollständig

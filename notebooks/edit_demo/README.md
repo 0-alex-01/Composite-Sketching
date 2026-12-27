@@ -29,7 +29,10 @@ im Colab-Dateibereich. Das Modell muss zur Diagnose nicht neu geladen werden.
 Das Modell wird einmal geladen und für weitere Wünsche wiederverwendet.
 Es ist kein JSON-Transfer zwischen Laptop und Colab mehr nötig. Das ausgewählte
 Bild wird für diese Demo in Colab verarbeitet; jede Anweisung bezieht sich auf
-das Original. Automatisch unterstützt sind Nase, Augen, Augenbrauen, Lippen
+das aktuelle Ergebnis. Für unabhängige Versuche `/reset` senden. Rückfragen
+können mit „Bildrechts“ bzw. „Vertikal“ beantwortet werden; `/undo` nimmt den
+letzten Schritt zurück und `/cancel` verwirft den offenen Wunsch.
+Automatisch unterstützt sind Nase, Augen, Augenbrauen, Lippen
 und Mund einschließlich Ober-/Unterlippe.
 
 Architektur, Begründungen, Einschränkungen und tatsächliche Tests stehen in

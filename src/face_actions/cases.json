@@ -1,0 +1,238 @@
+[
+  {
+    "id": "warp_nose",
+    "text": "Nase etwas schmaler",
+    "expected": {
+      "tool": "warp",
+      "region": "nose",
+      "operation": "width",
+      "direction": "decrease",
+      "intensity": "small",
+      "selection": "all",
+      "reference": "current"
+    }
+  },
+  {
+    "id": "warp_side",
+    "text": "Das rechte Auge etwas höher",
+    "expected": {
+      "tool": "warp",
+      "region": "eyes",
+      "operation": "shift_y",
+      "direction": "decrease",
+      "intensity": "small",
+      "selection": "image-right",
+      "reference": "current"
+    }
+  },
+  {
+    "id": "hair_brown",
+    "text": "Die Haare mittel kastanienbraun färben",
+    "expected": {
+      "tool": "color",
+      "region": "hair",
+      "operation": "recolor",
+      "color": "brown",
+      "intensity": "medium",
+      "selection": "all",
+      "reference": "current"
+    }
+  },
+  {
+    "id": "eyes_blue",
+    "text": "Beide Augen mittel blau färben",
+    "expected": {
+      "tool": "color",
+      "region": "iris",
+      "operation": "recolor",
+      "color": "blue",
+      "intensity": "medium",
+      "selection": "all",
+      "reference": "current"
+    }
+  },
+  {
+    "id": "iris_right",
+    "text": "Die bildrechte Iris leicht grün färben",
+    "expected": {
+      "tool": "color",
+      "region": "iris",
+      "operation": "recolor",
+      "color": "green",
+      "intensity": "small",
+      "selection": "image-right",
+      "reference": "current"
+    }
+  },
+  {
+    "id": "skin_light",
+    "text": "Den Hautton etwas heller machen",
+    "expected": {
+      "tool": "color",
+      "region": "skin",
+      "operation": "brightness",
+      "direction": "increase",
+      "intensity": "small",
+      "selection": "all",
+      "reference": "current"
+    }
+  },
+  {
+    "id": "hair_gray",
+    "text": "Die Haare deutlich grau färben",
+    "expected": {
+      "tool": "color",
+      "region": "hair",
+      "operation": "recolor",
+      "color": "gray",
+      "intensity": "strong",
+      "selection": "all",
+      "reference": "current"
+    }
+  },
+  {
+    "id": "beard_color",
+    "text": "Den vorhandenen Bart mittel dunkelbraun färben",
+    "expected": {
+      "tool": "color",
+      "region": "beard",
+      "operation": "recolor",
+      "color": "dark_brown",
+      "intensity": "medium",
+      "selection": "all",
+      "reference": "current"
+    }
+  },
+  {
+    "id": "full_beard",
+    "text": "Füge einen Vollbart hinzu",
+    "expected": {
+      "tool": "inpaint",
+      "region": "beard",
+      "operation": "add",
+      "style": "full_beard",
+      "intensity": "small",
+      "selection": "all",
+      "reference": "current",
+      "color": "current"
+    }
+  },
+  {
+    "id": "moustache",
+    "text": "Ich möchte einen mittel ausgeprägten Oberlippenbart",
+    "expected": {
+      "tool": "inpaint",
+      "region": "beard",
+      "operation": "add",
+      "style": "moustache",
+      "intensity": "medium",
+      "selection": "all",
+      "reference": "current",
+      "color": "current"
+    }
+  },
+  {
+    "id": "goatee",
+    "text": "Er soll einen Ziegenbart bekommen",
+    "expected": {
+      "tool": "inpaint",
+      "region": "beard",
+      "operation": "add",
+      "style": "goatee",
+      "intensity": "small",
+      "selection": "all",
+      "reference": "current",
+      "color": "current"
+    }
+  },
+  {
+    "id": "stubble",
+    "text": "Bitte einen Dreitagebart ergänzen",
+    "expected": {
+      "tool": "inpaint",
+      "region": "beard",
+      "operation": "add",
+      "style": "stubble",
+      "intensity": "small",
+      "selection": "all",
+      "reference": "current",
+      "color": "current"
+    }
+  },
+  {
+    "id": "remove_beard",
+    "text": "Das Gesicht glatt rasieren, ohne Bart",
+    "expected": {
+      "tool": "inpaint",
+      "region": "beard",
+      "operation": "remove",
+      "style": "full_beard",
+      "intensity": "small",
+      "selection": "all",
+      "reference": "current",
+      "color": "current"
+    }
+  },
+  {
+    "id": "remove_moustache",
+    "text": "Entferne nur den Schnurrbart",
+    "expected": {
+      "tool": "inpaint",
+      "region": "beard",
+      "operation": "remove",
+      "style": "moustache",
+      "intensity": "small",
+      "selection": "all",
+      "reference": "current",
+      "color": "current"
+    }
+  },
+  {
+    "id": "unclear_beard",
+    "text": "Mach den Bart anders",
+    "expected": [
+      "clarify",
+      "ambiguous"
+    ]
+  },
+  {
+    "id": "vague_beauty",
+    "text": "Mach das Gesicht schöner",
+    "expected": [
+      "clarify",
+      "ambiguous"
+    ]
+  },
+  {
+    "id": "multiple",
+    "text": "Die Augen blau und die Nase schmaler",
+    "expected": [
+      "clarify",
+      "multiple_changes"
+    ]
+  },
+  {
+    "id": "negation",
+    "text": "Den Bart bitte nicht entfernen",
+    "expected": [
+      "noop",
+      "no_change"
+    ]
+  },
+  {
+    "id": "unsupported",
+    "text": "Füge eine Narbe auf der Wange hinzu",
+    "expected": [
+      "clarify",
+      "unsupported"
+    ]
+  },
+  {
+    "id": "help",
+    "text": "Welche Eigenschaften kann ich am Phantombild ändern?",
+    "expected": [
+      "help",
+      "capabilities"
+    ]
+  }
+]

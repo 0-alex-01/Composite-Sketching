@@ -9,6 +9,7 @@ from PIL import Image
 
 from src.segmentation.segmentation_utils import (
     FaceSegmenter, get_feature_mask, get_segmentation_mask, save_segmentation_mask,
+    match_landmark_face,
 )
 
 
@@ -36,6 +37,20 @@ class Parser:
 
 
 class SegmentationTests(unittest.TestCase):
+    def test_false_second_face_is_matched_by_landmarks_not_detection_score(self):
+        points=np.zeros((478,2));points[[468,473,1,61,291]]=[[30,30],[70,30],[50,45],[40,60],[60,60]]
+        reference=torch.tensor(points[[468,473,1,61,291]],dtype=torch.float32)
+        faces=dict(points=torch.stack([reference+torch.tensor([0.,-50.]),reference]),
+            rects=torch.zeros(2,4),scores=torch.tensor([.999,.92]),image_ids=torch.zeros(2,dtype=torch.long))
+        matched=match_landmark_face(faces,points)
+        torch.testing.assert_close(matched['points'][0],reference)
+        self.assertEqual(len(matched['rects']),1)
+        # Two equally plausible candidates must not silently choose a person.
+        faces['points']=torch.stack([reference,reference])
+        with self.assertRaisesRegex(ValueError,'eindeutig'):match_landmark_face(faces,points)
+        faces['points']=torch.stack([reference+100,reference+200])
+        with self.assertRaisesRegex(ValueError,'eindeutig'):match_landmark_face(faces,points)
+
     def setUp(self):
         self.image = np.zeros((2, 3, 3), dtype=np.uint8)
         self.parser = Parser()
@@ -57,6 +72,19 @@ class SegmentationTests(unittest.TestCase):
             self.fail('Parser must not run without faces')
         result = get_segmentation_mask(self.image, Detector(0), fail)
         self.assertFalse(result.any())
+
+    def test_optional_probability_map_follows_the_selected_foreground(self):
+        labels,probabilities=get_segmentation_mask(self.image,Detector(2),self.parser,return_confidence=True)
+        self.assertTrue(torch.equal(labels,get_segmentation_mask(self.image,Detector(2),self.parser)))
+        self.assertEqual(labels.shape,probabilities.shape)
+        self.assertTrue(torch.all(probabilities[labels==0]==0))
+        self.assertTrue(torch.all(probabilities[labels!=0]>.5))
+
+    def test_single_face_mode_never_combines_multiple_people(self):
+        for count in (0, 2):
+            with self.subTest(count=count), self.assertRaisesRegex(ValueError, 'genau ein'):
+                get_segmentation_mask(self.image, Detector(count), self.parser, require_single=True)
+        self.assertTrue(get_segmentation_mask(self.image, Detector(1), self.parser, require_single=True).any())
 
     def test_german_selection_and_errors(self):
         labels = torch.tensor([[0, 1, 2]])

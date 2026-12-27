@@ -1,0 +1,287 @@
+{
+  "scope": "Descriptive reanalysis of supplied runs; no new model inference or automatic visual-quality score.",
+  "protocol": {
+    "version": "methods-three-prompts-v2",
+    "resolution": 512,
+    "mask_feather_px": 2,
+    "seed": 42,
+    "prompts": [
+      {
+        "id": "M01",
+        "task": "nose_wider",
+        "de": "Die gesamte Nase mittel breiter machen.",
+        "model_prompt": "Make the entire nose moderately wider. Preserve the same person, all other facial features, hair, skin texture, background and lighting."
+      },
+      {
+        "id": "M02",
+        "task": "lips_fuller",
+        "de": "Beide Lippen mittel voller machen.",
+        "model_prompt": "Make both lips moderately fuller. Preserve the same person, all other facial features, hair, skin texture, background and lighting."
+      },
+      {
+        "id": "M03",
+        "task": "add_beard",
+        "de": "Einen natürlichen Vollbart hinzufügen.",
+        "model_prompt": "Add a natural full beard with realistic individual facial hairs on the cheeks, chin, jaw and upper lip. Preserve the same person, face shape, lips, nose, eyes, hair, background and lighting."
+      }
+    ]
+  },
+  "images": [
+    {
+      "id": "05026",
+      "source_sha256": "9dc24bf804a85be9e148ca2bf5fc19be500b08bfbae01ba4123d8523bff5faad"
+    },
+    {
+      "id": "05563",
+      "source_sha256": "2cf3c93ad2a5aeea364f9be83249dacffce3747d3ef6448222ee4cbee785a420"
+    },
+    {
+      "id": "05960",
+      "source_sha256": "a975b126268f3098c025403dc1cbd6219fd5bb228e8e7a34afdb4c7dfacadcfe"
+    }
+  ],
+  "runs": {
+    "warp": {
+      "archive": "warp-20261218T120955691135Z.zip",
+      "archive_sha256": "0cd17bfa4879147d2e32f03e8d13b4f7bed38e07917c9e6b63f19605a3574245",
+      "created_utc": "20261218T120955691135Z",
+      "source_sha256": "224fcffab458be4cd229285b3391d788f35f59d6fa38f16f5a5609b8c1301f1c",
+      "experiment_sha256": "204cc749c656b7f39b5e99061e4690d31252658da367acef2343b5cad4228821",
+      "environment": {
+        "python": "3.12.16",
+        "packages": {
+          "torch": "2.11.0+cu128",
+          "diffusers": "0.39.0",
+          "transformers": "5.13.1",
+          "accelerate": "1.14.0",
+          "mediapipe": "1.2.3",
+          "numpy": "2.0.2"
+        },
+        "gpu": "Tesla T4",
+        "gpu_free_bytes": 15527116800,
+        "gpu_total_bytes": 15637086208,
+        "cuda": "12.8"
+      },
+      "model_metadata": {
+        "model": "deterministic local warping",
+        "quantization": null,
+        "model_load_seconds": 0.08590274700009104
+      },
+      "status_counts": {
+        "executed": 6,
+        "N/A": 3
+      }
+    },
+    "maskgan": {
+      "archive": "maskgan-20261218T125849749058Z.zip",
+      "archive_sha256": "bd5f48689dcc734a5f74de0fb9d240cb5cf2a513c3fdb7cb36a7940f98189572",
+      "created_utc": "20261218T125849749058Z",
+      "source_sha256": "224fcffab458be4cd229285b3391d788f35f59d6fa38f16f5a5609b8c1301f1c",
+      "experiment_sha256": "204cc749c656b7f39b5e99061e4690d31252658da367acef2343b5cad4228821",
+      "environment": {
+        "python": "3.12.16",
+        "packages": {
+          "torch": "2.11.0+cu128",
+          "diffusers": "0.39.0",
+          "transformers": "5.13.1",
+          "accelerate": "1.14.0",
+          "mediapipe": "1.2.3",
+          "numpy": "2.0.2"
+        },
+        "gpu": "Tesla T4",
+        "gpu_free_bytes": 15527116800,
+        "gpu_total_bytes": 15637086208,
+        "cuda": "12.8"
+      },
+      "model_metadata": {
+        "model": "MaskGAN official generator",
+        "checkpoint_sha256": "8e6483cf57e8440cf434696349eef293bee889ef853a0400d1e25cb2fd7d54d3",
+        "quantization": "FP32",
+        "model_load_seconds": 5.343075087999978
+      },
+      "status_counts": {
+        "executed": 12,
+        "N/A": 6
+      }
+    },
+    "sdxl": {
+      "archive": "sdxl-20261218T115608520896Z.zip",
+      "archive_sha256": "db35777569fee2391089f7810b49dab641a990a7c42c3a1e4d387e0b413122b7",
+      "created_utc": "20261218T115608520896Z",
+      "source_sha256": "224fcffab458be4cd229285b3391d788f35f59d6fa38f16f5a5609b8c1301f1c",
+      "experiment_sha256": "204cc749c656b7f39b5e99061e4690d31252658da367acef2343b5cad4228821",
+      "environment": {
+        "python": "3.12.16",
+        "packages": {
+          "torch": "2.11.0+cu128",
+          "diffusers": "0.39.0",
+          "transformers": "4.57.6",
+          "accelerate": "1.15.0",
+          "bitsandbytes": "0.48.2",
+          "mediapipe": "1.2.3",
+          "numpy": "2.0.2"
+        },
+        "gpu": "Tesla T4",
+        "gpu_free_bytes": 15527116800,
+        "gpu_total_bytes": 15637086208,
+        "cuda": "12.8"
+      },
+      "model_metadata": {
+        "model": "diffusers/stable-diffusion-xl-1.0-inpainting-0.1",
+        "revision": "115134f363124c53c7d878647567d04daf26e41e",
+        "quantization": "FP16",
+        "loading": "GPU resident",
+        "preparation": "sdxl-prototype-resolution-v2",
+        "inference_max_side": 1024,
+        "model_load_seconds": 156.12707172500006
+      },
+      "status_counts": {
+        "executed": 9
+      }
+    },
+    "flux-fill": {
+      "archive": "flux-fill-20261218T183941695786Z.zip",
+      "archive_sha256": "35cbb39e6e2d40c2a2cd39a2077312648938dac99336565d7ba1a3892ef0e78b",
+      "created_utc": "20261218T183941695786Z",
+      "source_sha256": "224fcffab458be4cd229285b3391d788f35f59d6fa38f16f5a5609b8c1301f1c",
+      "experiment_sha256": "204cc749c656b7f39b5e99061e4690d31252658da367acef2343b5cad4228821",
+      "environment": {
+        "python": "3.12.16",
+        "packages": {
+          "torch": "2.11.0+cu128",
+          "diffusers": "0.39.0",
+          "transformers": "4.57.6",
+          "accelerate": "1.15.0",
+          "bitsandbytes": "0.48.2",
+          "mediapipe": "1.2.3",
+          "numpy": "2.0.2"
+        },
+        "gpu": "Tesla T4",
+        "gpu_free_bytes": 15527116800,
+        "gpu_total_bytes": 15637086208,
+        "cuda": "12.8"
+      },
+      "model_metadata": {
+        "model": "black-forest-labs/FLUX.1-Fill-dev",
+        "revision": "7326a96224b2513681b5d97281c83af967926bb6",
+        "quantization": "NF4 T5 + transformer, double quantization, torch.bfloat16",
+        "loading": "separate text/image phases; no CPU offload",
+        "max_sequence_length": 256,
+        "embedding_sha256": {
+          "Make the entire nose moderately wider. Preserve the same person, all other facial features, hair, skin texture, background and lighting.": "c0dddfd968cf626a60cd61e3fc18e61433aa2ceb12e1dc24cce1898d5278c8c9",
+          "Make both lips moderately fuller. Preserve the same person, all other facial features, hair, skin texture, background and lighting.": "508adb13ef3a771d5ff6dd179466e7a7865b3da5985683daf2c5350e3227b56e",
+          "Add a natural full beard with realistic individual facial hairs on the cheeks, chin, jaw and upper lip. Preserve the same person, face shape, lips, nose, eyes, hair, background and lighting.": "b3c3842e052061c0237e12ade876a4900e662b7286a0479bfa17ece88865dff8"
+        },
+        "model_load_seconds": 1005.9510139869999
+      },
+      "status_counts": {
+        "executed": 9
+      }
+    },
+    "flux-kontext": {
+      "archive": "flux-kontext-20261218T132546071850Z.zip",
+      "archive_sha256": "6b7796e49833ee2c3c9ad6f9856b5e2f63f69c6131f3d0854620ac4439f2180a",
+      "created_utc": "20261218T132546071850Z",
+      "source_sha256": "224fcffab458be4cd229285b3391d788f35f59d6fa38f16f5a5609b8c1301f1c",
+      "experiment_sha256": "204cc749c656b7f39b5e99061e4690d31252658da367acef2343b5cad4228821",
+      "environment": {
+        "python": "3.12.16",
+        "packages": {
+          "torch": "2.11.0+cu128",
+          "diffusers": "0.39.0",
+          "transformers": "4.57.6",
+          "accelerate": "1.15.0",
+          "bitsandbytes": "0.48.2",
+          "mediapipe": "1.2.3",
+          "numpy": "2.0.2"
+        },
+        "gpu": "Tesla T4",
+        "gpu_free_bytes": 15527116800,
+        "gpu_total_bytes": 15637086208,
+        "cuda": "12.8"
+      },
+      "model_metadata": {
+        "model": "black-forest-labs/FLUX.1-Kontext-dev",
+        "revision": "5b73edc910e96f4bf9588a4708e2b9a6d0755123",
+        "quantization": "NF4 T5 + transformer, double quantization, torch.bfloat16",
+        "loading": "separate text/image phases; no CPU offload",
+        "max_sequence_length": 256,
+        "embedding_sha256": {
+          "Make the entire nose moderately wider. Preserve the same person, all other facial features, hair, skin texture, background and lighting.": "c0dddfd968cf626a60cd61e3fc18e61433aa2ceb12e1dc24cce1898d5278c8c9",
+          "Make both lips moderately fuller. Preserve the same person, all other facial features, hair, skin texture, background and lighting.": "508adb13ef3a771d5ff6dd179466e7a7865b3da5985683daf2c5350e3227b56e",
+          "Add a natural full beard with realistic individual facial hairs on the cheeks, chin, jaw and upper lip. Preserve the same person, face shape, lips, nose, eyes, hair, background and lighting.": "b3c3842e052061c0237e12ade876a4900e662b7286a0479bfa17ece88865dff8"
+        },
+        "model_load_seconds": 953.693200865
+      },
+      "status_counts": {
+        "executed": 9
+      }
+    }
+  },
+  "collection": {
+    "archive": "20261218T202234496850Z.zip",
+    "archive_sha256": "26b9b0d805638c47f1dc5e973ad7de20015c50148413e1ea6658f60e84002a13",
+    "cells": 54,
+    "status_counts": {
+      "executed": 45,
+      "N/A": 9
+    }
+  },
+  "runtime_summary": [
+    {
+      "method": "warp",
+      "count": 6,
+      "median_seconds": 1.6638750974999539,
+      "minimum_seconds": 1.2844007820000343,
+      "maximum_seconds": 2.086398820999989,
+      "model_load_seconds": 0.08590274700009104,
+      "timing_note": "Main model loading excluded; case preparation and result saving included."
+    },
+    {
+      "method": "maskgan-global",
+      "count": 6,
+      "median_seconds": 7.032995679999999,
+      "minimum_seconds": 0.2511729400000604,
+      "maximum_seconds": 40.312902472999895,
+      "model_load_seconds": 5.343075087999978,
+      "timing_note": "Includes segmentation only for first global task per image; local task reuses cached labels."
+    },
+    {
+      "method": "maskgan-local",
+      "count": 6,
+      "median_seconds": 0.2608577940001169,
+      "minimum_seconds": 0.2458283080000001,
+      "maximum_seconds": 0.27373761500007276,
+      "model_load_seconds": 5.343075087999978,
+      "timing_note": "Includes segmentation only for first global task per image; local task reuses cached labels."
+    },
+    {
+      "method": "sdxl",
+      "count": 9,
+      "median_seconds": 32.03376779500013,
+      "minimum_seconds": 28.39432745399995,
+      "maximum_seconds": 34.29500400699999,
+      "model_load_seconds": 156.12707172500006,
+      "timing_note": "Main model loading excluded; case preparation and result saving included."
+    },
+    {
+      "method": "flux-fill",
+      "count": 9,
+      "median_seconds": 433.7952050740005,
+      "minimum_seconds": 404.63689637100015,
+      "maximum_seconds": 454.79991950899966,
+      "model_load_seconds": 1005.9510139869999,
+      "timing_note": "Main model loading excluded; case preparation and result saving included."
+    },
+    {
+      "method": "flux-kontext",
+      "count": 9,
+      "median_seconds": 894.4713736510002,
+      "minimum_seconds": 890.1370570009994,
+      "maximum_seconds": 895.3208645369996,
+      "model_load_seconds": 953.693200865,
+      "timing_note": "Main model loading excluded; case preparation and result saving included."
+    }
+  ],
+  "verification": "ZIP CRCs; input/result SHA-256; same source/protocol/images/masks; collection matches selected runs; pixel metrics recalculated."
+}

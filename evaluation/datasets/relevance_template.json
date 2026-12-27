@@ -1,0 +1,8 @@
+{
+  "Q01-de": {
+    "relevance": {},
+    "complete_collection": false,
+    "gallery_count": null,
+    "instructions": "Bild-ID -> 0 (irrelevant), 1 (teilweise), 2 (weitgehend), 3 (vollständig), null (unbewertet). Nur eine tatsächlich vollständig annotierte Galerie als complete_collection kennzeichnen."
+  }
+}

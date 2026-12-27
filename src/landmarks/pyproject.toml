@@ -7,4 +7,5 @@ dependencies = [
     "numpy",
     "pillow",
     "matplotlib",
+    "scipy>=1.11",
 ]

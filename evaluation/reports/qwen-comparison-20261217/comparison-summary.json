@@ -1,0 +1,201 @@
+{
+  "sources": [
+    {
+      "model": "qwen2.5-1.5b",
+      "path": "evaluation/qwen_stuff/qwen2_5-1_5-20261217T171722056816Z.zip",
+      "sha256": "18f71713286197b798e11273e4867ff5e1eefbc63041fff007e7b9c36d66be09",
+      "created_utc": "20261217T171722056816Z",
+      "model_states": [
+        {
+          "model": "qwen2.5-1.5b",
+          "status": "completed",
+          "diagnostic_valid": 5,
+          "diagnostic_exact": 0,
+          "diagnostic_total": 5,
+          "suites": {
+            "language": {
+              "status": "completed",
+              "total": 74,
+              "passed": 5,
+              "valid_outputs": 74,
+              "invalid_outputs": 0
+            },
+            "dialogue-v14": {
+              "status": "completed",
+              "total": 20,
+              "passed": 1,
+              "valid_outputs": 20,
+              "invalid_outputs": 0
+            },
+            "dialogue-v15": {
+              "status": "completed",
+              "total": 22,
+              "passed": 0,
+              "valid_outputs": 22,
+              "invalid_outputs": 0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "model": "qwen3-4b",
+      "path": "evaluation/qwen_stuff/qwen-3-4-20261217T164118091425Z.zip",
+      "sha256": "bfd4ae6c6bcbc429890b277046bbe6a0cad810824d7cff39c48e70c025c8a701",
+      "created_utc": "20261217T164118091425Z",
+      "model_states": [
+        {
+          "model": "qwen3-4b",
+          "status": "completed",
+          "diagnostic_valid": 5,
+          "diagnostic_exact": 5,
+          "diagnostic_total": 5,
+          "suites": {
+            "language": {
+              "status": "completed",
+              "total": 74,
+              "passed": 45,
+              "valid_outputs": 74,
+              "invalid_outputs": 0
+            },
+            "dialogue-v14": {
+              "status": "completed",
+              "total": 20,
+              "passed": 10,
+              "valid_outputs": 20,
+              "invalid_outputs": 0
+            },
+            "dialogue-v15": {
+              "status": "completed",
+              "total": 22,
+              "passed": 16,
+              "valid_outputs": 22,
+              "invalid_outputs": 0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "model": "qwen3-14b",
+      "path": "evaluation/qwen_stuff/qwen-3-14-20261217T152955505894Z.zip",
+      "sha256": "5e02ce2bf29ba07fd8d9342252ae23834a5a6bd9376432c0a758c1ae8fbb1ca0",
+      "created_utc": "20261217T152955505894Z",
+      "model_states": [
+        {
+          "model": "qwen3-14b",
+          "status": "completed",
+          "diagnostic_valid": 5,
+          "diagnostic_exact": 4,
+          "diagnostic_total": 5,
+          "suites": {
+            "language": {
+              "status": "completed",
+              "total": 74,
+              "passed": 49,
+              "valid_outputs": 74,
+              "invalid_outputs": 0
+            },
+            "dialogue-v14": {
+              "status": "completed",
+              "total": 20,
+              "passed": 10,
+              "valid_outputs": 20,
+              "invalid_outputs": 0
+            },
+            "dialogue-v15": {
+              "status": "completed",
+              "total": 22,
+              "passed": 20,
+              "valid_outputs": 22,
+              "invalid_outputs": 0
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "source_sha256": "0751f5e6db91d4643222ddc36d6536157c9cb4389a42dd7ec826b0647ce2f542",
+  "conditions_verified": true,
+  "inference_integrity_verified": true,
+  "new_gpu_inference": false,
+  "original_scores_modified": false,
+  "summary": [
+    {
+      "model": "qwen2.5-1.5b",
+      "total": 116,
+      "exact": 6,
+      "exact_percent": 5.172413793103448,
+      "errors": {
+        "Änderung unterlassen": 50,
+        "Unnötige Rückfrage": 19,
+        "Abweichende Werkzeugparameter": 15,
+        "Hilfe statt Änderung": 5,
+        "Bearbeitung statt Nichtbearbeitung": 10,
+        "Andere Nichtbearbeitungsentscheidung": 8,
+        "Abweichender Rückfragegrund": 3
+      },
+      "edit_exact": 3,
+      "edit_total": 92,
+      "nonedit_exact": 3,
+      "nonedit_total": 24,
+      "median_seconds": 4.544335677999982,
+      "width_adapter_alias_cases": 0,
+      "max_torch_allocated_gib": 1.446070671081543,
+      "max_torch_reserved_gib": 1.54296875,
+      "unique_requests": 115
+    },
+    {
+      "model": "qwen3-4b",
+      "total": 116,
+      "exact": 71,
+      "exact_percent": 61.206896551724135,
+      "errors": {
+        "Abweichende Werkzeugparameter": 27,
+        "Änderung unterlassen": 4,
+        "Bearbeitung statt Nichtbearbeitung": 7,
+        "Unnötige Rückfrage": 1,
+        "Abweichender Rückfragegrund": 4,
+        "Andere Nichtbearbeitungsentscheidung": 2
+      },
+      "edit_exact": 60,
+      "edit_total": 92,
+      "nonedit_exact": 11,
+      "nonedit_total": 24,
+      "median_seconds": 10.372781457500082,
+      "width_adapter_alias_cases": 2,
+      "max_torch_allocated_gib": 3.3461508750915527,
+      "max_torch_reserved_gib": 3.806640625,
+      "unique_requests": 115
+    },
+    {
+      "model": "qwen3-14b",
+      "total": 116,
+      "exact": 79,
+      "exact_percent": 68.10344827586206,
+      "errors": {
+        "Unnötige Rückfrage": 25,
+        "Abweichende Werkzeugparameter": 6,
+        "Abweichender Rückfragegrund": 3,
+        "Andere Nichtbearbeitungsentscheidung": 1,
+        "Bearbeitung statt Nichtbearbeitung": 2
+      },
+      "edit_exact": 61,
+      "edit_total": 92,
+      "nonedit_exact": 18,
+      "nonedit_total": 24,
+      "median_seconds": 21.288343386500173,
+      "width_adapter_alias_cases": 0,
+      "max_torch_allocated_gib": 10.475453853607178,
+      "max_torch_reserved_gib": 11.109375,
+      "unique_requests": 115
+    }
+  ],
+  "paired_4b_14b": {
+    "beide_korrekt": 50,
+    "nur_14b_korrekt": 29,
+    "beide_falsch": 16,
+    "nur_4b_korrekt": 21
+  },
+  "old_4b_interpretations_match_new_pass_vector": true
+}

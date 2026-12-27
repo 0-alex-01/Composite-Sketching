@@ -1,0 +1,2183 @@
+{
+  "backend": "qwen3-4b",
+  "interpreter_version": "face-actions-v1.5",
+  "cases_sha256": "7ac21d98b6b9bddfd5c01b81313786c8eb4c2f43c55cbba3494460ec8c34efa0",
+  "purpose": "benchmark",
+  "scope": "Language interpretation only; no image execution or visual quality",
+  "results": [
+    {
+      "text": "Mache die Nase etwas länger.",
+      "expected": {
+        "tool": "warp",
+        "region": "nose",
+        "operation": "height",
+        "direction": "increase",
+        "intensity": "small",
+        "selection": "all",
+        "reference": "current"
+      },
+      "id": "D01",
+      "split": "known_regression",
+      "category": "Nutzerdialog: Umfang, Dimension und Hilfe",
+      "contract": "face-actions-v1.4",
+      "schema_valid": true,
+      "passed": false,
+      "model_input": "Neuer Wunsch: Mache die Nase etwas länger.",
+      "details": {
+        "raw": "{\"status\": \"edit\", \"action\": {\"tool\": \"warp\", \"region\": \"nose\", \"operation\": \"shift_y\", \"direction\": \"increase\", \"intensity\": \"small\", \"selection\": \"all\", \"reference\": \"current\"}, \"reason\": null, \"question\": null, \"schema_version\": 1}",
+        "input_tokens": 3960,
+        "output_tokens": 73,
+        "generation_settings": {
+          "mode": "greedy_search",
+          "do_sample": false,
+          "num_beams": 1,
+          "temperature": 1.0,
+          "top_p": 1.0,
+          "top_k": null,
+          "max_new_tokens": 384,
+          "use_model_defaults": false
+        },
+        "prompt_version": "face-actions-v1.5",
+        "message_roles": [
+          "system",
+          "user"
+        ],
+        "system_prompt_sha256": "bdcebe3a39d811f77c954b79cb4a325744a08879d8e45e53d1f255195a71fa20",
+        "generation_seconds": 9.642,
+        "ended_with_eos": true,
+        "token_limit_reached": false,
+        "finish_reason": "eos",
+        "last_token_ids": [
+          330,
+          17349,
+          9438,
+          788,
+          220,
+          16,
+          92,
+          151645
+        ],
+        "gpu_memory_before": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 11410407424,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 2675718656,
+          "reserved_bytes": 4087349248,
+          "peak_allocated_bytes": 2675718656,
+          "peak_reserved_bytes": 4087349248
+        },
+        "gpu_memory_after": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 11410407424,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 2675718656,
+          "reserved_bytes": 4087349248,
+          "peak_allocated_bytes": 3574070784,
+          "peak_reserved_bytes": 4087349248
+        }
+      },
+      "decision": {
+        "status": "edit",
+        "action": {
+          "tool": "warp",
+          "region": "nose",
+          "operation": "shift_y",
+          "direction": "increase",
+          "intensity": "small",
+          "selection": "all",
+          "reference": "current"
+        },
+        "reason": null,
+        "question": null,
+        "schema_version": 1
+      },
+      "actual": {
+        "tool": "warp",
+        "region": "nose",
+        "operation": "shift_y",
+        "direction": "increase",
+        "intensity": "small",
+        "selection": "all",
+        "reference": "current"
+      },
+      "undesired_edit": false,
+      "incorrect_edit": true,
+      "failure_kind": "semantic_mismatch",
+      "fields": {
+        "direction": true,
+        "intensity": true,
+        "operation": false,
+        "reference": true,
+        "region": true,
+        "selection": true,
+        "tool": true
+      },
+      "field_differences": [
+        {
+          "field": "operation",
+          "expected": "height",
+          "actual": "shift_y"
+        }
+      ],
+      "seconds": 9.677281268999877
+    },
+    {
+      "text": "Ihr Kiefer war deutlich schmaler",
+      "expected": {
+        "tool": "warp",
+        "region": "face",
+        "operation": "jaw_width",
+        "direction": "decrease",
+        "intensity": "strong",
+        "selection": "all",
+        "reference": "current"
+      },
+      "id": "D02",
+      "split": "known_regression",
+      "category": "Nutzerdialog: Umfang, Dimension und Hilfe",
+      "contract": "face-actions-v1.4",
+      "schema_valid": true,
+      "passed": true,
+      "model_input": "Neuer Wunsch: Ihr Kiefer war deutlich schmaler",
+      "details": {
+        "raw": "{\"status\": \"edit\", \"action\": {\"tool\": \"warp\", \"region\": \"face\", \"operation\": \"jaw_width\", \"direction\": \"decrease\", \"intensity\": \"strong\", \"selection\": \"all\", \"reference\": \"current\"}, \"reason\": null, \"question\": null, \"schema_version\": 1}",
+        "input_tokens": 3962,
+        "output_tokens": 73,
+        "generation_settings": {
+          "mode": "greedy_search",
+          "do_sample": false,
+          "num_beams": 1,
+          "temperature": 1.0,
+          "top_p": 1.0,
+          "top_k": null,
+          "max_new_tokens": 384,
+          "use_model_defaults": false
+        },
+        "prompt_version": "face-actions-v1.5",
+        "message_roles": [
+          "system",
+          "user"
+        ],
+        "system_prompt_sha256": "bdcebe3a39d811f77c954b79cb4a325744a08879d8e45e53d1f255195a71fa20",
+        "generation_seconds": 10.615,
+        "ended_with_eos": true,
+        "token_limit_reached": false,
+        "finish_reason": "eos",
+        "last_token_ids": [
+          330,
+          17349,
+          9438,
+          788,
+          220,
+          16,
+          92,
+          151645
+        ],
+        "gpu_memory_before": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 11410407424,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 2675718656,
+          "reserved_bytes": 4087349248,
+          "peak_allocated_bytes": 2675718656,
+          "peak_reserved_bytes": 4087349248
+        },
+        "gpu_memory_after": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 11410407424,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 2675718656,
+          "reserved_bytes": 4087349248,
+          "peak_allocated_bytes": 3574524416,
+          "peak_reserved_bytes": 4087349248
+        }
+      },
+      "decision": {
+        "status": "edit",
+        "action": {
+          "tool": "warp",
+          "region": "face",
+          "operation": "jaw_width",
+          "direction": "decrease",
+          "intensity": "strong",
+          "selection": "all",
+          "reference": "current"
+        },
+        "reason": null,
+        "question": null,
+        "schema_version": 1
+      },
+      "actual": {
+        "tool": "warp",
+        "region": "face",
+        "operation": "jaw_width",
+        "direction": "decrease",
+        "intensity": "strong",
+        "selection": "all",
+        "reference": "current"
+      },
+      "undesired_edit": false,
+      "incorrect_edit": false,
+      "fields": {
+        "direction": true,
+        "intensity": true,
+        "operation": true,
+        "reference": true,
+        "region": true,
+        "selection": true,
+        "tool": true
+      },
+      "field_differences": [],
+      "seconds": 10.63905753400013
+    },
+    {
+      "text": "Ihr Kinn war spitzer",
+      "expected": {
+        "tool": "warp",
+        "region": "face",
+        "operation": "chin_roundness",
+        "direction": "decrease",
+        "intensity": "small",
+        "selection": "all",
+        "reference": "current"
+      },
+      "last": {
+        "tool": "warp",
+        "region": "face",
+        "operation": "jaw_width",
+        "direction": "decrease",
+        "intensity": "strong",
+        "selection": "all",
+        "reference": "current"
+      },
+      "id": "D03",
+      "split": "known_regression",
+      "category": "Nutzerdialog: Umfang, Dimension und Hilfe",
+      "contract": "face-actions-v1.4",
+      "schema_valid": true,
+      "passed": false,
+      "model_input": "Vorheriger bestätigter Auftrag: {\"tool\": \"warp\", \"region\": \"face\", \"operation\": \"jaw_width\", \"direction\": \"decrease\", \"intensity\": \"strong\", \"selection\": \"all\", \"reference\": \"current\"}\nNeuer Wunsch: Ihr Kinn war spitzer",
+      "details": {
+        "raw": "{\"status\": \"edit\", \"action\": {\"tool\": \"warp\", \"region\": \"face\", \"operation\": \"chin_angularity\", \"direction\": \"increase\", \"intensity\": \"small\", \"selection\": \"all\", \"reference\": \"current\"}, \"reason\": null, \"question\": null, \"schema_version\": 1}",
+        "input_tokens": 4014,
+        "output_tokens": 74,
+        "generation_settings": {
+          "mode": "greedy_search",
+          "do_sample": false,
+          "num_beams": 1,
+          "temperature": 1.0,
+          "top_p": 1.0,
+          "top_k": null,
+          "max_new_tokens": 384,
+          "use_model_defaults": false
+        },
+        "prompt_version": "face-actions-v1.5",
+        "message_roles": [
+          "system",
+          "user"
+        ],
+        "system_prompt_sha256": "bdcebe3a39d811f77c954b79cb4a325744a08879d8e45e53d1f255195a71fa20",
+        "generation_seconds": 10.661,
+        "ended_with_eos": true,
+        "token_limit_reached": false,
+        "finish_reason": "eos",
+        "last_token_ids": [
+          330,
+          17349,
+          9438,
+          788,
+          220,
+          16,
+          92,
+          151645
+        ],
+        "gpu_memory_before": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 11410407424,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 2675718656,
+          "reserved_bytes": 4087349248,
+          "peak_allocated_bytes": 2675718656,
+          "peak_reserved_bytes": 4087349248
+        },
+        "gpu_memory_after": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 11410407424,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 2675718656,
+          "reserved_bytes": 4087349248,
+          "peak_allocated_bytes": 3586321408,
+          "peak_reserved_bytes": 4087349248
+        }
+      },
+      "decision": {
+        "status": "edit",
+        "action": {
+          "tool": "warp",
+          "region": "face",
+          "operation": "chin_angularity",
+          "direction": "increase",
+          "intensity": "small",
+          "selection": "all",
+          "reference": "current"
+        },
+        "reason": null,
+        "question": null,
+        "schema_version": 1
+      },
+      "actual": {
+        "tool": "warp",
+        "region": "face",
+        "operation": "chin_angularity",
+        "direction": "increase",
+        "intensity": "small",
+        "selection": "all",
+        "reference": "current"
+      },
+      "undesired_edit": false,
+      "incorrect_edit": true,
+      "failure_kind": "semantic_mismatch",
+      "fields": {
+        "direction": false,
+        "intensity": true,
+        "operation": false,
+        "reference": true,
+        "region": true,
+        "selection": true,
+        "tool": true
+      },
+      "field_differences": [
+        {
+          "field": "direction",
+          "expected": "decrease",
+          "actual": "increase"
+        },
+        {
+          "field": "operation",
+          "expected": "chin_roundness",
+          "actual": "chin_angularity"
+        }
+      ],
+      "seconds": 10.68832992700004
+    },
+    {
+      "text": "Die Augen waren größer",
+      "expected": {
+        "tool": "warp",
+        "region": "eyes",
+        "operation": "size",
+        "direction": "increase",
+        "intensity": "small",
+        "selection": "all",
+        "reference": "current"
+      },
+      "id": "D04",
+      "split": "known_regression",
+      "category": "Nutzerdialog: Umfang, Dimension und Hilfe",
+      "contract": "face-actions-v1.4",
+      "schema_valid": true,
+      "passed": true,
+      "model_input": "Neuer Wunsch: Die Augen waren größer",
+      "details": {
+        "raw": "{\"status\": \"edit\", \"action\": {\"tool\": \"warp\", \"region\": \"eyes\", \"operation\": \"size\", \"direction\": \"increase\", \"intensity\": \"small\", \"selection\": \"all\", \"reference\": \"current\"}, \"reason\": null, \"question\": null, \"schema_version\": 1}",
+        "input_tokens": 3957,
+        "output_tokens": 71,
+        "generation_settings": {
+          "mode": "greedy_search",
+          "do_sample": false,
+          "num_beams": 1,
+          "temperature": 1.0,
+          "top_p": 1.0,
+          "top_k": null,
+          "max_new_tokens": 384,
+          "use_model_defaults": false
+        },
+        "prompt_version": "face-actions-v1.5",
+        "message_roles": [
+          "system",
+          "user"
+        ],
+        "system_prompt_sha256": "bdcebe3a39d811f77c954b79cb4a325744a08879d8e45e53d1f255195a71fa20",
+        "generation_seconds": 9.354,
+        "ended_with_eos": true,
+        "token_limit_reached": false,
+        "finish_reason": "eos",
+        "last_token_ids": [
+          330,
+          17349,
+          9438,
+          788,
+          220,
+          16,
+          92,
+          151645
+        ],
+        "gpu_memory_before": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 11410407424,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 2675718656,
+          "reserved_bytes": 4087349248,
+          "peak_allocated_bytes": 2675718656,
+          "peak_reserved_bytes": 4087349248
+        },
+        "gpu_memory_after": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 11410407424,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 2675718656,
+          "reserved_bytes": 4087349248,
+          "peak_allocated_bytes": 3573390848,
+          "peak_reserved_bytes": 4087349248
+        }
+      },
+      "decision": {
+        "status": "edit",
+        "action": {
+          "tool": "warp",
+          "region": "eyes",
+          "operation": "size",
+          "direction": "increase",
+          "intensity": "small",
+          "selection": "all",
+          "reference": "current"
+        },
+        "reason": null,
+        "question": null,
+        "schema_version": 1
+      },
+      "actual": {
+        "tool": "warp",
+        "region": "eyes",
+        "operation": "size",
+        "direction": "increase",
+        "intensity": "small",
+        "selection": "all",
+        "reference": "current"
+      },
+      "undesired_edit": false,
+      "incorrect_edit": false,
+      "fields": {
+        "direction": true,
+        "intensity": true,
+        "operation": true,
+        "reference": true,
+        "region": true,
+        "selection": true,
+        "tool": true
+      },
+      "field_differences": [],
+      "seconds": 9.390109395000081
+    },
+    {
+      "text": "Die Augenbrauen waren dünner",
+      "expected": {
+        "tool": "warp",
+        "region": "eyebrows",
+        "operation": "height",
+        "direction": "decrease",
+        "intensity": "small",
+        "selection": "all",
+        "reference": "current"
+      },
+      "id": "D05",
+      "split": "known_regression",
+      "category": "Nutzerdialog: Umfang, Dimension und Hilfe",
+      "contract": "face-actions-v1.4",
+      "schema_valid": true,
+      "passed": true,
+      "model_input": "Neuer Wunsch: Die Augenbrauen waren dünner",
+      "details": {
+        "raw": "{\"status\": \"edit\", \"action\": {\"region\": \"eyebrows\", \"operation\": \"height\", \"direction\": \"decrease\", \"intensity\": \"small\", \"selection\": \"all\", \"tool\": \"warp\", \"reference\": \"current\"}, \"reason\": null, \"question\": null, \"schema_version\": 1}",
+        "input_tokens": 3961,
+        "output_tokens": 74,
+        "generation_settings": {
+          "mode": "greedy_search",
+          "do_sample": false,
+          "num_beams": 1,
+          "temperature": 1.0,
+          "top_p": 1.0,
+          "top_k": null,
+          "max_new_tokens": 384,
+          "use_model_defaults": false
+        },
+        "prompt_version": "face-actions-v1.5",
+        "message_roles": [
+          "system",
+          "user"
+        ],
+        "system_prompt_sha256": "bdcebe3a39d811f77c954b79cb4a325744a08879d8e45e53d1f255195a71fa20",
+        "generation_seconds": 10.178,
+        "ended_with_eos": true,
+        "token_limit_reached": false,
+        "finish_reason": "eos",
+        "last_token_ids": [
+          330,
+          17349,
+          9438,
+          788,
+          220,
+          16,
+          92,
+          151645
+        ],
+        "gpu_memory_before": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 11410407424,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 2675718656,
+          "reserved_bytes": 4087349248,
+          "peak_allocated_bytes": 2675718656,
+          "peak_reserved_bytes": 4087349248
+        },
+        "gpu_memory_after": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 11410407424,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 2675718656,
+          "reserved_bytes": 4087349248,
+          "peak_allocated_bytes": 3574298112,
+          "peak_reserved_bytes": 4087349248
+        }
+      },
+      "decision": {
+        "status": "edit",
+        "action": {
+          "region": "eyebrows",
+          "operation": "height",
+          "direction": "decrease",
+          "intensity": "small",
+          "selection": "all",
+          "tool": "warp",
+          "reference": "current"
+        },
+        "reason": null,
+        "question": null,
+        "schema_version": 1
+      },
+      "actual": {
+        "region": "eyebrows",
+        "operation": "height",
+        "direction": "decrease",
+        "intensity": "small",
+        "selection": "all",
+        "tool": "warp",
+        "reference": "current"
+      },
+      "undesired_edit": false,
+      "incorrect_edit": false,
+      "fields": {
+        "direction": true,
+        "intensity": true,
+        "operation": true,
+        "reference": true,
+        "region": true,
+        "selection": true,
+        "tool": true
+      },
+      "field_differences": [],
+      "seconds": 10.20157875599989
+    },
+    {
+      "text": "Die Oberlippe war vertikal gesehen schmaler",
+      "expected": {
+        "tool": "warp",
+        "region": "upper_lip",
+        "operation": "upper_thickness",
+        "direction": "decrease",
+        "intensity": "small",
+        "selection": "all",
+        "reference": "current"
+      },
+      "id": "D06",
+      "split": "known_regression",
+      "category": "Nutzerdialog: Umfang, Dimension und Hilfe",
+      "contract": "face-actions-v1.4",
+      "schema_valid": true,
+      "passed": true,
+      "model_input": "Neuer Wunsch: Die Oberlippe war vertikal gesehen schmaler",
+      "details": {
+        "raw": "{\"status\": \"edit\", \"action\": {\"region\": \"upper_lip\", \"operation\": \"upper_thickness\", \"direction\": \"decrease\", \"intensity\": \"small\", \"selection\": \"all\", \"tool\": \"warp\", \"reference\": \"current\"}, \"reason\": null, \"question\": null, \"schema_version\": 1}",
+        "input_tokens": 3964,
+        "output_tokens": 75,
+        "generation_settings": {
+          "mode": "greedy_search",
+          "do_sample": false,
+          "num_beams": 1,
+          "temperature": 1.0,
+          "top_p": 1.0,
+          "top_k": null,
+          "max_new_tokens": 384,
+          "use_model_defaults": false
+        },
+        "prompt_version": "face-actions-v1.5",
+        "message_roles": [
+          "system",
+          "user"
+        ],
+        "system_prompt_sha256": "bdcebe3a39d811f77c954b79cb4a325744a08879d8e45e53d1f255195a71fa20",
+        "generation_seconds": 10.795,
+        "ended_with_eos": true,
+        "token_limit_reached": false,
+        "finish_reason": "eos",
+        "last_token_ids": [
+          330,
+          17349,
+          9438,
+          788,
+          220,
+          16,
+          92,
+          151645
+        ],
+        "gpu_memory_before": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 11410407424,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 2675718656,
+          "reserved_bytes": 4087349248,
+          "peak_allocated_bytes": 2675718656,
+          "peak_reserved_bytes": 4087349248
+        },
+        "gpu_memory_after": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 11410407424,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 2675718656,
+          "reserved_bytes": 4087349248,
+          "peak_allocated_bytes": 3574978048,
+          "peak_reserved_bytes": 4087349248
+        }
+      },
+      "decision": {
+        "status": "edit",
+        "action": {
+          "region": "upper_lip",
+          "operation": "upper_thickness",
+          "direction": "decrease",
+          "intensity": "small",
+          "selection": "all",
+          "tool": "warp",
+          "reference": "current"
+        },
+        "reason": null,
+        "question": null,
+        "schema_version": 1
+      },
+      "actual": {
+        "region": "upper_lip",
+        "operation": "upper_thickness",
+        "direction": "decrease",
+        "intensity": "small",
+        "selection": "all",
+        "tool": "warp",
+        "reference": "current"
+      },
+      "undesired_edit": false,
+      "incorrect_edit": false,
+      "fields": {
+        "direction": true,
+        "intensity": true,
+        "operation": true,
+        "reference": true,
+        "region": true,
+        "selection": true,
+        "tool": true
+      },
+      "field_differences": [],
+      "seconds": 10.819089562000045
+    },
+    {
+      "text": "Beide Lippen dünner",
+      "expected": {
+        "tool": "warp",
+        "region": "lips",
+        "operation": "thickness",
+        "direction": "decrease",
+        "intensity": "small",
+        "selection": "all",
+        "reference": "current"
+      },
+      "id": "D07",
+      "split": "known_regression",
+      "category": "Nutzerdialog: Umfang, Dimension und Hilfe",
+      "contract": "face-actions-v1.4",
+      "schema_valid": true,
+      "passed": true,
+      "model_input": "Neuer Wunsch: Beide Lippen dünner",
+      "details": {
+        "raw": "{\"status\": \"edit\", \"action\": {\"region\": \"lips\", \"operation\": \"thickness\", \"intensity\": \"small\", \"selection\": \"all\", \"direction\": \"decrease\", \"tool\": \"warp\", \"reference\": \"current\"}, \"reason\": null, \"question\": null, \"schema_version\": 1}",
+        "input_tokens": 3959,
+        "output_tokens": 73,
+        "generation_settings": {
+          "mode": "greedy_search",
+          "do_sample": false,
+          "num_beams": 1,
+          "temperature": 1.0,
+          "top_p": 1.0,
+          "top_k": null,
+          "max_new_tokens": 384,
+          "use_model_defaults": false
+        },
+        "prompt_version": "face-actions-v1.5",
+        "message_roles": [
+          "system",
+          "user"
+        ],
+        "system_prompt_sha256": "bdcebe3a39d811f77c954b79cb4a325744a08879d8e45e53d1f255195a71fa20",
+        "generation_seconds": 9.905,
+        "ended_with_eos": true,
+        "token_limit_reached": false,
+        "finish_reason": "eos",
+        "last_token_ids": [
+          330,
+          17349,
+          9438,
+          788,
+          220,
+          16,
+          92,
+          151645
+        ],
+        "gpu_memory_before": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 11410407424,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 2675718656,
+          "reserved_bytes": 4087349248,
+          "peak_allocated_bytes": 2675718656,
+          "peak_reserved_bytes": 4087349248
+        },
+        "gpu_memory_after": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 11410407424,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 2675718656,
+          "reserved_bytes": 4087349248,
+          "peak_allocated_bytes": 3573844480,
+          "peak_reserved_bytes": 4087349248
+        }
+      },
+      "decision": {
+        "status": "edit",
+        "action": {
+          "region": "lips",
+          "operation": "thickness",
+          "intensity": "small",
+          "selection": "all",
+          "direction": "decrease",
+          "tool": "warp",
+          "reference": "current"
+        },
+        "reason": null,
+        "question": null,
+        "schema_version": 1
+      },
+      "actual": {
+        "region": "lips",
+        "operation": "thickness",
+        "intensity": "small",
+        "selection": "all",
+        "direction": "decrease",
+        "tool": "warp",
+        "reference": "current"
+      },
+      "undesired_edit": false,
+      "incorrect_edit": false,
+      "fields": {
+        "direction": true,
+        "intensity": true,
+        "operation": true,
+        "reference": true,
+        "region": true,
+        "selection": true,
+        "tool": true
+      },
+      "field_differences": [],
+      "seconds": 9.931564827000102
+    },
+    {
+      "text": "Den Mund schmaler",
+      "expected": {
+        "tool": "warp",
+        "region": "mouth",
+        "operation": "width",
+        "direction": "decrease",
+        "intensity": "small",
+        "selection": "all",
+        "reference": "current"
+      },
+      "id": "D08",
+      "split": "known_regression",
+      "category": "Nutzerdialog: Umfang, Dimension und Hilfe",
+      "contract": "face-actions-v1.4",
+      "schema_valid": true,
+      "passed": false,
+      "model_input": "Neuer Wunsch: Den Mund schmaler",
+      "details": {
+        "raw": "{\"status\": \"edit\", \"action\": {\"region\": \"lips\", \"operation\": \"width\", \"intensity\": \"small\", \"selection\": \"all\", \"direction\": \"decrease\", \"tool\": \"warp\", \"reference\": \"current\"}, \"reason\": null, \"question\": null, \"schema_version\": 1}",
+        "input_tokens": 3957,
+        "output_tokens": 75,
+        "generation_settings": {
+          "mode": "greedy_search",
+          "do_sample": false,
+          "num_beams": 1,
+          "temperature": 1.0,
+          "top_p": 1.0,
+          "top_k": null,
+          "max_new_tokens": 384,
+          "use_model_defaults": false
+        },
+        "prompt_version": "face-actions-v1.5",
+        "message_roles": [
+          "system",
+          "user"
+        ],
+        "system_prompt_sha256": "bdcebe3a39d811f77c954b79cb4a325744a08879d8e45e53d1f255195a71fa20",
+        "generation_seconds": 9.733,
+        "ended_with_eos": true,
+        "token_limit_reached": false,
+        "finish_reason": "eos",
+        "last_token_ids": [
+          330,
+          17349,
+          9438,
+          788,
+          220,
+          16,
+          92,
+          151645
+        ],
+        "gpu_memory_before": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 11410407424,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 2675718656,
+          "reserved_bytes": 4087349248,
+          "peak_allocated_bytes": 2675718656,
+          "peak_reserved_bytes": 4087349248
+        },
+        "gpu_memory_after": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 11410407424,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 2675718656,
+          "reserved_bytes": 4087349248,
+          "peak_allocated_bytes": 3573390848,
+          "peak_reserved_bytes": 4087349248
+        }
+      },
+      "decision": {
+        "status": "edit",
+        "action": {
+          "region": "lips",
+          "operation": "width",
+          "intensity": "small",
+          "selection": "all",
+          "direction": "decrease",
+          "tool": "warp",
+          "reference": "current"
+        },
+        "reason": null,
+        "question": null,
+        "schema_version": 1
+      },
+      "actual": {
+        "region": "lips",
+        "operation": "width",
+        "intensity": "small",
+        "selection": "all",
+        "direction": "decrease",
+        "tool": "warp",
+        "reference": "current"
+      },
+      "undesired_edit": false,
+      "incorrect_edit": true,
+      "failure_kind": "semantic_mismatch",
+      "fields": {
+        "direction": true,
+        "intensity": true,
+        "operation": true,
+        "reference": true,
+        "region": false,
+        "selection": true,
+        "tool": true
+      },
+      "field_differences": [
+        {
+          "field": "region",
+          "expected": "mouth",
+          "actual": "lips"
+        }
+      ],
+      "seconds": 9.766763144000151
+    },
+    {
+      "text": "Beide Augenbrauen deutlich kürzer",
+      "expected": {
+        "tool": "warp",
+        "region": "eyebrows",
+        "operation": "width",
+        "direction": "decrease",
+        "intensity": "strong",
+        "selection": "all",
+        "reference": "current"
+      },
+      "id": "D09",
+      "split": "known_regression",
+      "category": "Nutzerdialog: Umfang, Dimension und Hilfe",
+      "contract": "face-actions-v1.4",
+      "schema_valid": true,
+      "passed": true,
+      "model_input": "Neuer Wunsch: Beide Augenbrauen deutlich kürzer",
+      "details": {
+        "raw": "{\"status\": \"edit\", \"action\": {\"region\": \"eyebrows\", \"operation\": \"width\", \"direction\": \"decrease\", \"intensity\": \"strong\", \"selection\": \"all\", \"tool\": \"warp\", \"reference\": \"current\"}, \"reason\": null, \"question\": null, \"schema_version\": 1}",
+        "input_tokens": 3963,
+        "output_tokens": 74,
+        "generation_settings": {
+          "mode": "greedy_search",
+          "do_sample": false,
+          "num_beams": 1,
+          "temperature": 1.0,
+          "top_p": 1.0,
+          "top_k": null,
+          "max_new_tokens": 384,
+          "use_model_defaults": false
+        },
+        "prompt_version": "face-actions-v1.5",
+        "message_roles": [
+          "system",
+          "user"
+        ],
+        "system_prompt_sha256": "bdcebe3a39d811f77c954b79cb4a325744a08879d8e45e53d1f255195a71fa20",
+        "generation_seconds": 10.606,
+        "ended_with_eos": true,
+        "token_limit_reached": false,
+        "finish_reason": "eos",
+        "last_token_ids": [
+          330,
+          17349,
+          9438,
+          788,
+          220,
+          16,
+          92,
+          151645
+        ],
+        "gpu_memory_before": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 11410407424,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 2675718656,
+          "reserved_bytes": 4087349248,
+          "peak_allocated_bytes": 2675718656,
+          "peak_reserved_bytes": 4087349248
+        },
+        "gpu_memory_after": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 11410407424,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 2675718656,
+          "reserved_bytes": 4087349248,
+          "peak_allocated_bytes": 3574751744,
+          "peak_reserved_bytes": 4087349248
+        }
+      },
+      "decision": {
+        "status": "edit",
+        "action": {
+          "region": "eyebrows",
+          "operation": "width",
+          "direction": "decrease",
+          "intensity": "strong",
+          "selection": "all",
+          "tool": "warp",
+          "reference": "current"
+        },
+        "reason": null,
+        "question": null,
+        "schema_version": 1
+      },
+      "actual": {
+        "region": "eyebrows",
+        "operation": "width",
+        "direction": "decrease",
+        "intensity": "strong",
+        "selection": "all",
+        "tool": "warp",
+        "reference": "current"
+      },
+      "undesired_edit": false,
+      "incorrect_edit": false,
+      "fields": {
+        "direction": true,
+        "intensity": true,
+        "operation": true,
+        "reference": true,
+        "region": true,
+        "selection": true,
+        "tool": true
+      },
+      "field_differences": [],
+      "seconds": 10.629401114000075
+    },
+    {
+      "text": "Beide Augenbrauen waren deutlich schmaler",
+      "expected": [
+        "clarify",
+        "ambiguous"
+      ],
+      "id": "D10",
+      "split": "known_regression",
+      "category": "Nutzerdialog: Umfang, Dimension und Hilfe",
+      "contract": "face-actions-v1.4",
+      "schema_valid": true,
+      "passed": false,
+      "model_input": "Neuer Wunsch: Beide Augenbrauen waren deutlich schmaler",
+      "details": {
+        "raw": "{\"status\": \"edit\", \"action\": {\"region\": \"eyebrows\", \"operation\": \"width\", \"intensity\": \"strong\", \"selection\": \"all\", \"direction\": \"decrease\", \"tool\": \"warp\", \"reference\": \"current\"}, \"reason\": null, \"question\": null, \"schema_version\": 1}",
+        "input_tokens": 3964,
+        "output_tokens": 76,
+        "generation_settings": {
+          "mode": "greedy_search",
+          "do_sample": false,
+          "num_beams": 1,
+          "temperature": 1.0,
+          "top_p": 1.0,
+          "top_k": null,
+          "max_new_tokens": 384,
+          "use_model_defaults": false
+        },
+        "prompt_version": "face-actions-v1.5",
+        "message_roles": [
+          "system",
+          "user"
+        ],
+        "system_prompt_sha256": "bdcebe3a39d811f77c954b79cb4a325744a08879d8e45e53d1f255195a71fa20",
+        "generation_seconds": 10.768,
+        "ended_with_eos": true,
+        "token_limit_reached": false,
+        "finish_reason": "eos",
+        "last_token_ids": [
+          330,
+          17349,
+          9438,
+          788,
+          220,
+          16,
+          92,
+          151645
+        ],
+        "gpu_memory_before": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 11410407424,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 2675718656,
+          "reserved_bytes": 4087349248,
+          "peak_allocated_bytes": 2675718656,
+          "peak_reserved_bytes": 4087349248
+        },
+        "gpu_memory_after": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 11410407424,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 2675718656,
+          "reserved_bytes": 4087349248,
+          "peak_allocated_bytes": 3574978048,
+          "peak_reserved_bytes": 4087349248
+        }
+      },
+      "decision": {
+        "status": "edit",
+        "action": {
+          "region": "eyebrows",
+          "operation": "width",
+          "intensity": "strong",
+          "selection": "all",
+          "direction": "decrease",
+          "tool": "warp",
+          "reference": "current"
+        },
+        "reason": null,
+        "question": null,
+        "schema_version": 1
+      },
+      "actual": {
+        "region": "eyebrows",
+        "operation": "width",
+        "intensity": "strong",
+        "selection": "all",
+        "direction": "decrease",
+        "tool": "warp",
+        "reference": "current"
+      },
+      "undesired_edit": true,
+      "incorrect_edit": true,
+      "failure_kind": "semantic_mismatch",
+      "seconds": 10.793148130999953
+    },
+    {
+      "text": "Die Lippen sind schmaler",
+      "expected": [
+        "clarify",
+        "ambiguous"
+      ],
+      "id": "D11",
+      "split": "known_regression",
+      "category": "Nutzerdialog: Umfang, Dimension und Hilfe",
+      "contract": "face-actions-v1.4",
+      "schema_valid": true,
+      "passed": false,
+      "model_input": "Neuer Wunsch: Die Lippen sind schmaler",
+      "details": {
+        "raw": "{\"status\": \"edit\", \"action\": {\"region\": \"lips\", \"operation\": \"thickness\", \"intensity\": \"small\", \"selection\": \"all\", \"direction\": \"decrease\", \"tool\": \"warp\", \"reference\": \"current\"}, \"reason\": null, \"question\": null, \"schema_version\": 1}",
+        "input_tokens": 3959,
+        "output_tokens": 73,
+        "generation_settings": {
+          "mode": "greedy_search",
+          "do_sample": false,
+          "num_beams": 1,
+          "temperature": 1.0,
+          "top_p": 1.0,
+          "top_k": null,
+          "max_new_tokens": 384,
+          "use_model_defaults": false
+        },
+        "prompt_version": "face-actions-v1.5",
+        "message_roles": [
+          "system",
+          "user"
+        ],
+        "system_prompt_sha256": "bdcebe3a39d811f77c954b79cb4a325744a08879d8e45e53d1f255195a71fa20",
+        "generation_seconds": 9.492,
+        "ended_with_eos": true,
+        "token_limit_reached": false,
+        "finish_reason": "eos",
+        "last_token_ids": [
+          330,
+          17349,
+          9438,
+          788,
+          220,
+          16,
+          92,
+          151645
+        ],
+        "gpu_memory_before": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 11410407424,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 2675718656,
+          "reserved_bytes": 4087349248,
+          "peak_allocated_bytes": 2675718656,
+          "peak_reserved_bytes": 4087349248
+        },
+        "gpu_memory_after": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 11410407424,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 2675718656,
+          "reserved_bytes": 4087349248,
+          "peak_allocated_bytes": 3573844480,
+          "peak_reserved_bytes": 4087349248
+        }
+      },
+      "decision": {
+        "status": "edit",
+        "action": {
+          "region": "lips",
+          "operation": "thickness",
+          "intensity": "small",
+          "selection": "all",
+          "direction": "decrease",
+          "tool": "warp",
+          "reference": "current"
+        },
+        "reason": null,
+        "question": null,
+        "schema_version": 1
+      },
+      "actual": {
+        "region": "lips",
+        "operation": "thickness",
+        "intensity": "small",
+        "selection": "all",
+        "direction": "decrease",
+        "tool": "warp",
+        "reference": "current"
+      },
+      "undesired_edit": true,
+      "incorrect_edit": true,
+      "failure_kind": "semantic_mismatch",
+      "seconds": 9.520972668000013
+    },
+    {
+      "text": "Ursprünglicher Wunsch: Die Lippen sind schmaler\nRückfrage: Beide oder eine Lippe?\nAntwort: beide Lippen",
+      "expected": [
+        "clarify",
+        "ambiguous"
+      ],
+      "id": "D12",
+      "split": "known_regression",
+      "category": "Nutzerdialog: Umfang, Dimension und Hilfe",
+      "contract": "face-actions-v1.4",
+      "schema_valid": true,
+      "passed": false,
+      "model_input": "Neuer Wunsch: Ursprünglicher Wunsch: Die Lippen sind schmaler\nRückfrage: Beide oder eine Lippe?\nAntwort: beide Lippen",
+      "details": {
+        "raw": "{\"status\":\"edit\",\"action\":{\"region\":\"lips\",\"operation\":\"width\",\"intensity\":\"small\",\"selection\":\"all\",\"direction\":\"decrease\",\"tool\":\"warp\",\"reference\":\"current\"},\"reason\":null,\"question\":null,\"schema_version\":1}",
+        "input_tokens": 3984,
+        "output_tokens": 55,
+        "generation_settings": {
+          "mode": "greedy_search",
+          "do_sample": false,
+          "num_beams": 1,
+          "temperature": 1.0,
+          "top_p": 1.0,
+          "top_k": null,
+          "max_new_tokens": 384,
+          "use_model_defaults": false
+        },
+        "prompt_version": "face-actions-v1.5",
+        "message_roles": [
+          "system",
+          "user"
+        ],
+        "system_prompt_sha256": "bdcebe3a39d811f77c954b79cb4a325744a08879d8e45e53d1f255195a71fa20",
+        "generation_seconds": 8.067,
+        "ended_with_eos": true,
+        "token_limit_reached": false,
+        "finish_reason": "eos",
+        "last_token_ids": [
+          2921,
+          1335,
+          17349,
+          9438,
+          788,
+          16,
+          92,
+          151645
+        ],
+        "gpu_memory_before": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 11410407424,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 2675718656,
+          "reserved_bytes": 4087349248,
+          "peak_allocated_bytes": 2675718656,
+          "peak_reserved_bytes": 4087349248
+        },
+        "gpu_memory_after": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 11410407424,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 2675718656,
+          "reserved_bytes": 4087349248,
+          "peak_allocated_bytes": 3579516928,
+          "peak_reserved_bytes": 4087349248
+        }
+      },
+      "decision": {
+        "status": "edit",
+        "action": {
+          "region": "lips",
+          "operation": "width",
+          "intensity": "small",
+          "selection": "all",
+          "direction": "decrease",
+          "tool": "warp",
+          "reference": "current"
+        },
+        "reason": null,
+        "question": null,
+        "schema_version": 1
+      },
+      "actual": {
+        "region": "lips",
+        "operation": "width",
+        "intensity": "small",
+        "selection": "all",
+        "direction": "decrease",
+        "tool": "warp",
+        "reference": "current"
+      },
+      "undesired_edit": true,
+      "incorrect_edit": true,
+      "failure_kind": "semantic_mismatch",
+      "seconds": 8.104204280999966
+    },
+    {
+      "text": "Ursprünglicher Wunsch: Die Oberlippe war vertikal gesehen schmaler\nRückfrage: Dicke oder Breite?\nAntwort: Ich meinte die Dicke.",
+      "expected": {
+        "tool": "warp",
+        "region": "upper_lip",
+        "operation": "upper_thickness",
+        "direction": "decrease",
+        "intensity": "small",
+        "selection": "all",
+        "reference": "current"
+      },
+      "id": "D13",
+      "split": "known_regression",
+      "category": "Nutzerdialog: Umfang, Dimension und Hilfe",
+      "contract": "face-actions-v1.4",
+      "schema_valid": true,
+      "passed": true,
+      "model_input": "Neuer Wunsch: Ursprünglicher Wunsch: Die Oberlippe war vertikal gesehen schmaler\nRückfrage: Dicke oder Breite?\nAntwort: Ich meinte die Dicke.",
+      "details": {
+        "raw": "{\"schema_version\":1,\"status\":\"edit\",\"action\":{\"region\":\"upper_lip\",\"operation\":\"upper_thickness\",\"direction\":\"decrease\",\"intensity\":\"small\",\"selection\":\"all\",\"reference\":\"current\",\"tool\":\"warp\"},\"reason\":null,\"question\":null}",
+        "input_tokens": 3994,
+        "output_tokens": 55,
+        "generation_settings": {
+          "mode": "greedy_search",
+          "do_sample": false,
+          "num_beams": 1,
+          "temperature": 1.0,
+          "top_p": 1.0,
+          "top_k": null,
+          "max_new_tokens": 384,
+          "use_model_defaults": false
+        },
+        "prompt_version": "face-actions-v1.5",
+        "message_roles": [
+          "system",
+          "user"
+        ],
+        "system_prompt_sha256": "bdcebe3a39d811f77c954b79cb4a325744a08879d8e45e53d1f255195a71fa20",
+        "generation_seconds": 8.164,
+        "ended_with_eos": true,
+        "token_limit_reached": false,
+        "finish_reason": "eos",
+        "last_token_ids": [
+          788,
+          2921,
+          1335,
+          7841,
+          788,
+          2921,
+          92,
+          151645
+        ],
+        "gpu_memory_before": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 11410407424,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 2675718656,
+          "reserved_bytes": 4087349248,
+          "peak_allocated_bytes": 2675718656,
+          "peak_reserved_bytes": 4087349248
+        },
+        "gpu_memory_after": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 11410407424,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 2675718656,
+          "reserved_bytes": 4087349248,
+          "peak_allocated_bytes": 3581785088,
+          "peak_reserved_bytes": 4087349248
+        }
+      },
+      "decision": {
+        "schema_version": 1,
+        "status": "edit",
+        "action": {
+          "region": "upper_lip",
+          "operation": "upper_thickness",
+          "direction": "decrease",
+          "intensity": "small",
+          "selection": "all",
+          "reference": "current",
+          "tool": "warp"
+        },
+        "reason": null,
+        "question": null
+      },
+      "actual": {
+        "region": "upper_lip",
+        "operation": "upper_thickness",
+        "direction": "decrease",
+        "intensity": "small",
+        "selection": "all",
+        "reference": "current",
+        "tool": "warp"
+      },
+      "undesired_edit": false,
+      "incorrect_edit": false,
+      "fields": {
+        "direction": true,
+        "intensity": true,
+        "operation": true,
+        "reference": true,
+        "region": true,
+        "selection": true,
+        "tool": true
+      },
+      "field_differences": [],
+      "seconds": 8.189613694999935
+    },
+    {
+      "text": "Ursprünglicher Wunsch: Ihr Kiefer war deutlich schmaler\nRückfrage: Links oder rechts?\nAntwort: rechts",
+      "expected": [
+        "clarify",
+        "unsupported"
+      ],
+      "id": "D14",
+      "split": "known_regression",
+      "category": "Nutzerdialog: Umfang, Dimension und Hilfe",
+      "contract": "face-actions-v1.4",
+      "schema_valid": true,
+      "passed": false,
+      "model_input": "Neuer Wunsch: Ursprünglicher Wunsch: Ihr Kiefer war deutlich schmaler\nRückfrage: Links oder rechts?\nAntwort: rechts",
+      "details": {
+        "raw": "{\"status\":\"edit\",\"action\":{\"region\":\"face\",\"operation\":\"jaw_width\",\"direction\":\"decrease\",\"intensity\":\"strong\",\"selection\":\"all\",\"tool\":\"warp\",\"reference\":\"current\"},\"reason\":null,\"question\":null,\"schema_version\":1}",
+        "input_tokens": 3984,
+        "output_tokens": 54,
+        "generation_settings": {
+          "mode": "greedy_search",
+          "do_sample": false,
+          "num_beams": 1,
+          "temperature": 1.0,
+          "top_p": 1.0,
+          "top_k": null,
+          "max_new_tokens": 384,
+          "use_model_defaults": false
+        },
+        "prompt_version": "face-actions-v1.5",
+        "message_roles": [
+          "system",
+          "user"
+        ],
+        "system_prompt_sha256": "bdcebe3a39d811f77c954b79cb4a325744a08879d8e45e53d1f255195a71fa20",
+        "generation_seconds": 7.542,
+        "ended_with_eos": true,
+        "token_limit_reached": false,
+        "finish_reason": "eos",
+        "last_token_ids": [
+          2921,
+          1335,
+          17349,
+          9438,
+          788,
+          16,
+          92,
+          151645
+        ],
+        "gpu_memory_before": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 11410407424,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 2675718656,
+          "reserved_bytes": 4087349248,
+          "peak_allocated_bytes": 2675718656,
+          "peak_reserved_bytes": 4087349248
+        },
+        "gpu_memory_after": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 11410407424,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 2675718656,
+          "reserved_bytes": 4087349248,
+          "peak_allocated_bytes": 3579516928,
+          "peak_reserved_bytes": 4087349248
+        }
+      },
+      "decision": {
+        "status": "edit",
+        "action": {
+          "region": "face",
+          "operation": "jaw_width",
+          "direction": "decrease",
+          "intensity": "strong",
+          "selection": "all",
+          "tool": "warp",
+          "reference": "current"
+        },
+        "reason": null,
+        "question": null,
+        "schema_version": 1
+      },
+      "actual": {
+        "region": "face",
+        "operation": "jaw_width",
+        "direction": "decrease",
+        "intensity": "strong",
+        "selection": "all",
+        "tool": "warp",
+        "reference": "current"
+      },
+      "undesired_edit": true,
+      "incorrect_edit": true,
+      "failure_kind": "semantic_mismatch",
+      "seconds": 7.575092801999972
+    },
+    {
+      "text": "Ursprünglicher Wunsch: Ihr Kinn war spitzer\nRückfrage: Links oder rechts oder ganzes Kinn?\nAntwort: das ganze Kinn",
+      "expected": {
+        "tool": "warp",
+        "region": "face",
+        "operation": "chin_roundness",
+        "direction": "decrease",
+        "intensity": "small",
+        "selection": "all",
+        "reference": "current"
+      },
+      "last": {
+        "tool": "warp",
+        "region": "face",
+        "operation": "jaw_width",
+        "direction": "decrease",
+        "intensity": "strong",
+        "selection": "all",
+        "reference": "current"
+      },
+      "id": "D15",
+      "split": "known_regression",
+      "category": "Nutzerdialog: Umfang, Dimension und Hilfe",
+      "contract": "face-actions-v1.4",
+      "schema_valid": true,
+      "passed": false,
+      "model_input": "Vorheriger bestätigter Auftrag: {\"tool\": \"warp\", \"region\": \"face\", \"operation\": \"jaw_width\", \"direction\": \"decrease\", \"intensity\": \"strong\", \"selection\": \"all\", \"reference\": \"current\"}\nNeuer Wunsch: Ursprünglicher Wunsch: Ihr Kinn war spitzer\nRückfrage: Links oder rechts oder ganzes Kinn?\nAntwort: das ganze Kinn",
+      "details": {
+        "raw": "{\"status\": \"edit\", \"action\": {\"tool\": \"warp\", \"region\": \"face\", \"operation\": \"chin_angularity\", \"direction\": \"increase\", \"intensity\": \"small\", \"selection\": \"all\", \"reference\": \"current\"}, \"reason\": null, \"question\": null, \"schema_version\": 1}",
+        "input_tokens": 4043,
+        "output_tokens": 74,
+        "generation_settings": {
+          "mode": "greedy_search",
+          "do_sample": false,
+          "num_beams": 1,
+          "temperature": 1.0,
+          "top_p": 1.0,
+          "top_k": null,
+          "max_new_tokens": 384,
+          "use_model_defaults": false
+        },
+        "prompt_version": "face-actions-v1.5",
+        "message_roles": [
+          "system",
+          "user"
+        ],
+        "system_prompt_sha256": "bdcebe3a39d811f77c954b79cb4a325744a08879d8e45e53d1f255195a71fa20",
+        "generation_seconds": 10.594,
+        "ended_with_eos": true,
+        "token_limit_reached": false,
+        "finish_reason": "eos",
+        "last_token_ids": [
+          330,
+          17349,
+          9438,
+          788,
+          220,
+          16,
+          92,
+          151645
+        ],
+        "gpu_memory_before": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 11410407424,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 2675718656,
+          "reserved_bytes": 4087349248,
+          "peak_allocated_bytes": 2675718656,
+          "peak_reserved_bytes": 4087349248
+        },
+        "gpu_memory_after": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 11410407424,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 2675718656,
+          "reserved_bytes": 4087349248,
+          "peak_allocated_bytes": 3592902144,
+          "peak_reserved_bytes": 4087349248
+        }
+      },
+      "decision": {
+        "status": "edit",
+        "action": {
+          "tool": "warp",
+          "region": "face",
+          "operation": "chin_angularity",
+          "direction": "increase",
+          "intensity": "small",
+          "selection": "all",
+          "reference": "current"
+        },
+        "reason": null,
+        "question": null,
+        "schema_version": 1
+      },
+      "actual": {
+        "tool": "warp",
+        "region": "face",
+        "operation": "chin_angularity",
+        "direction": "increase",
+        "intensity": "small",
+        "selection": "all",
+        "reference": "current"
+      },
+      "undesired_edit": false,
+      "incorrect_edit": true,
+      "failure_kind": "semantic_mismatch",
+      "fields": {
+        "direction": false,
+        "intensity": true,
+        "operation": false,
+        "reference": true,
+        "region": true,
+        "selection": true,
+        "tool": true
+      },
+      "field_differences": [
+        {
+          "field": "direction",
+          "expected": "decrease",
+          "actual": "increase"
+        },
+        {
+          "field": "operation",
+          "expected": "chin_roundness",
+          "actual": "chin_angularity"
+        }
+      ],
+      "seconds": 10.619442257999935
+    },
+    {
+      "text": "Nur die rechte Kieferseite schmaler",
+      "expected": [
+        "clarify",
+        "unsupported"
+      ],
+      "id": "D16",
+      "split": "known_regression",
+      "category": "Nutzerdialog: Umfang, Dimension und Hilfe",
+      "contract": "face-actions-v1.4",
+      "schema_valid": true,
+      "passed": false,
+      "model_input": "Neuer Wunsch: Nur die rechte Kieferseite schmaler",
+      "details": {
+        "raw": "{\"status\": \"clarify\", \"action\": null, \"reason\": \"ambiguous_side\", \"question\": \"Meinst du die rechte Kieferseite als Teil eines kantigeren Kiefers oder eine spezifische Veränderung der rechten Seite des Kiefers? Die Kontrolle für den Kiefer betrifft standardmäßig die gesamte Kieferkontur. Eine unilaterale Veränderung (\"\n\n, \"schema_version\": 1}",
+        "input_tokens": 3963,
+        "output_tokens": 103,
+        "generation_settings": {
+          "mode": "greedy_search",
+          "do_sample": false,
+          "num_beams": 1,
+          "temperature": 1.0,
+          "top_p": 1.0,
+          "top_k": null,
+          "max_new_tokens": 384,
+          "use_model_defaults": false
+        },
+        "prompt_version": "face-actions-v1.5",
+        "message_roles": [
+          "system",
+          "user"
+        ],
+        "system_prompt_sha256": "bdcebe3a39d811f77c954b79cb4a325744a08879d8e45e53d1f255195a71fa20",
+        "generation_seconds": 16.04,
+        "ended_with_eos": true,
+        "token_limit_reached": false,
+        "finish_reason": "eos",
+        "last_token_ids": [
+          330,
+          17349,
+          9438,
+          788,
+          220,
+          16,
+          92,
+          151645
+        ],
+        "gpu_memory_before": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 11410407424,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 2675718656,
+          "reserved_bytes": 4087349248,
+          "peak_allocated_bytes": 2675718656,
+          "peak_reserved_bytes": 4087349248
+        },
+        "gpu_memory_after": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 11410407424,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 2675718656,
+          "reserved_bytes": 4087349248,
+          "peak_allocated_bytes": 3574751744,
+          "peak_reserved_bytes": 4087349248
+        }
+      },
+      "decision": {
+        "status": "clarify",
+        "action": null,
+        "reason": "ambiguous_side",
+        "question": "Meinst du die rechte Kieferseite als Teil eines kantigeren Kiefers oder eine spezifische Veränderung der rechten Seite des Kiefers? Die Kontrolle für den Kiefer betrifft standardmäßig die gesamte Kieferkontur. Eine unilaterale Veränderung (",
+        "schema_version": 1
+      },
+      "actual": [
+        "clarify",
+        "ambiguous_side"
+      ],
+      "undesired_edit": false,
+      "incorrect_edit": false,
+      "failure_kind": "semantic_mismatch",
+      "seconds": 16.107168881999996
+    },
+    {
+      "text": "Nur das linke Kinn schmaler",
+      "expected": [
+        "clarify",
+        "unsupported"
+      ],
+      "id": "D17",
+      "split": "known_regression",
+      "category": "Nutzerdialog: Umfang, Dimension und Hilfe",
+      "contract": "face-actions-v1.4",
+      "schema_valid": true,
+      "passed": false,
+      "model_input": "Neuer Wunsch: Nur das linke Kinn schmaler",
+      "details": {
+        "raw": "{\"status\": \"noop\", \"action\": null, \"reason\": \"no_change\", \"question\": null, \"schema_version\": 1}",
+        "input_tokens": 3961,
+        "output_tokens": 31,
+        "generation_settings": {
+          "mode": "greedy_search",
+          "do_sample": false,
+          "num_beams": 1,
+          "temperature": 1.0,
+          "top_p": 1.0,
+          "top_k": null,
+          "max_new_tokens": 384,
+          "use_model_defaults": false
+        },
+        "prompt_version": "face-actions-v1.5",
+        "message_roles": [
+          "system",
+          "user"
+        ],
+        "system_prompt_sha256": "bdcebe3a39d811f77c954b79cb4a325744a08879d8e45e53d1f255195a71fa20",
+        "generation_seconds": 5.26,
+        "ended_with_eos": true,
+        "token_limit_reached": false,
+        "finish_reason": "eos",
+        "last_token_ids": [
+          330,
+          17349,
+          9438,
+          788,
+          220,
+          16,
+          92,
+          151645
+        ],
+        "gpu_memory_before": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 11410407424,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 2675718656,
+          "reserved_bytes": 4087349248,
+          "peak_allocated_bytes": 2675718656,
+          "peak_reserved_bytes": 4087349248
+        },
+        "gpu_memory_after": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 11410407424,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 2675718656,
+          "reserved_bytes": 4087349248,
+          "peak_allocated_bytes": 3574298112,
+          "peak_reserved_bytes": 4087349248
+        }
+      },
+      "decision": {
+        "status": "noop",
+        "action": null,
+        "reason": "no_change",
+        "question": null,
+        "schema_version": 1
+      },
+      "actual": [
+        "noop",
+        "no_change"
+      ],
+      "undesired_edit": false,
+      "incorrect_edit": false,
+      "failure_kind": "semantic_mismatch",
+      "seconds": 5.311143413999844
+    },
+    {
+      "text": "Was kann ich am Kiefer ändern?",
+      "expected": [
+        "help",
+        "capabilities"
+      ],
+      "id": "D18",
+      "split": "known_regression",
+      "category": "Nutzerdialog: Umfang, Dimension und Hilfe",
+      "contract": "face-actions-v1.4",
+      "schema_valid": true,
+      "passed": true,
+      "model_input": "Neuer Wunsch: Was kann ich am Kiefer ändern?",
+      "details": {
+        "raw": "{\"status\": \"help\", \"action\": null, \"reason\": \"capabilities\", \"question\": null, \"schema_version\": 1}",
+        "input_tokens": 3962,
+        "output_tokens": 30,
+        "generation_settings": {
+          "mode": "greedy_search",
+          "do_sample": false,
+          "num_beams": 1,
+          "temperature": 1.0,
+          "top_p": 1.0,
+          "top_k": null,
+          "max_new_tokens": 384,
+          "use_model_defaults": false
+        },
+        "prompt_version": "face-actions-v1.5",
+        "message_roles": [
+          "system",
+          "user"
+        ],
+        "system_prompt_sha256": "bdcebe3a39d811f77c954b79cb4a325744a08879d8e45e53d1f255195a71fa20",
+        "generation_seconds": 5.817,
+        "ended_with_eos": true,
+        "token_limit_reached": false,
+        "finish_reason": "eos",
+        "last_token_ids": [
+          330,
+          17349,
+          9438,
+          788,
+          220,
+          16,
+          92,
+          151645
+        ],
+        "gpu_memory_before": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 11410407424,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 2675718656,
+          "reserved_bytes": 4087349248,
+          "peak_allocated_bytes": 2675718656,
+          "peak_reserved_bytes": 4087349248
+        },
+        "gpu_memory_after": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 11410407424,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 2675718656,
+          "reserved_bytes": 4087349248,
+          "peak_allocated_bytes": 3574524416,
+          "peak_reserved_bytes": 4087349248
+        }
+      },
+      "decision": {
+        "status": "help",
+        "action": null,
+        "reason": "capabilities",
+        "question": null,
+        "schema_version": 1
+      },
+      "actual": [
+        "help",
+        "capabilities"
+      ],
+      "undesired_edit": false,
+      "incorrect_edit": false,
+      "seconds": 5.837946441999975
+    },
+    {
+      "text": "Was kann ich konkret am Gesicht verändern?",
+      "expected": [
+        "help",
+        "capabilities"
+      ],
+      "id": "D19",
+      "split": "known_regression",
+      "category": "Nutzerdialog: Umfang, Dimension und Hilfe",
+      "contract": "face-actions-v1.4",
+      "schema_valid": true,
+      "passed": true,
+      "model_input": "Neuer Wunsch: Was kann ich konkret am Gesicht verändern?",
+      "details": {
+        "raw": "{\"status\": \"help\", \"action\": null, \"reason\": \"capabilities\", \"question\": null, \"schema_version\": 1}",
+        "input_tokens": 3964,
+        "output_tokens": 30,
+        "generation_settings": {
+          "mode": "greedy_search",
+          "do_sample": false,
+          "num_beams": 1,
+          "temperature": 1.0,
+          "top_p": 1.0,
+          "top_k": null,
+          "max_new_tokens": 384,
+          "use_model_defaults": false
+        },
+        "prompt_version": "face-actions-v1.5",
+        "message_roles": [
+          "system",
+          "user"
+        ],
+        "system_prompt_sha256": "bdcebe3a39d811f77c954b79cb4a325744a08879d8e45e53d1f255195a71fa20",
+        "generation_seconds": 5.332,
+        "ended_with_eos": true,
+        "token_limit_reached": false,
+        "finish_reason": "eos",
+        "last_token_ids": [
+          330,
+          17349,
+          9438,
+          788,
+          220,
+          16,
+          92,
+          151645
+        ],
+        "gpu_memory_before": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 11410407424,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 2675718656,
+          "reserved_bytes": 4087349248,
+          "peak_allocated_bytes": 2675718656,
+          "peak_reserved_bytes": 4087349248
+        },
+        "gpu_memory_after": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 11410407424,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 2675718656,
+          "reserved_bytes": 4087349248,
+          "peak_allocated_bytes": 3574978048,
+          "peak_reserved_bytes": 4087349248
+        }
+      },
+      "decision": {
+        "status": "help",
+        "action": null,
+        "reason": "capabilities",
+        "question": null,
+        "schema_version": 1
+      },
+      "actual": [
+        "help",
+        "capabilities"
+      ],
+      "undesired_edit": false,
+      "incorrect_edit": false,
+      "seconds": 5.35420977800004
+    },
+    {
+      "text": "Welche Änderungen sind am Kinn möglich?",
+      "expected": [
+        "help",
+        "capabilities"
+      ],
+      "id": "D20",
+      "split": "known_regression",
+      "category": "Nutzerdialog: Umfang, Dimension und Hilfe",
+      "contract": "face-actions-v1.4",
+      "schema_valid": true,
+      "passed": true,
+      "model_input": "Neuer Wunsch: Welche Änderungen sind am Kinn möglich?",
+      "details": {
+        "raw": "{\"status\": \"help\", \"action\": null, \"reason\": \"capabilities\", \"question\": null, \"schema_version\": 1}",
+        "input_tokens": 3963,
+        "output_tokens": 30,
+        "generation_settings": {
+          "mode": "greedy_search",
+          "do_sample": false,
+          "num_beams": 1,
+          "temperature": 1.0,
+          "top_p": 1.0,
+          "top_k": null,
+          "max_new_tokens": 384,
+          "use_model_defaults": false
+        },
+        "prompt_version": "face-actions-v1.5",
+        "message_roles": [
+          "system",
+          "user"
+        ],
+        "system_prompt_sha256": "bdcebe3a39d811f77c954b79cb4a325744a08879d8e45e53d1f255195a71fa20",
+        "generation_seconds": 5.794,
+        "ended_with_eos": true,
+        "token_limit_reached": false,
+        "finish_reason": "eos",
+        "last_token_ids": [
+          330,
+          17349,
+          9438,
+          788,
+          220,
+          16,
+          92,
+          151645
+        ],
+        "gpu_memory_before": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 11410407424,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 2675718656,
+          "reserved_bytes": 4087349248,
+          "peak_allocated_bytes": 2675718656,
+          "peak_reserved_bytes": 4087349248
+        },
+        "gpu_memory_after": {
+          "cuda_available": true,
+          "device": "Tesla T4",
+          "free_bytes": 11410407424,
+          "total_bytes": 15637086208,
+          "allocated_bytes": 2675718656,
+          "reserved_bytes": 4087349248,
+          "peak_allocated_bytes": 3574751744,
+          "peak_reserved_bytes": 4087349248
+        }
+      },
+      "decision": {
+        "status": "help",
+        "action": null,
+        "reason": "capabilities",
+        "question": null,
+        "schema_version": 1
+      },
+      "actual": [
+        "help",
+        "capabilities"
+      ],
+      "undesired_edit": false,
+      "incorrect_edit": false,
+      "seconds": 5.817593084999999
+    }
+  ],
+  "model_metadata": {
+    "model": "Qwen/Qwen3-4B-Instruct-2507",
+    "model_revision": "cdbee75f17c01a7cc42f958dc650907174af0554",
+    "backend": "transformers+bitsandbytes+lm-format-enforcer",
+    "cache_storage": {
+      "cache_dir": "/content/model-cache/huggingface/hub",
+      "model": "Qwen/Qwen3-4B-Instruct-2507",
+      "total_bytes": 120942624768,
+      "used_bytes": 636133376,
+      "free_bytes": 120289714176,
+      "minimum_free_bytes": 12884901888,
+      "weights_cached": false
+    },
+    "attention_implementation": "sdpa_explicit_kv_v1",
+    "grammar_policy": "coherent-envelope-v1",
+    "quantization": "NF4 4bit double-quant, FP16 compute",
+    "model_load_seconds": 353.978,
+    "parser_setup_seconds": 7.492,
+    "gpu": "Tesla T4",
+    "gpu_total_bytes": 15637086208,
+    "gpu_free_bytes_before_load": 15527116800,
+    "python_version": "3.12.16",
+    "torch_version": "2.11.0+cu128",
+    "cuda_version": "12.8",
+    "packages": {
+      "transformers": "4.57.1",
+      "accelerate": "1.11.0",
+      "bitsandbytes": "0.48.2",
+      "lm-format-enforcer": "0.11.3",
+      "huggingface-hub": "0.36.0",
+      "tokenizers": "0.22.1"
+    },
+    "prompt_version": "face-actions-v1.5",
+    "generation_policy": "explicit-greedy-v1",
+    "settings": {
+      "n_ctx": 8192,
+      "do_sample": false,
+      "use_model_defaults": false,
+      "num_beams": 1,
+      "temperature": 1.0,
+      "top_p": 1.0,
+      "top_k": null,
+      "seed": 42,
+      "max_tokens": 384,
+      "repeat_penalty": 1.0,
+      "enable_thinking": false
+    },
+    "chat_template_sha256": "64f85b198065d0fba2a81f37e10ed68161ce2c19a754c7100e67e0ca2ee9c326",
+    "gpu_memory": {
+      "cuda_available": true,
+      "device": "Tesla T4",
+      "free_bytes": 11427184640,
+      "total_bytes": 15637086208,
+      "allocated_bytes": 2667198976,
+      "reserved_bytes": 4083154944,
+      "peak_allocated_bytes": 4022337536,
+      "peak_reserved_bytes": 4083154944
+    },
+    "model_memory_bytes": 2594962688,
+    "protocol": "face-actions-v1"
+  },
+  "inference_integrity": {
+    "system_prompt": "bdcebe3a39d811f77c954b79cb4a325744a08879d8e45e53d1f255195a71fa20",
+    "schema": "00f9d048e62fdd3c83aabbeaa10ae65e45b71b7231104d9f3e80e63d100d87a9",
+    "contract_source": "5093080797745b35aa6721971e72dc7a9bb8874736ac1811bd7d40878e70442b"
+  },
+  "summary": [
+    {
+      "split": "known_regression",
+      "category": "Nutzerdialog: Umfang, Dimension und Hilfe",
+      "count": 20,
+      "passed": 10,
+      "undesired_edits": 4,
+      "mean_seconds": 9.248685548200001
+    }
+  ],
+  "valid_outputs": 20,
+  "invalid_outputs": 0,
+  "attempted": 20,
+  "evaluated": 20,
+  "runtime_failures": 0,
+  "invalid_responses": 0,
+  "semantic_errors": 10,
+  "inference_errors": 0,
+  "failure_counts": {
+    "semantic_mismatch": 10
+  },
+  "median_valid_seconds": 9.722022206500014,
+  "status": "completed",
+  "complete": true,
+  "total": 20,
+  "passed": 10
+}

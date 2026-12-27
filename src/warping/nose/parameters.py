@@ -22,6 +22,8 @@ class NoseParameters(NumericParameters):
     left_alar_lift: float = 0.
     right_alar_lift: float = 0.
     tip_shift: float = 0.
+    # Conservative semantic shortening; absolute height controls retain their meaning.
+    SHORTENING_LEVELS: ClassVar = (.04, .08, .12)
     CONTROLS: ClassVar = (
         Control('width', 'Gesamtbreite', .65, 1.45), Control('height', 'Länge im Bild', .7, 1.4),
         Control('bridge_width', 'Nasenrücken-Breite', .65, 1.5),
