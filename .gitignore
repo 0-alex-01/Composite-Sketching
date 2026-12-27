@@ -272,3 +272,12 @@ data/warping/ears_edits/
 # Local DragGAN checkout and DragDiffusion experiment outputs
 /external/DragGAN/
 /data/dragdiffusion/
+
+# Raw experiment archives, local input selection and session exports
+/evaluation/model_stuff/
+/evaluation/qwen_stuff/
+/data/segmentation_test/diverse_test/
+/data/face_actions_*.json
+
+# Personal study notes intentionally kept local
+/docs/lernhilfen/

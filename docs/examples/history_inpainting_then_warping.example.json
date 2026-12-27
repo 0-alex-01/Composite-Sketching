@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "dialogue": [
+    {
+      "role": "user",
+      "content": "Füge einen dunkelbraunen Vollbart hinzu."
+    },
+    {
+      "role": "user",
+      "content": "Mach danach die Nase etwas breiter."
+    }
+  ],
+  "interpretations": [],
+  "steps": [
+    {
+      "decision": null,
+      "details": {}
+    },
+    {
+      "method": "inpaint",
+      "user_instruction": "Füge einen dunkelbraunen Vollbart hinzu.",
+      "input_revision": 1,
+      "requested_intensity": "medium",
+      "decision": {
+        "schema_version": 1,
+        "status": "edit",
+        "action": {
+          "tool": "inpaint",
+          "region": "beard",
+          "operation": "add",
+          "style": "full_beard",
+          "color": "dark_brown",
+          "intensity": "medium",
+          "selection": "all",
+          "reference": "current"
+        },
+        "reason": null,
+        "question": null
+      },
+      "details": {}
+    },
+    {
+      "method": "warp",
+      "user_instruction": "Mach danach die Nase etwas breiter.",
+      "input_revision": 2,
+      "requested_intensity": "small",
+      "decision": {
+        "schema_version": 1,
+        "status": "edit",
+        "action": {
+          "tool": "warp",
+          "region": "nose",
+          "operation": "width",
+          "direction": "increase",
+          "intensity": "small",
+          "selection": "all",
+          "reference": "current"
+        },
+        "reason": null,
+        "question": null
+      },
+      "details": {}
+    }
+  ]
+}

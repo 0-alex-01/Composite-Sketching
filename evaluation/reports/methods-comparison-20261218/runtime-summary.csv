@@ -1,0 +1,7 @@
+﻿method,count,median_seconds,minimum_seconds,maximum_seconds,model_load_seconds,timing_note
+warp,6,1.6638750974999539,1.2844007820000343,2.086398820999989,0.08590274700009104,Main model loading excluded; case preparation and result saving included.
+maskgan-global,6,7.032995679999999,0.2511729400000604,40.312902472999895,5.343075087999978,Includes segmentation only for first global task per image; local task reuses cached labels.
+maskgan-local,6,0.2608577940001169,0.2458283080000001,0.27373761500007276,5.343075087999978,Includes segmentation only for first global task per image; local task reuses cached labels.
+sdxl,9,32.03376779500013,28.39432745399995,34.29500400699999,156.12707172500006,Main model loading excluded; case preparation and result saving included.
+flux-fill,9,433.7952050740005,404.63689637100015,454.79991950899966,1005.9510139869999,Main model loading excluded; case preparation and result saving included.
+flux-kontext,9,894.4713736510002,890.1370570009994,895.3208645369996,953.693200865,Main model loading excluded; case preparation and result saving included.

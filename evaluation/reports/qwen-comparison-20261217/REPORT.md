@@ -125,7 +125,7 @@ Gemessener maximaler PyTorch-Tensorspeicher während der Testfälle: etwa 1,45 /
 
 ## Dateien und Reproduktion
 
-- [Gemeinsame Poster-Tabelle](poster/poster-table.csv), [PNG](poster/qwen-poster.png), [PDF](poster/qwen-poster.pdf), [SVG](poster/qwen-poster.svg).
+- [Gemeinsame Ergebnistabelle](poster/poster-table.csv). Die zugehörigen Poster-Grafiken sind erzeugte Exporte und lassen sich mit dem Reproduktionsskript erneut erstellen.
 - [Fehlermuster als PNG](error-patterns.png), [PDF](error-patterns.pdf), [SVG](error-patterns.svg) und [CSV](error-patterns.csv).
 - [Direkter Fehlervergleich 4B / 14B](fehlervergleich.md).
 - [Alle 116 Fälle mit den drei Antworten](all-cases.csv); [alle 192 abweichenden Modellantworten einschließlich Roh-JSON](all-errors.csv).
@@ -133,6 +133,6 @@ Gemessener maximaler PyTorch-Tensorspeicher während der Testfälle: etwa 1,45 /
 - [Zusammenfassung und Prüfprotokoll](comparison-summary.json); Originaldateinamen und SHA-256 stehen außerdem in [run-info.json](run-info.json).
 - [Reproduktionsskript](reproduce.py): vom Repository aus mit `.venv/Scripts/python.exe evaluation/reports/qwen-comparison-20261217/reproduce.py` ausführen. Kein Modelldownload, keine GPU nötig. Es liest JSON und führt keinen Python-Code aus den ZIPs aus.
 
-Die Original-ZIPs bleiben unverändert unter `evaluation/qwen_stuff/`. Dieser Ordner bündelt Kopien der gespeicherten Einzelberichte für den gemeinsamen Export. Die eingebetteten Vertragsquellen werden lediglich als Daten verglichen.
+Die Original-ZIPs werden lokal unter `evaluation/qwen_stuff/` aufbewahrt und nicht versioniert. Für eine erneute Nachrechnung müssen die in `run-info.json` genannten Archive dort bereitgestellt werden. Dieser Berichtsordner enthält die ausgewerteten Tabellen und Protokolle. Die eingebetteten Vertragsquellen werden lediglich als Daten verglichen.
 
 Mögliche Posterbeschriftung: „Projektinterner Vergleich dreier Qwen-Profile auf 116 Fallinstanzen mit gemeinsamem deutschem Aufgabenvertrag und erzwungener JSON-Grammatik. Exakte Entscheidungsübereinstimmung: 5,2 %, 61,2 % und 68,1 %. Alle Antworten vertragsgültig. Bekannte Regressions-/Entwicklungsfälle; keine unabhängige Testmenge und keine Bildqualitätsmessung.“

@@ -69,7 +69,9 @@ Dort Daten- und Cachepfade sowie Downloadoptionen vor dem Ausführen anpassen.
 Vertiefung: [Architektur](docs/FINAL_ARCHITECTURE.md),
 [Fähigkeiten und Grenzen](docs/CAPABILITIES.csv),
 [Bewertungsverfahren](evaluation/MANUAL_REVIEW.md) und
-[Ergebnisübersicht](evaluation/reports/POSTER_RESULTS.md).
+[Ergebnisübersicht](evaluation/reports/POSTER_RESULTS.md),
+[Bildmodellvergleich](evaluation/reports/methods-comparison-20261218/REPORT.md) und
+[Sprachmodellvergleich](evaluation/reports/qwen-comparison-20261217/REPORT.md).
 Die Tests lassen sich in der eingerichteten Umgebung starten:
 
 ```sh
