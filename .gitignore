@@ -262,3 +262,13 @@ data/warping/ears_edits/
 /evaluation/figures/
 *.gguf
 *.safetensors
+
+# Generated poster layouts and local transfer archives
+/poster/
+/data/*.zip
+/evaluation/notebooks/*.zip
+/evaluation/reports/*.zip
+
+# Local DragGAN checkout and DragDiffusion experiment outputs
+/external/DragGAN/
+/data/dragdiffusion/

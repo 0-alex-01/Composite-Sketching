@@ -2,7 +2,26 @@
 
 Für den **gesamten Ablauf direkt in Colab** zuerst [COLAB_START_HERE.md](COLAB_START_HERE.md) lesen und `notebooks/final_workflow_colab.ipynb` öffnen. Damit benötigt der Laptop keine großen Modelle. Der [erneute Masterprompt-Abgleich](MASTERPROMPT_CHECKLIST.md) zeigt die Implementierungen und die getrennt ausstehende Modellabnahme.
 
-Im Projektordner arbeiten. Die vorhandene Python-3.12-Umgebung ist eingerichtet; zum Ausprobieren genügt:
+## Frisch einrichten und starten
+
+Git, Python 3.12 und [uv](https://docs.astral.sh/uv/) installieren. Anschließend
+das Repository klonen und im Projektordner die Umgebung einrichten:
+
+```sh
+git clone https://github.com/0-alex-01/Composite-Sketching.git
+cd Composite-Sketching
+uv sync --locked --python 3.12
+uv run --no-sync python -m src.landmarks.setup
+uv run --no-sync python -m src.integrated_prototype
+```
+
+Die Erstinstallation benötigt Internetzugang. Das Landmarken-Setup installiert
+MediaPipe in einer separaten Umgebung und lädt das offizielle Gesichtsmodell.
+Der Basiseinstieg benötigt weder Qwen noch generative Modelle. Ein eigenes,
+möglichst frontales Gesichtsbild direkt im Studio hochladen; dafür ist kein
+vorbereiteter Bildbestand erforderlich.
+
+Nach der Einrichtung unter Windows erneut starten:
 
 ```powershell
 .venv/Scripts/python.exe -m src.integrated_prototype
@@ -12,9 +31,13 @@ Oder `start_studio.cmd` doppelklicken. Adresse: **http://localhost:8766**. Ein e
 
 ## Bildbestand und späterer Import
 
-Der vorhandene Bestand liegt tatsächlich **eine Ebene über dem Repository unter `../data/05000/`**. `daten/` existierte bei diesem Lauf nicht. Alle 1.000 Bilder sind bereits geprüft. Die Originale bleiben unverändert.
+Die folgenden Pfade sind Beispiele für einen **eigenen, separat bereitgestellten
+Bildbestand**. Ein vollständiger FFHQ-Bestand, vorbereitete Indizes und lokale
+Caches gehören nicht zum frischen Klon. Eigene Bilder können beispielsweise eine
+Ebene über dem Repository unter `../data/05000/` abgelegt werden.
 
-Weitere Teilordner für denselben Cache auf derselben Ebene ablegen, z. B. `../data/06000/`, `../data/07000/`. Danach genau diesen Befehl wiederholen:
+Erste und weitere Teilordner für denselben Cache auf derselben Ebene ablegen,
+z. B. `../data/05000/`, `../data/06000/`, `../data/07000/`. Danach ausführen:
 
 ```powershell
 .venv/Scripts/python.exe -m src.data_pipeline prepare --root "../data" --output .cache/ffhq
@@ -48,7 +71,9 @@ Grenzwerte können als JSON-Datei mit `--config PFAD` übergeben werden. `--limi
 
 ## Semantische Startbildsuche
 
-**Heute lokal blockiert:** Die Text-Bild-Gewichte fehlen im HF-Cache. Die Oberfläche kann den geprüften Bildbestand manuell anzeigen; diese Galerie ist ausdrücklich keine Ähnlichkeitssuche.
+Für die semantische Suche sind passende Text-Bild-Gewichte und ein vorbereiteter
+Index erforderlich. Ohne diese lässt sich der geprüfte Bildbestand manuell
+anzeigen; diese Galerie ist keine Ähnlichkeitssuche.
 
 Bei vorhandenen passenden Gewichten und ausreichend freiem RAM:
 
@@ -121,7 +146,10 @@ Mit `--session PFAD/ZUR/SITZUNG.zip` nach menschlicher Startwahl/Bearbeitung erg
 
 ## Einrichtung und Diagnose
 
-Für eine neue Umgebung Python 3.12 und uv verwenden. Der geprüfte Offline-Trockenlauf dieses Befehls verändert die bestehende Umgebung nicht; beide Extras erhalten die vorhandenen lokalen Komponenten:
+Für zusätzliche lokale Qwen-GGUF-Inferenz und automatische Bartsegmentierung
+können die optionalen Pakete installiert werden. Anders als ein Trockenlauf
+verändert `uv sync` die Umgebung; die Modellgewichte müssen separat eingerichtet
+werden. Für den Basiseinstieg genügen die Befehle oben.
 
 ```powershell
 uv --cache-dir .cache/uv sync --locked --extra local-llm --extra beard-segmentation

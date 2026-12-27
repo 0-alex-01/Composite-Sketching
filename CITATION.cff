@@ -1,0 +1,15 @@
+cff-version: 1.2.0
+message: "Wenn Sie dieses Projekt verwenden, zitieren Sie bitte die Software und geben Sie den verwendeten Commit an."
+type: software
+title: "Composite-Sketching – Interaktives Phantombild-Studio"
+authors:
+  - family-names: Molsberger
+    given-names: Alexandra
+repository-code: "https://github.com/0-alex-01/Composite-Sketching"
+url: "https://github.com/0-alex-01/Composite-Sketching"
+license: MIT
+abstract: "Forschungsprototyp für die interaktive Erstellung von Phantombildern mit Startbildsuche, deutscher Sprachsteuerung und lokaler sowie generativer Bildbearbeitung."
+keywords:
+  - composite sketching
+  - face editing
+  - image retrieval
