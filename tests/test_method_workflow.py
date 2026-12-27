@@ -54,6 +54,16 @@ class MethodWorkflowTests(unittest.TestCase):
         Image.new('RGB',(64,64),'white').save(self.images[0])
         with self.assertRaisesRegex(ValueError,'EXPERIMENT_NAME'):prepare_experiment(self.root,self.images)
 
+    def test_v2_softens_common_masks_without_expanding_permission_and_preserves_v1_behavior(self):
+        path=self.root/'shared/0/M01-mask.png'
+        with Image.open(path) as opened:new=np.asarray(opened).copy()
+        original=np.asarray(self.mask(Image.new('RGB',(512,512)),None,None,None))
+        self.assertTrue(np.all(new<=original));self.assertTrue(np.any((new>0)&(new<255)))
+        protocol=load_experiment(self.root)['protocol'];protocol.pop('mask_feather_px');protocol['version']='methods-three-prompts-v1'
+        old=self.base/'old'
+        prepare_experiment(old,self.images,protocol=protocol,detector=self.detect,mask_builder=self.mask)
+        with Image.open(old/'shared/0/M01-mask.png') as opened:self.assertTrue(np.array_equal(np.asarray(opened),original))
+
     def test_maskgan_loads_one_generator_for_both_variants_and_all_prompts_start_from_original(self):
         outcome=self.run_profile('maskgan');model=self.models[0]
         model.load.assert_called_once();model.close.assert_called_once();self.assertEqual(len(self.models),1)
@@ -98,6 +108,24 @@ class MethodWorkflowTests(unittest.TestCase):
 
 
 class MethodNotebookTests(unittest.TestCase):
+    def test_maskgan_missing_drive_weights_can_be_uploaded_once_and_reused(self):
+        cell=next(''.join(c['source']) for c in build('maskgan')['cells']
+                  if c['cell_type']=='code' and 'from evaluation.scripts.method_checkpoints import' in ''.join(c['source']))
+        with TemporaryDirectory() as directory:
+            base=Path(directory)
+            def upload(*,target_dir):
+                (Path(target_dir)/'latest_net_G.pth').write_bytes(b'controlled local weights')
+                return {'latest_net_G.pth':b'controlled local weights'}
+            colab=ModuleType('google.colab');colab.files=SimpleNamespace(upload=Mock(side_effect=upload))
+            google=ModuleType('google');google.colab=colab
+            namespace=dict(Path=Path,MODEL_CACHE_ROOT=base/'cache',PROJECT_FOLDER=base/'project/shared',
+                MASKGAN_CHECKPOINT='',MASKGAN_UPLOAD_IF_MISSING=True)
+            with patch.dict('sys.modules',{'google':google,'google.colab':colab}),redirect_stdout(StringIO()):
+                exec(cell,namespace)
+                self.assertEqual(namespace['MASKGAN_CHECKPOINT'].read_bytes(),b'controlled local weights')
+                namespace['MASKGAN_CHECKPOINT']='';exec(cell,namespace)
+            colab.files.upload.assert_called_once()
+
     def test_each_notebook_runs_only_its_selected_model_and_all_generated_cells_compile(self):
         for profile,name in NOTEBOOKS.items():
             with self.subTest(profile=profile):
@@ -125,6 +153,37 @@ class MethodNotebookTests(unittest.TestCase):
 
 
 class ImageModelPolicyTests(unittest.TestCase):
+    def test_sdxl_uses_prototype_beard_request_and_native_resolution_with_protected_pixels(self):
+        from src.appearance.inpainting import SdxlInpainter
+        from src.face_actions.plans import plan_for
+        from evaluation.scripts import method_comparison as legacy
+        protocol=json.loads((ROOT/'evaluation/configs/methods_three_prompts.json').read_text(encoding='utf-8'))
+        image=Image.new('RGB',(512,512),(40,60,80));mask=Image.new('L',image.size)
+        ImageDraw.Draw(mask).rectangle((220,220,280,280),fill=255);mask.putpixel((225,225),128)
+        pipe=Mock(side_effect=lambda **kw:SimpleNamespace(images=[Image.new('RGB',(kw['width'],kw['height']),'white')]))
+        editor=SdxlInpainter(pipeline=pipe,device='cpu');model=MethodModel('sdxl',protocol)
+        with TemporaryDirectory() as directory,patch.dict(legacy.MODELS,{'sdxl':editor},clear=True):
+            for prompt in protocol['prompts']:
+                folder=Path(directory)/prompt['id'];folder.mkdir()
+                result,details=model.render('sdxl',image,np.zeros((478,2)),mask,prompt,42,folder)
+                request=details['request'];call=pipe.call_args.kwargs
+                self.assertEqual((call['width'],call['height']),(1024,1024))
+                self.assertEqual(call['prompt'],prompt['model_prompt'])
+                self.assertEqual(call['generator'].initial_seed(),42)
+                self.assertEqual(request['resolution_policy'],'requested_max_side')
+                self.assertEqual(result.size,image.size)
+                self.assertTrue(np.array_equal(np.asarray(result)[np.asarray(mask)==0],np.asarray(image)[np.asarray(mask)==0]))
+                self.assertEqual(result.getpixel((225,225)),Image.composite(Image.new('RGB',image.size,'white'),image,mask).getpixel((225,225)))
+                if prompt['task']=='add_beard':
+                    prototype=plan_for(dict(schema_version=1,status='edit',reason=None,question=None,action=dict(
+                        tool='inpaint',region='beard',operation='add',style='full_beard',color='current',
+                        intensity='medium',selection='all',reference='current')))['job']
+                    for field in ('region','operation','parameters','negative_prompt'):self.assertEqual(request[field],prototype[field])
+                    self.assertNotEqual(request['inference_crop'],[0,0,512,512])
+                else:
+                    self.assertEqual(request['operation'],'custom')
+                    self.assertEqual(request['inference_crop'],[0,0,512,512])
+
     def test_flux_nf4_encodes_all_prompts_before_loading_only_the_selected_image_transformer(self):
         import torch
         protocol=json.loads((ROOT/'evaluation/configs/methods_three_prompts.json').read_text(encoding='utf-8'))

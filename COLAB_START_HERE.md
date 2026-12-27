@@ -105,7 +105,7 @@ Die folgenden Notebooks sind eigenständig. Jeweils eine frische Python-3.12-GPU
 | Zusätzlicher Poster-Vergleich HF-CLIP / SigLIP2 | [retrieval_comparison_colab.ipynb](evaluation/notebooks/retrieval_comparison_colab.ipynb) | `MODE='evaluate'`: vorhandene Bewertungen auswerten; `MODE='generate'`: Treffer erzeugen |
 | Poster-Hauptvergleich CLIP / FaRL / FLIP / FLIP-ITM | [retrieval_legacy_comparison_colab.ipynb](evaluation/notebooks/retrieval_legacy_comparison_colab.ipynb) | gleiche Auswertung; nur die Treffererzeugung benötigt die ältere Modellumgebung |
 | Warping einzeln | [methods_warp_colab.ipynb](evaluation/notebooks/methods_warp_colab.ipynb) | Nase, Lippen, Bart als N/A; drei gemeinsame Bilder |
-| MaskGAN global/lokal einzeln | [methods_maskgan_colab.ipynb](evaluation/notebooks/methods_maskgan_colab.ipynb) | ein Generator für beide Varianten; Checkpoint-Pfad prüfen |
+| MaskGAN global/lokal einzeln | [methods_maskgan_colab.ipynb](evaluation/notebooks/methods_maskgan_colab.ipynb) | ein Generator; Checkpointsuche mit Dateiauswahl als Ausweichweg |
 | SDXL einzeln | [methods_sdxl_colab.ipynb](evaluation/notebooks/methods_sdxl_colab.ipynb) | drei Wünsche; SDXL allein auf der GPU |
 | FLUX Fill einzeln | [methods_flux_fill_colab.ipynb](evaluation/notebooks/methods_flux_fill_colab.ipynb) | explizit NF4; eigener GPU-Lauf und HF-Zugriff |
 | FLUX Kontext einzeln | [methods_flux_kontext_colab.ipynb](evaluation/notebooks/methods_flux_kontext_colab.ipynb) | explizit NF4; eigener GPU-Lauf und HF-Zugriff |

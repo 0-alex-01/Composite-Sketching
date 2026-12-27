@@ -55,7 +55,7 @@ class SdxlInpainter:
         self.pipeline.enable_vae_tiling()
         return self
 
-    def run(self,source,output,*,progress=None):
+    def run(self,source,output,*,progress=None,allow_upscale=False):
         # Validate pixels and manifest before any model download or allocation.
         original,mask,request=load_request(source)
         if progress:progress('SDXL bereit; Eingabe vorbereiten' if self.pipeline is not None else 'SDXL laden (beim ersten Aufruf ggf. Gewichte herunterladen)')
@@ -75,7 +75,7 @@ class SdxlInpainter:
         # the existing full-image sizing behavior.
         local_edit=request['operation'] in ('add_beard','add_moustache','remove_beard','add_glasses','remove_glasses')
         scale=options['max_side']/max(content.size)
-        if not local_edit:scale=min(1.,scale)
+        if not local_edit and not allow_upscale:scale=min(1.,scale)
         size=tuple(max(1,round(dimension*scale)) for dimension in content.size)
         inference_size=tuple(max(64,(dimension+63)//64*64) for dimension in size)
         resized=content.resize(size,Image.Resampling.LANCZOS)
@@ -111,6 +111,7 @@ class SdxlInpainter:
             'inference_image.png':padded,'inference_mask.png':padded_mask}
         recorded=dict(request,inference_size=list(inference_size),inference_content_size=list(size),
             inference_crop=list(crop),preparation_version=PREPARATION_VERSION,
+            resolution_policy='requested_max_side' if local_edit or allow_upscale else 'downscale_only',
             gpu_memory=gpu_memory,diagnostics=manifest(diagnostics),
             device=self.device,versions={name:importlib.metadata.version(name) for name in ('torch','diffusers','transformers')})
         folder=Path(output)/uuid4().hex

@@ -32,11 +32,11 @@ def build(profile=None):
         +('Dieses Notebook sammelt gespeicherte Ergebnisse ohne ein Bildmodell zu laden; CPU genügt. '
           if collector else 'Dieses Notebook lädt ausschließlich das gewählte Bildmodell. Eine eigene Python-3.12-Laufzeit verwenden; bei Wiederverwendung vorher die Python-Sitzung neu starten. ')+
         'Die echte neue GPU-Ausführung dieser Fassung ist noch nicht geprüft. Dateien enthalten nur Quellcode, keine privaten Bilder oder Gewichte.')
-    config="USE_DRIVE=True\nPROJECT_FOLDER='/content/drive/MyDrive/Composite-Sketching/ffhq-shared'\nEXPERIMENT_NAME='methods-three-prompts-v1'\nMODEL_CACHE_ROOT='/content/model-cache'\n"
+    config="USE_DRIVE=True\nPROJECT_FOLDER='/content/drive/MyDrive/Composite-Sketching/ffhq-shared'\nEXPERIMENT_NAME='methods-three-prompts-v2'\nMODEL_CACHE_ROOT='/content/model-cache'\n"
     if not collector:
         config+=f"METHOD_PROFILE={profile!r}\nRUN_MODELS=True\nALLOW_MODEL_DOWNLOAD=True\n"
-        config+="IMAGE_ROOT='/content/drive/MyDrive/Composite-Sketching/daten/05000'\nIMAGE_NAMES=['05026.png','05000.png','05002.png']\n"
-        config+="MASKGAN_CHECKPOINT='/content/drive/MyDrive/Composite-Sketching/weights/latest_net_G.pth'\n"
+        config+="IMAGE_ROOT='/content/drive/MyDrive/Composite-Sketching/daten/05000'\nIMAGE_NAMES=['05026.png','05563.png','05960.png']\n"
+        config+="MASKGAN_CHECKPOINT=''  # leer: übliche Projekt-/Cachepfade prüfen; auch originales Checkpoint-ZIP erlaubt\nMASKGAN_UPLOAD_IF_MISSING=True  # sonst lokale .pth oder ZIP in Colab auswählen\n"
         config+="FLUX_QUANTIZATION='nf4'  # explizites Profil: nf4 oder full; keine automatische Umschaltung\nMODEL_REVISION=None  # tatsächlicher HF-Commit wird vor dem Laden aufgelöst und protokolliert\n"
         config+="SDXL_CPU_OFFLOAD=False  # SDXL bleibt allein auf der GPU; True bewusst als kleineres Speicherprofil wählen\n"
     add('code',config)
@@ -54,6 +54,22 @@ def build(profile=None):
         "EXPERIMENT=Path(PROJECT_FOLDER)/'cache/evaluation/methods'/EXPERIMENT_NAME\n"
         "if not EXPERIMENT_NAME or Path(EXPERIMENT_NAME).name!=EXPERIMENT_NAME: raise ValueError('EXPERIMENT_NAME muss ein einzelner Ordnername sein.')\n"
         "import shutil\nprint('Versuch:',EXPERIMENT)\nprint('Cache frei (GiB):',round(shutil.disk_usage(MODEL_CACHE_ROOT).free/2**30,1))\n")
+    if profile=='maskgan':
+        add('markdown','## MaskGAN-Gewichte finden\n\n'
+            'Es wird zuerst in üblichen Projektordnern und im lokalen Cache gesucht, ohne den gesamten FFHQ-Bestand zu durchlaufen. '
+            'Falls die Datei fehlt, öffnet sich eine Dateiauswahl. Auf dem Laptop '
+            '`data/maskgan/checkpoints/label2face_512p/latest_net_G.pth` oder `maskgan_checkpoints.zip` wählen. '
+            'Das originale ZIP wird lokal entpackt; es wird kein Code daraus ausgeführt. '
+            'Ein fehlender Checkpoint ist kein Qualitätsfehler von MaskGAN. Die lokale Kopie bleibt bis zum Löschen der Colab-VM erhalten.')
+        add('code',"from evaluation.scripts.method_checkpoints import resolve_maskgan_checkpoint\n"
+            "checkpoint_cache=Path(MODEL_CACHE_ROOT)/'maskgan'\n"
+            "try:\n    MASKGAN_CHECKPOINT=resolve_maskgan_checkpoint(MASKGAN_CHECKPOINT,\n        roots=(Path(PROJECT_FOLDER),Path(PROJECT_FOLDER).parent),cache_dir=checkpoint_cache)\n"
+            "except FileNotFoundError as error:\n    if not MASKGAN_UPLOAD_IF_MISSING: raise\n    print(error)\n"
+            "    from google.colab import files\n    upload_dir=checkpoint_cache/'upload'\n    upload_dir.mkdir(parents=True,exist_ok=True)\n"
+            "    uploaded=files.upload(target_dir=str(upload_dir))\n    if len(uploaded)!=1: raise ValueError('Genau eine MaskGAN-.pth oder das Checkpoint-ZIP auswählen.')\n"
+            "    uploaded_path=upload_dir/Path(next(iter(uploaded))).name\n    del uploaded\n"
+            "    MASKGAN_CHECKPOINT=resolve_maskgan_checkpoint(uploaded_path,cache_dir=checkpoint_cache)\n"
+            "print('Verwendeter MaskGAN-Checkpoint:',MASKGAN_CHECKPOINT)\n")
     lock=tomllib.loads((ROOT/'uv.lock').read_text(encoding='utf-8'));versions={p['name']:p.get('version') for p in lock['package']}
     packages=['numpy','scipy','pillow','matplotlib']
     smoke="import numpy,scipy,matplotlib\nfrom PIL import Image\n"
@@ -86,6 +102,8 @@ def build(profile=None):
             add('code',"try:\n    from google.colab import userdata\n    token=userdata.get('HF_TOKEN')\n    if token: os.environ['HF_TOKEN']=token\nexcept Exception:\n    pass  # vorhandene HF-Anmeldung oder Cache werden weiterhin verwendet\n")
         add('markdown','## Gemeinsame Eingaben und Modelllauf\n\n'
             'Beim ersten Modelllauf werden die drei Originale auf 512×512 gebracht und die Masken gespeichert. '
+            'Version 2 verwendet wie der Prototyp innen weichgezeichnete Maskenränder (2 Pixel). '
+            'SDXL rechnet intern mit 1024 Pixeln; Bart nutzt den echten Prototyp-Gesichtsausschnitt. Die Ausgabe bleibt 512×512. '
             'Weitere Modelle verwenden exakt diese Dateien und prüfen ihre Hashes. Andere Bilder oder Prompts benötigen einen neuen EXPERIMENT_NAME. '
             'Warping und MaskGAN erhalten feste geometrische Aufträge; die Diffusionsmodelle erhalten dieselben gespeicherten englischen Prompts. '
             'Warping/MaskGAN unterstützen keinen neuen Vollbart: Diese Zellen werden als N/A markiert. '

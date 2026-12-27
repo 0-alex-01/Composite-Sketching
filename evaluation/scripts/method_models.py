@@ -66,6 +66,7 @@ class MethodModel:
                 pipe.enable_vae_tiling()
                 legacy.MODELS['sdxl']=SdxlInpainter(pipeline=pipe,cpu_offload=self.sdxl_cpu_offload)
                 self.metadata.update(quantization='FP16',loading='model CPU offload' if self.sdxl_cpu_offload else 'GPU resident')
+                self.metadata.update(preparation='sdxl-prototype-resolution-v2',inference_max_side=1024)
             else:self._load_flux(model_id,revision)
         self.metadata['model_load_seconds']=time.perf_counter()-started
         return self
@@ -116,6 +117,22 @@ class MethodModel:
         self.pipeline.vae.enable_tiling();self.pipeline.vae.enable_slicing()
 
     def render(self,method,image,points,mask,prompt,seed,folder):
+        if self.profile=='sdxl':
+            # Keep the frozen text, but use the prototype's real beard operation:
+            # "custom" disables its face crop and used to bypass 1024px inference.
+            import json
+            from src.appearance.packages import request_for,write_request
+            from src.face_retrieval.dataset import read_rgb
+            beard=prompt['task']=='add_beard'
+            request=request_for(image,mask,'beard' if beard else 'custom',
+                'add_beard' if beard else 'custom',prompt['model_prompt'],
+                dict(seed=seed,steps=25,max_side=1024,guidance=7.5,strength=.99),
+                negative_prompt='different person, distorted face, waxy skin, artifacts, jewelry')
+            source=write_request(folder/'request.zip',image,mask,request)
+            outcome=legacy.MODELS['sdxl'].run(source,folder/'sdxl',allow_upscale=True)
+            recorded=json.loads((Path(outcome['folder'])/'request.json').read_text(encoding='utf-8'))
+            return read_rgb(Path(outcome['folder'])/'result.png'),dict(request=recorded,
+                preparation='sdxl-prototype-resolution-v2',output_resolution=list(image.size))
         if not self.profile.startswith('flux'):
             return legacy.execute(method,image,points,mask,prompt['task'],seed,folder,self.allow_download,
                 self.checkpoint,prompt_override=prompt['model_prompt'])

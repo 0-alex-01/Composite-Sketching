@@ -73,6 +73,9 @@ def prepare_experiment(experiment,image_paths,*,protocol=None,detector=None,mask
         for prompt in protocol['prompts']:
             mask=mask_builder(image,points,prompt['task'],allow_download)
             if mask.mode!='L' or mask.size!=image.size or not mask.getbbox():raise ValueError('Ungültige gemeinsame Vergleichsmaske.')
+            if protocol.get('mask_feather_px',0):
+                from src.appearance.masks import feather_inside
+                mask=feather_inside(mask,protocol['mask_feather_px'])
             mask.save(target/(prompt['id']+'-mask.png'))
         for path in target.iterdir():
             if path.is_file():files[path.relative_to(folder).as_posix()]=sha(path)

@@ -1,6 +1,7 @@
 {
-  "version": "methods-three-prompts-v1",
+  "version": "methods-three-prompts-v2",
   "resolution": 512,
+  "mask_feather_px": 2,
   "seed": 42,
   "prompts": [
     {
