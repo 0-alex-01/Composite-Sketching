@@ -1,27 +1,12 @@
 # Iterativer Dialog und eindeutige Bildseiten
 
-Stand: 28. November 2026. Dialogkern im Branch `llm`, Browserintegration im Branch `ui`.
+Der Dialogkern verwaltet offene Rückfragen und den letzten bestätigten Eingriff.
+Produktivvertrag: `dialogue-v3.2-capabilities`; Laufzeitprotokoll:
+`face-dialogue-v3.2`. [Hilfeanfragen](ASSISTANCE.md) erhalten den bestehenden Zustand.
 
-Die aktuelle Korrektur des Sprachverständnisses und wiederholter Rückfragen steht
-in [DIALOG_QUALITY_2026-11-28.md](DIALOG_QUALITY_2026-11-28.md).
-Der Produktivvertrag heißt `dialogue-v3.2-capabilities`, das Laufzeitprotokoll
-`face-dialogue-v3.2`. Hilfeanfragen und deren Zustandserhalt sind in
-[ASSISTANCE.md](ASSISTANCE.md) erklärt. Der vorherige Fix ist historisch unter
-[DIALOG_FIX_2026-11-28.md](DIALOG_FIX_2026-11-28.md) dokumentiert.
-
-## Ursache des bisherigen Verhaltens
-
-Der eingefrorene Vergleichsprompt `semantic-v1` verlangt bei gewöhnlichem
-rechts/links eine Rückfrage. Die bisherige Demo ersetzte diese Regel durch eine
-andere Konvention. Deutsche Formulierungen und wiederholte Rückfragen waren
-nicht durch einen gemeinsamen produktiven Dialogvertrag abgesichert.
-Zusätzlich waren Anfragen zustandslos: „bildrechts“ konnte deshalb den zuvor
-gewünschten Eingriff nicht selbstständig vervollständigen.
-
-`semantic-v1`, seine Sollwerte und Berichte bleiben als historischer Vergleich
-erhalten. Der Produktivvertrag (ursprünglich `dialogue-v1-image-sides`)
-liegt gemeinsam unter `dialogue.py` / `dialogue_payload.py`. Ein neues Modell
-oder eigenes Training ist dafür nicht erforderlich.
+Der ältere Vergleichsprompt `semantic-v1` bleibt als getrennte historische
+Versuchsbedingung erhalten. Produktive Dialogregeln liegen in `dialogue.py` und
+`dialogue_payload.py`.
 
 ## Dialogvertrag
 
@@ -108,7 +93,7 @@ Die Dialogkerntests prüfen Kontext/Antwort, Seitengrammatik, unveränderten
 Benchmarkvertrag, widersprüchliche Fragen, echte wiederholte Verformung am
 jeweiligen Vorgängerbild, neue Landmarken, Undo/Reset/Abbruch, Referenzbindung
 beim Import sowie fehlgeschlagene Bearbeitung und Bildwechsel.
-Der aktuelle Gesamtprüfstand steht im oben verlinkten Korrekturbericht.
+Die automatisierten Dialogtests prüfen Zustandswechsel und die Übergabe an die Werkzeuge.
 Die Inferenz wird dabei kontrolliert ersetzt. Dies ist kein Nachweis einer
 neuen Qwen3-14B-Erfolgsquote; der neue Prompt muss in Colab live geprüft werden.
 
@@ -128,3 +113,17 @@ JSON-Vertragsfelder geprüft. Auch das ersetzt keinen neuen GPU-Sprachqualitäts
 .venv/Scripts/python.exe -m unittest tests.test_dialogue tests.test_edit_demo tests.test_instruction_bridge tests.test_llm_edit tests.test_semantic_llm
 .venv/Scripts/python.exe -m src.edit_demo.prepare_colab
 ```
+
+## Einordnung des historischen v3-Sprachtests
+
+Der gespeicherte Qwen3-14B-Lauf umfasste 13 geplante Fälle: neun bestanden,
+zwei direkte Modellfehler und zwei dadurch blockierte Folgetests. Tatsächlich
+wurden elf Inferenzaufrufe ausgeführt. Die Fehler betrafen ein einzelnes Auge
+ohne Seitenangabe und eine nicht unterstützte isolierte Lippenöffnung.
+
+Dieser Lauf beschreibt den damaligen v3-Stand. Spätere Änderungen erzwingen die
+Seitenwahl für einzelne Augen, Ohren und Brauen sowie die effektiv aufgelöste
+Greedy-Konfiguration. Lokale Vertrags- und Konfigurationstests belegen keine
+verbesserte Sprachquote. Der getrennte neuere
+[Qwen-Profilvergleich](../../evaluation/reports/qwen-comparison-20261217/REPORT.md)
+dokumentiert seine eigenen Testfälle und Versuchsbedingungen.

@@ -1,18 +1,13 @@
 # Experimentierwerkstatt: Geometrie, Masken und Seed-Auswahl
 
-**Neu am 6. Dezember 2026:** [Masken- und Rohbildvergleich](DIAGNOSTIK_2026-12-06.md).
-Aktuelle Maske oben, unveränderliche Ergebnismaske, native Modelleingaben/-ausgabe
-und Rohbild/Endergebnis für alle drei Seeds. Für neue Rohbilder SDXL-Notebook
-aktualisieren; die Bildgenerierung bleibt eine gesondert zu prüfende Fähigkeit.
+Die Werkstatt ergänzt die Browser-Testoberfläche um korrigierbare Ohr- und
+Gesichtskonturen, Stirn- und Haaransatzmasken sowie generative Varianten.
+Sie verwendet einen eigenen Bildzustand und bestätigt Änderungen erst nach
+ausdrücklicher Auswahl. Experimentelle Aufträge werden nicht automatisch in
+den regulären Sprachvertrag aufgenommen.
 
-**Korrektur vom 6. Dezember 2026:** [Laufzeit, Warping-Verzögerung und Brillen](FIXES_2026-12-06.md).
-Der Browser bleibt jetzt in der Hauptumgebung; MediaPipe läuft bei Bedarf
-separat. Brillen hinzufügen verwendet eine breitere Rahmenfläche mit geschützten
-Augen und einen vergrößerten Modell-Ausschnitt. Beide SDXL-Notebooks erneuern.
-
-Stand: 4. Dezember 2026. Arbeitsbranch `feature/experimental-face-lab`, von
-`feature/appearance-validation-actions` abgezweigt. Vorherige uncommittierte
-Arbeiten bleiben erhalten; `main` wird weder verändert noch zusammengeführt.
+Die Oberfläche läuft in der Hauptumgebung; MediaPipe wird bei Bedarf in seiner
+separaten Umgebung ausgeführt.
 
 ## Start und Bildstand
 
@@ -216,46 +211,31 @@ Für jede visuelle Bewertung festhalten: Bild, Maske, Prompt, Seed, Auflösung,
 wirksame Parameter, Modell/Revision und gewählter Kandidat. Pixeländerungszahl
 beweist eine Änderung, nicht deren semantische oder anatomische Qualität.
 
-## Lokale Verifikation
+## Maske, Rohbild und Endergebnis vergleichen
 
-Automatisierte Tests: `python -m unittest tests.test_experimental_lab`.
-Geometrie, Maskenfreigabe, Kandidaten-Auswahl, getrennte Revisionen, Seed-Bindung,
-ZIP-Rundlauf und Fehlerfälle werden mit echter Bildverarbeitung geprüft. Die
-Diffusionsinferenz ist dabei ausdrücklich ersetzt.
+Die aktuelle Maske ist unabhängig von der gespeicherten Ergebnismaske sichtbar.
+Eine spätere Pinseländerung verändert keine bereits erzeugten Diagnosedateien.
+Der Modellvorschlag zeigt das zurückskalierte Rohbild vor der abschließenden
+Maskenüberblendung; das Endergebnis zeigt die tatsächlich übernommenen Pixel.
+Für jeden Kandidaten stehen außerdem native Modelleingaben und -ausgabe bereit,
+soweit der verwendete Lauf diese Dateien gespeichert hat.
 
-Echte CPU-Detektion auf `05333`, `05992`, `05102`: Kinn und Wangen jeweils
-vorbereitet; Stirn bei `05333`/`05102` vorbereitet, bei `05992` wegen fehlendem
-Haar-/Hautkontakt abgelehnt; Ohren bei `05333` nur bildrechts, bei `05992` nur
-bildlinks, bei `05102` beide. Overlays wurden visuell geprüft. Das ist eine kleine
-Stichprobe, kein Landmarken-Genauigkeitsbenchmark. Ergebnisse in
-`.cache/experimental_lab_check/report.json` und den zugehörigen Overlays.
+Beim Hinzufügen einer Brille werden die erkannten Augenöffnungen geschützt.
+Dieser Schutz wird auch nach manueller Maskenkorrektur und beim Ergebnisimport
+geprüft. Brillenentfernung kann dagegen die Rekonstruktion verdeckter Augenpartien
+erfordern. Für die Maskenwahl sind diese beiden Aufgaben getrennt zu behandeln.
 
-Ein echter Headless-Edge-Lauf prüfte Navigation aus den manuellen Reglern,
-Bildkopie, bestätigtes Warping, Punktkorrektur, Ohr-/Haaransatzansichten, drei
-ersetzte Diffusionskandidaten, Auswahl und Übernahme, geschützte Haarpixel,
-verfallende Freigaben, ZIP-Download und mobile Darstellung. Canvas-Auslesen war
-gesperrt. Neue neuronale Inpainting-Qualität und GPU-Speicher wurden damit nicht
-gemessen; dafür ist der vorbereitete echte GPU-Lauf erforderlich.
+Für Bildvergleiche Bild, Maske, Prompt, Seed, Auflösung, Modellrevision und
+wirksame Parameter festhalten. Die Anzahl veränderter Pixel misst keine
+semantische oder anatomische Qualität.
 
-Weitere echte CPU-Maskenprüfung: `05555` erhielt **keine erkannte Brillenmaske**,
-aber einen falschen Hutklassenvorschlag über schwarzen Haaren. Beide Befunde
-bleiben dokumentierte Segmentierungsgrenzen, ohne bildspezifische Ausnahmen.
-Entfernungsvorschläge sind deshalb als ungeprüft gekennzeichnet und benötigen
-eine explizite Maskenfreigabe. Die geometrische Brillen-Erstellungsmaske auf
-`05555` umfasste 9.271 Pixel. Auf `05102` wurden 40.880 Pixel freie Haarerweiterung
-und 14.227 Pixel einseitige Augenbrauenerweiterung vorgeschlagen. Das sind
-Maskenumfänge, keine Qualitätsbewertungen. Overlays und Bericht:
-`.cache/experimental_lab_check/mask-report.json`.
+## Tests und Grenzen
 
-Die Gesamtsuite wurde mit `python -m unittest discover -s tests` ausgeführt:
-**276 von 277 Tests bestanden**. Der verbleibende bestehende Test
-`test_kontext.test_diagnostic_notebook_code_syntax` verlangt leere
-Ausführungszähler/Ausgaben im Kontext-Notebook. Bereits die unveränderte
-HEAD-Fassung enthält dort die gespeicherten Zähler 24–35. Dieses frühere
-Versuchsprotokoll wurde nicht gelöscht oder verändert, um die Prüfung grün
-zu machen. Die betroffenen Labor-, Browser-, Appearance- und Vertragsprüfungen
-werden zusätzlich separat ausgeführt.
-Der abschließende gezielte Lauf bestand **74/74 Tests** für Labor, Browser,
-Appearance, Inpainting, GPU-Transport und gemeinsamen Auftragsvertrag. Enthalten
-sind 16 Laborprüfungen, darunter der Dreierlauf über echten authentifizierten
-HTTP-Transport mit ausdrücklich ersetzter Diffusionsinferenz.
+```sh
+python -m unittest tests.test_experimental_lab
+```
+
+Die Tests prüfen Geometrie, Maskenfreigabe, Kandidatenauswahl, Revisionen,
+Seed-Bindung, ZIP-Transfer und Fehlerfälle. Diffusionsantworten werden dabei
+ersetzt. Segmentierungsfehler, verdeckte Konturen und generative Artefakte
+erfordern weiterhin eine visuelle Prüfung der tatsächlichen Modellresultate.

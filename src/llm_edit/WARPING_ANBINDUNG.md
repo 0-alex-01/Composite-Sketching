@@ -184,7 +184,7 @@ ist aus dieser Umgebung nicht möglich.
 
 ## Deutlicher abgestufte Faktoren
 
-Auf Wunsch wurden nach den oben protokollierten Bildtests die drei
+Nach den oben protokollierten Bildtests wurden die drei
 proportionalen Faktorstufen von ±0,03/0,06/0,10 auf nominal ±0,08/0,16/0,24
 erhöht. Die Änderung sitzt ausschließlich in der zentralen Zahlenzuordnung
 `catalog.py`; weder LLM noch JSON-Format müssen dafür geändert werden.

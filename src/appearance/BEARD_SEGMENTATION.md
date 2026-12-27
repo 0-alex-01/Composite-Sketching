@@ -1,13 +1,14 @@
 # Automatische Bart- und Schnurrbartmasken
 
-Stand: 29. November 2026. Implementiert auf `feature/appearance-inpainting`;
-`main` bleibt unverändert. Ohne Sprachmodell, Dialog, API-Key oder Colab für die
-Segmentierung. Die bestehende SDXL-Bearbeitung findet weiterhin separat in Colab statt.
+Vorhandene Barthaare werden mit einem separaten Segmentierungsmodell erkannt.
+Der Schnurrbartbereich wird anhand zusammenhängender erkannter Haarflächen und
+der Gesichtslandmarken ausgewählt. Die Segmentierung läuft lokal ohne Sprachmodell.
 
-**Aktualisiert am 30. November:** Die eckige Schnurrbartbegrenzung wurde durch
-eine Auswahl zusammenhängender Haarflächen ersetzt. Ein zusätzlicher Modus
-erstellt Bearbeitungsflächen auf bartloser Haut; Randzugabe ist einstellbar.
-[Änderungen und aktuelle Prüfung](BEARD_MASKS_UPDATE_2026-11-30.md).
+Für bartlose Haut erstellt **Fläche zum Hinzufügen erstellen** einen geometrischen
+Vorschlag aus MediaPipe-Landmarken. Dieser Modus erkennt keine vorhandenen Haare.
+Die Fläche ist zwischen 75 und 150 Prozent skalierbar; eine zusätzliche Randzugabe
+von 0–20 Bildpixeln ist möglich. Lippen bleiben geschützt. Vorschläge vor der
+Verwendung prüfen und gegebenenfalls mit Pinsel und Radierer korrigieren.
 
 ## Modellwahl und Begründung
 

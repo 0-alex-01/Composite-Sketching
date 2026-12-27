@@ -121,13 +121,12 @@ Protokolls zum fehlenden Compositing beschreiben den Stand vor dieser Erweiterun
 Stand: 11. November 2026. Ziel: ohne Training prüfen, wie stark MaskGAN ein Gesicht
 bereits bei identischen Referenz- und Zielmasken verändert.
 
-## Aktueller manueller Ablauf nach Nutzerkorrektur
+## Manueller Ablauf
 
 Die eigenen Bilder aus `data/segmentation_test` sind der Hauptanwendungsfall.
 `--image` wählt das Bild dynamisch. Ohne `--mask` segmentiert Facer das vorbereitete
 512×512-RGB-Bild und die Labelnamen werden direkt nach MaskGAN übersetzt. Das
-vermeidet veraltete oder einem anderen Foto zugeordnete Maskendateien. Keine
-neuen Modellläufe werden durch Codex gestartet; die Tests führt der Nutzer aus.
+vermeidet veraltete oder einem anderen Foto zugeordnete Maskendateien. Modellläufe werden über die unten beschriebenen CLI-Aufrufe gestartet.
 
 `--nose-width` verändert optional die Nasenklasse. `--seeds 42 123` wiederholt
 die Inferenz mit denselben einmal erzeugten Masken und protokolliert einen
@@ -142,7 +141,7 @@ binäre Inpainting-Freigabe. Der Decoder erzeugt das gesamte RGB-Bild; es gibt
 keine Pixelsperre außerhalb der Nase. Der vorhandene FLUX-Code erhält solche
 Pixel dagegen durch explizites Compositing. Diese Funktionen nicht gleichsetzen.
 
-Auf Wunsch des Nutzers gelöscht: der von Codex erzeugte Ergebnislauf
+Nicht mehr im Arbeitsverzeichnis verfügbar sind der Ergebnislauf
 `20261111T124938_631877Z` sowie `05204_maskgan_512.png`, `0_narrow.png` und
 `0_wide.png` unter `data/maskgan/inputs`. Originalbilder und bestehende
 Segmentierungsmasken wurden erhalten. Die folgenden früheren Modellmessungen

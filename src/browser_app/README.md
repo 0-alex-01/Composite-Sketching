@@ -1,58 +1,18 @@
 # Browser-Testoberfläche für Textbearbeitung und manuelles Warping
 
-**Ergänzung vom 4. Dezember 2026:** Dritter Bereich
-[Experimentierwerkstatt](../experimental_lab/README.md) im Branch
-`feature/experimental-face-lab`. Korrigierbare Ohr-/Gesichtskonturen, Stirn mit
-Haarsegmentierung, geschützte Haarverlängerung und drei Inpainting-Kandidaten.
-Der Bereich wird auf demselben lokalen Server eingebettet; Textdialog und
-manuelle Regler bleiben beim Wechsel erhalten. Sein Arbeitsbild ist unabhängig
-und wird bewusst aus dem aktuellen Ergebnis kopiert. Kein neuer LLM-Dialog und
-keine automatische Freigabe experimenteller Fähigkeiten.
+Die Oberfläche verbindet einen deutschen Änderungsdialog, manuelle Warping-Regler
+und die [Experimentierwerkstatt](../experimental_lab/README.md). Textdialog und
+Reglereinstellungen bleiben beim Wechsel erhalten; die Werkstatt übernimmt eine
+unabhängige Kopie des gewählten Bildstands.
 
-Stand: 28. November 2026. Entwicklung im bereits ausgewählten Branch `ui`.
+Der [Dialogvertrag](../llm_edit/DIALOG.md) behandelt Bildseiten, Rückfragen und
+kurze Folgeanweisungen. Eine vollständige neue Anweisung ersetzt offene
+Rückfragen. „Noch etwas mehr“ knüpft an den letzten erfolgreichen Eingriff an.
+[Hilfeanfragen](../llm_edit/ASSISTANCE.md) zeigen verfügbare Operationen und
+verändern weder das Bild noch einen offenen Bearbeitungswunsch.
 
-**Lippen-/Seitenfehler korrigiert:** Benannte Lippen lassen keine Seitenfrage
-mehr zu; ein neuer vollständiger Wunsch verwirft alte Rückfragen auch bei
-einem Inferenzfehler. `noch etwas mehr` übernimmt die letzte erfolgreiche
-Anweisung als kleinen weiteren Schritt ohne erneuten LLM-Aufruf. Der Inspector
-kennzeichnet diese Herkunft. Details, Gründe, Grenzen und Prüfnachweise:
-[Dialogkorrektur vom 28. November](../llm_edit/DIALOG_FIX_2026-11-28.md).
-**Neu: Hilfe zur Phantombildbearbeitung (Dialog v3.2).** „Was kann ich ändern?“
-oder „Welche Möglichkeiten habe ich bei der Nase?“ liefert Möglichkeiten und
-Beispiele aus dem vorhandenen Reglerkatalog. Der gleichnamige Button funktioniert
-auch ohne Bild oder Colab. Hilfe verändert weder das Bild noch einen offenen
-Wunsch. Details und Prüfgrenzen: [Hilfefunktion](../llm_edit/ASSISTANCE.md).
-
-Der echte v3-Lauf bestand 9/13 Fälle; zwei direkte
-Fehler blockierten zwei Folgetests. Die dabei sichtbare unerwünschte Übernahme
-von `do_sample=True` ist behoben. Die wirksame Greedy-Konfiguration wird pro
-Antwort geprüft und ausgegeben. Ein einzelnes Auge ohne Seite darf keine
-Bearbeitung beider Augen auslösen. Die tatsächlichen Nutzerprotokolle zeigten weitere
-semantische Fehler und eine wiederholte Achsenfrage. Die neue Übergabe verwendet
-echte Gesprächsrollen, konkrete Modellfragen und gesperrte bereits beantwortete
-Achsenfragen. Das Dienst-Notebook prüft 13 tatsächliche Dialogantworten und
-zusätzlich drei Fälle zur Unterscheidung von Hilfe und Bearbeitungsbitten.
-Eine neue Sprachqualität ist erst durch diesen Colab-Lauf nachgewiesen:
-[Ursachen und Prüfgrenzen](../llm_edit/DIALOG_QUALITY_2026-11-28.md).
-
-**Aktuell: iterativer Dialog.** Der gemeinsame Kern wurde im Branch `llm`
-entwickelt und in `ui` übernommen. Textwünsche verändern jetzt das aktuelle
-Ergebnis. Rückfragen behalten ihren offenen Wunsch; der Verlauf und Buttons für
-Bildseite/Achse sind sichtbar. **Letzter Schritt zurück**, **Zum Original** und
-**Offenen Wunsch abbrechen** benötigen keine neue Inferenz. Details zur
-Implementierung: [Dialogvertrag](../llm_edit/DIALOG.md).
-
-Zum Umstieg den lokalen Server neu starten und das aktualisierte
-`browser_llm_service.ipynb` in Colab ausführen. Alte Dienste werden beim
-Verbindungsaufbau abgewiesen: So kann die alte `semantic-v1`-Seitenregel nicht
-unbemerkt weiterlaufen. Ein geladenes kompatibles Qwen3-14B wird vom Notebook
-weiterverwendet. Ein bekanntes älteres Notebook-Bundle wird vorher abgelöst;
-fremde Projektpfade werden weiterhin abgewiesen.
-
-Beispiel: „Das Auge deutlich größer“ → Bildseite wählen → „Bildrechts“.
-Oder „Oberlippe mittel schmaler“ → „Vertikal“ → „Noch etwas dünner“.
-Die letzte Nachricht ist ein weiterer kleiner Schritt am bereits veränderten
-Bild. Neue vollständige Wünsche dürfen einen anderen Gesichtsbereich betreffen.
+Undo, Zurücksetzen und Abbrechen benötigen keine Modellinferenz. Nur formal und
+inhaltlich validierte Werkzeugaufträge werden an das Warping weitergegeben.
 
 ## Lokal starten
 

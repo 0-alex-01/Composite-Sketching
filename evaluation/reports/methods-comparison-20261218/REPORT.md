@@ -9,7 +9,7 @@ Stand: 18.12.2026. Grundlage sind die fünf vollständigen Modellläufe und das 
 - Alle fünf Läufe haben dieselbe Quellpaket-SHA `224fcffab458be4cd229285b3391d788f35f59d6fa38f16f5a5609b8c1301f1c` und Experiment-SHA `204cc749c656b7f39b5e99061e4690d31252658da367acef2343b5cad4228821`.
 - 45 tatsächlich erzeugte Ergebnisbilder und neun N/A-Zellen. Keine fehlgeschlagenen unterstützten Aufgaben. MaskGAN ist diesmal vollständig gelaufen.
 - ZIP-Integrität, Eingabe- und Ergebnisprüfsummen, Übereinstimmung des Tabellenexports mit den Modellläufen und die Pixelmaße wurden unabhängig nachgerechnet.
-- Die Bildbeurteilung ist eine explorative Sichtprüfung durch Codex, keine verblindete menschliche Bewertung, keine Identitätsmessung und keine automatisch berechnete Qualitätsquote.
+- Die Bildbeurteilung ist eine KI-gestützte explorative Sichtprüfung, keine verblindete menschliche Bewertung, keine Identitätsmessung und keine automatisch berechnete Qualitätsquote.
 
 Quellarchive, Revisionen, Quantisierung und Paketstände: [analysis.json](analysis.json). Nachrechnung ohne neue Modellrequests: [reproduce.py](reproduce.py).
 
@@ -101,7 +101,7 @@ Auf dem Poster den Umfang sichtbar nennen: **3 Bilder × 3 Wünsche, Seed 42, ex
 
 ## Kompakte Abbildung mit einzelnen Laufzeiten
 
-Auf Wunsch wurden genau diese drei Beispielpaare zusammengeführt: **05026/M01**, **05563/M02**, **05960/M03**. Die Abbildung zeigt je Zeile das passende Original und die sechs Verfahren. Unter jedem Ergebnis steht die tatsächliche Zeit dieses Falls, nicht der über mehrere Fälle berechnete Median. Drei nicht unterstützte Bartzellen sind als N/A markiert. MaskGAN-Zeiten mit/ohne bereits berechnete Segmentierung sind getrennt gekennzeichnet.
+Die gemeinsame Abbildung enthält diese drei Beispielpaare: **05026/M01**, **05563/M02**, **05960/M03**. Die Abbildung zeigt je Zeile das passende Original und die sechs Verfahren. Unter jedem Ergebnis steht die tatsächliche Zeit dieses Falls, nicht der über mehrere Fälle berechnete Median. Drei nicht unterstützte Bartzellen sind als N/A markiert. MaskGAN-Zeiten mit/ohne bereits berechnete Segmentierung sind getrennt gekennzeichnet.
 
 Exporte: [PNG](../../../.cache/methods-comparison-20261218/poster-three-examples.png), [PDF](../../../.cache/methods-comparison-20261218/poster-three-examples.pdf), [SVG](../../../.cache/methods-comparison-20261218/poster-three-examples.svg), [ausgewählte CSV-Zeilen](../../../.cache/methods-comparison-20261218/poster-three-examples.csv). Neu erzeugen mit:
 
